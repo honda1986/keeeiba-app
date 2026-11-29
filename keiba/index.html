@@ -280,7 +280,9 @@ dialog.sheet .close{display:block;width:100%;margin-top:10px;padding:9px;border-
 .evbox .evk:empty{display:none}
 .evbox .evs{margin-left:auto;min-width:0;font-size:12px;font-weight:500;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .evbox .evs b{font-size:13.5px;color:var(--ink);font-variant-numeric:tabular-nums}
-.evbox .evs b.up{color:var(--good)}
+.evbox .evs b.sv{padding:0 5px;border-radius:6px}
+.evbox .evs b.up{background:var(--good);color:var(--surface)}
+.evbox .evs b.nr{background:var(--good-bg);color:var(--good)}
 .evbox .evs small{font-size:11px;margin-left:1px}
 .evin{padding:0 14px 12px}
 .evc{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 0 6px}
@@ -310,7 +312,8 @@ dialog.sheet .close{display:block;width:100%;margin-top:10px;padding:9px;border-
 .evm .bar i{display:block;height:100%;background:var(--s1);border-radius:3px}
 .evm .good{color:var(--good);font-weight:700}
 .evp{text-align:center;font-size:14px;font-weight:700;font-variant-numeric:tabular-nums;padding:6px 0;border-radius:8px;background:var(--surface2);color:var(--ink2)}
-.evp.up{background:var(--good-bg);color:var(--good);font-weight:800}
+.evp.up{background:var(--good);color:var(--surface);font-weight:800}
+.evp.nr{background:var(--good-bg);color:var(--good);font-weight:800}
 .evp.na{color:var(--muted);font-weight:500}
 .evmore{display:block;width:100%;margin-top:8px;padding:8px;border:1px dashed var(--line2);border-radius:10px;background:none;font:inherit;font-size:12.5px;font-weight:600;color:var(--ink2)}
 .evlg{margin-top:10px;font-size:11.5px;color:var(--muted);display:flex;align-items:center;gap:6px;flex-wrap:wrap}
@@ -2204,7 +2207,9 @@ function evPick(rows, n, key) {
   const v = x => key === "pev" ? (x.pev ?? -1) : x.ev;
   return s.slice().sort((a, b) => v(b) - v(a));
 }
-const evP = v => v == null ? `<span class="evp na">-</span>` : `<span class="evp${v >= 1 ? " up" : ""}">${v.toFixed(2)}</span>`;
+// 色: 1以上は濃い緑、0.9より上は薄い緑(2026-11-30)。出す数(小数2けた)で決める(1.00 と出るのに色が付かない、を無くす)
+const evLv = v => { if (v == null) return ""; const x = Math.round(v * 100) / 100; return x >= 1 ? " up" : x > 0.9 ? " nr" : ""; };
+const evP = v => v == null ? `<span class="evp na">-</span>` : `<span class="evp${evLv(v)}">${v.toFixed(2)}</span>`;
 function evU(r, u) {
   const h = r.horses.find(x => x.umaban === u) || {}, c = WAKU_C[h.waku] || ["var(--surface2)", "var(--ink)"];
   return `<span class="evu" style="background:${c[0]};color:${c[1]}">${u}</span>`;
@@ -2216,7 +2221,7 @@ function evSummary(r, D = evData(r)) {
   const m = x => D.hasP && x.pev != null ? x.pev : x.ev;
   const best = rows => rows.reduce((a, x) => (!a || m(x) > m(a)) ? x : a, null);
   const t = best(evPick(D.tan, EV_N.tan[0], "p")), w = best(evPick(D.wide, EV_N.wide[0], "p"));
-  const b = (x, lab) => x ? `${lab} <b class="${m(x) >= 1 ? "up" : ""}">${m(x).toFixed(2)}</b><small>(${x.u || x.k})</small>` : "";
+  const b = (x, lab) => x ? `${lab} <b class="sv${evLv(m(x))}">${m(x).toFixed(2)}</b><small>(${x.u || x.k})</small>` : "";
   return [b(t, "単勝"), b(w, "ワイド")].filter(Boolean).join(" · ");
 }
 function evInner(r, D = evData(r)) {
@@ -2249,7 +2254,7 @@ function evInner(r, D = evData(r)) {
     ${D.src ? `<div class="evsrc">${esc(D.src)}</div>` : ""}
     <div class="evsec">${tHtml}</div><div class="evsec">${wHtml}</div>
     ${canMore ? `<button class="evmore" data-evm="1">${EVV.more ? "たたむ" : `もっと見る(単勝 ${nT}頭・ワイド ${nW}組まで)`}</button>` : ""}
-    <div class="evlg"><span class="evp up">1.05</span> 1以上は、続けて買うと得になる見込み${D.wide.some(x => x.buy) ? ` · <span class="evtag buy">買い</span> 期待値ワイドの買い目` : ""}</div>
+    <div class="evlg"><span class="evp up">1.05</span> 1以上(続けて買うと得になる見込み) <span class="evp nr">0.95</span> 0.9より上${D.wide.some(x => x.buy) ? ` · <span class="evtag buy">買い</span> 期待値ワイドの買い目` : ""}</div>
     <details class="evhow"><summary>計算のしかた</summary><div>
       期待値 = 当たる確率 × 払戻の見込み。単勝の確率はほぼ単勝オッズから(モデルは少しだけ)で、1を超える馬はほとんど無い。
       ${D.W && D.W.trio ? `ワイドの確率は<b>3連複のオッズから</b>(3着内の当たり方は3連複の市場がいちばん正確)。` : D.W ? `ワイドは、<b>発走の${PRE.fresh}分前までは目安</b>(単勝から出した確率とワイドのオッズを混ぜたもの)。
