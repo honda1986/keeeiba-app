@@ -99,8 +99,8 @@ def build(rows, races, log=print):
     return D
 
 
-def fit_win(B, Z, y, sizes, l2=L2):
-    """条件つきロジット(レースの中で1頭が勝つ)。土台 B は縮めず、評価値 Z の重みだけ縮める。-> 評価値の重み"""
+def fit_win(B, Z, y, sizes, l2=L2, full=False):
+    """条件つきロジット(レースの中で1頭が勝つ)。土台 B は縮めず、評価値 Z の重みだけ縮める。-> 評価値の重み(full なら土台の重みも先に)"""
     F = np.column_stack([B, Z]); kb = B.shape[1]; k = F.shape[1]
     st = np.concatenate([[0], np.cumsum(sizes)[:-1]])
     R = np.eye(k) * l2; R[:kb, :kb] = 0
@@ -113,7 +113,7 @@ def fit_win(B, Z, y, sizes, l2=L2):
         b += step
         if np.abs(step).max() < 1e-7:
             break
-    return b[kb:]
+    return b if full else b[kb:]
 
 
 def fit_pair(B, ZP, y, l2=L2, full=False):
@@ -132,7 +132,8 @@ def fit_pair(B, ZP, y, l2=L2, full=False):
 
 def loyo(D, log=print):
     """年ごとに、その年を除いて作った式の後押し(馬ごと: 1着の式 w、2頭とも3着内の式 p)。
-    D["pp_loyo"] に組ごとの2頭とも3着内の確率(土台 + 後押し。その年を除いて作った式)、D["pair_base"] に全部の年で作った組の式の土台の重みを残す"""
+    D["pp_loyo"] に組ごとの2頭とも3着内の確率(土台 + 後押し。その年を除いて作った式)、D["pair_base"] に全部の年で作った組の式の土台の重みを残す。
+    D["win_base"] は全部の年で作った1着の式の土台の重み(2026-11-29。アプリの期待値の表の単勝「後押し込み」)"""
     h, p = D["H"], D["P"]; Z = D["Z"]
     ZP = Z[p["ia"]] + Z[p["ib"]]
     kb = D["BP"].shape[1]
@@ -146,7 +147,9 @@ def loyo(D, log=print):
         w[te] = Z[te] @ bw; q[te] = Z[te] @ bpf[kb:]
         pp[tp_] = 1 / (1 + np.exp(-(D["BP"][tp_] @ bpf[:kb] + ZP[tp_] @ bpf[kb:])))
         log("  {}年を除いて作った".format(yy))
-    bw = fit_win(D["BW"], Z, h["win"], D["sizes"]); bpf = fit_pair(D["BP"], ZP, p["y"], full=True)
+    kw = D["BW"].shape[1]
+    bwf = fit_win(D["BW"], Z, h["win"], D["sizes"], full=True); bpf = fit_pair(D["BP"], ZP, p["y"], full=True)
+    bw = bwf[kw:]; D["win_base"] = bwf[:kw]
     bp = bpf[kb:]; D["pair_base"] = bpf[:kb]; D["pp_loyo"] = pp
     del ZP; gc.collect()
     return w, q, bw, bp
@@ -393,7 +396,10 @@ def main():
            "features": D["names"], "win": [round(float(v), 5) for v in bw], "pair": [round(float(v), 5) for v in bp], "cuts": cuts, "stats": st, "days": days, "days2": days2,
            # 組の式の土台の重み(keiba_push.pair_probs・アプリの pushPairProbs が使う。2026-11-27)
            "pair_base": [round(float(v), 6) for v in D["pair_base"]],
-           "pair_base_x": ["1", "logit(pt)", "logit(pt)^2", "logit(0.775/中)", "logit(0.775/中)^2", "zq の和", "log q の和"]}
+           "pair_base_x": ["1", "logit(pt)", "logit(pt)^2", "logit(0.775/中)", "logit(0.775/中)^2", "zq の和", "log q の和"],
+           # 1着の式の土台の重み(keiba_push.win_probs・アプリの pushWinProbs が使う。2026-11-29)
+           "win_base": [round(float(v), 6) for v in D["win_base"]],
+           "win_base_x": ["log q", "(log q)^2", "zq", "zt", "zw"]}
     json.dump(out, open(PU.FILE, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
     json.dump({"updated": out["updated"], "to": max(D["date"]), "x": past["x"], "m": past["m"], "w": past.get("w", {}), "x2": past.get("x2", {})},
               open(PU.PAST_FILE, "w", encoding="utf-8"), separators=(",", ":"))

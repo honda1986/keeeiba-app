@@ -142,6 +142,37 @@ def pair_probs(horses, tp, wide, push2, model=None):
     return out
 
 
+def win_probs(horses, tp, wide, push, model=None):
+    """後押しの式の1着の確率(2026-11-29)= オッズの土台(push_model.json の win_base)+ 後押し(push)を、レースの中で足して1にする。
+    horses = [(馬番, 単勝オッズ)](取消を除く)、tp = 3連複から見た組の強さ、wide = ワイドのオッズ、push = 馬番 -> 後押し(1着の式。無い馬は0)。
+    土台は tools/train_push.py の build の BW と同じ: [log q, (log q)^2, zq, zt, zw](q = 単勝オッズから出した売れ方、
+    zt・zw = その馬を含む組の 3連複の強さ・ワイドの 2/(下限+上限) の合計の log を、レースの中でそろえたもの)。アプリの pushWinProbs と同じ。
+    -> {馬番: 確率}。式・オッズ・後押しが無ければ {}"""
+    m = model if model is not None else load()
+    wb = (m or {}).get("win_base")
+    od = {int(u): float(o) for u, o in horses if o and float(o) > 1}
+    if not wb or len(od) < 5 or not tp or not wide or not any(push.get(u) is not None for u in od):
+        return {}
+    us = sorted(od)
+    inv = {u: 1 / od[u] for u in us}; tot = sum(inv.values())
+    lq = {u: math.log(inv[u] / tot) for u in us}
+    ts, ws = {}, {}
+    for k, v in tp.items():
+        for t in k.split("-"):
+            ts[int(t)] = ts.get(int(t), 0.0) + v
+    for k, v in wide.items():
+        lo, hi = (v[0], v[1]) if isinstance(v, (list, tuple)) else (v, v)
+        if lo and lo > 1:
+            for t in k.split("-"):
+                ws[int(t)] = ws.get(int(t), 0.0) + 2 / (lo + hi)
+    zq = dict(zip(us, zs([lq[u] for u in us])))
+    zt = dict(zip(us, zs([math.log(ts[u]) if ts.get(u) else None for u in us])))
+    zw = dict(zip(us, zs([math.log(ws[u]) if ws.get(u) else None for u in us])))
+    sc = {u: sum(w * x for w, x in zip(wb, [lq[u], lq[u] ** 2, zq[u], zt[u], zw[u]])) + (push.get(u) or 0.0) for u in us}
+    mx = max(sc.values()); e = {u: math.exp(v - mx) for u, v in sc.items()}; se = sum(e.values())
+    return {u: e[u] / se for u in us}
+
+
 def race_pair_probs(rc, wide=None, model=None):
     """日別ファイルのレースから pair_probs(単勝オッズ・3連複の組の強さ・ワイドのオッズは発走前に取ったもの、後押しは予想のもの)"""
     hs = [(h["umaban"], h.get("odds")) for h in rc.get("horses") or [] if not h.get("scratched")]

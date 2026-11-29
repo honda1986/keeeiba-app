@@ -938,9 +938,9 @@ function oshiInner(r) {
 const EV_WIDE = {min_ev: 0.95, top: 6, push_ev: 1.0};
 // 後押しの式の組の確率(2頭とも3着内)= オッズの土台(push_model.json の pair_base)+ 2頭の後押し(push2)。keiba_push.pair_probs と同じ計算。
 // 後押しが予想に入っていなければ null(絞らない)
-function pushPairProbs(r, wo) {
+function pushPairProbs(r, wo, tp = r.trio_pair) {
   const pb = (state.push || {}).pair_base;
-  if (!pb || KOCHI || !r.trio_pair || !wo) return null;
+  if (!pb || KOCHI || !tp || !wo) return null;
   const p2 = {};
   for (const h of (r.pred || {}).horses || []) if (h.push2 != null) p2[h.umaban] = h.push2;
   if (!Object.keys(p2).length) return null;
@@ -954,7 +954,7 @@ function pushPairProbs(r, wo) {
   const lg = p => { p = Math.min(Math.max(p, 1e-4), 1 - 1e-4); return Math.log(p / (1 - p)); };
   const out = {};
   for (const [k, v] of Object.entries(wo)) {
-    const s = r.trio_pair[k], lo = Array.isArray(v) ? v[0] : v, hi = Array.isArray(v) ? v[1] : v;
+    const s = tp[k], lo = Array.isArray(v) ? v[0] : v, hi = Array.isArray(v) ? v[1] : v;
     if (!s || !lo || lo <= 1) continue;
     const [a, b] = k.split("-").map(Number);
     if (!(a in lq) || !(b in lq) || p2[a] == null || p2[b] == null) continue;
@@ -963,6 +963,44 @@ function pushPairProbs(r, wo) {
     out[k] = 1 / (1 + Math.exp(-(f.reduce((acc, x, i) => acc + pb[i] * x, 0) + p2[a] + p2[b])));
   }
   return out;
+}
+// レースの中で平均0・ばらつき1にそろえる。無い値(null)は0。±3で切る(keiba_push.zs と同じ)
+function zsArr(vals) {
+  const xs = vals.filter(v => v != null);
+  if (!xs.length) return vals.map(() => 0);
+  const mean = xs.reduce((a, v) => a + v, 0) / xs.length, sd = Math.sqrt(xs.reduce((a, v) => a + (v - mean) ** 2, 0) / xs.length);
+  return vals.map(v => v == null || sd <= 1e-9 ? 0 : Math.max(-3, Math.min(3, (v - mean) / sd)));
+}
+// 後押しの式の1着の確率(2026-11-29)= オッズの土台(push_model.json の win_base)+ 後押し(push。無い馬は0)を、レースの中で足して1にする。
+// 土台 = [log q, (log q)^2, zq, zt, zw](q = 単勝オッズから出した売れ方、zt・zw = その馬を含む組の 3連複の強さ・ワイドの 2/(下限+上限) の
+// 合計の log をそろえたもの。tools/train_push.py の BW)。keiba_push.win_probs と同じ計算。後押しが予想に入っていなければ null
+function pushWinProbs(r, tp, wo) {
+  const wb = (state.push || {}).win_base;
+  if (!wb || KOCHI || !tp || !wo) return null;
+  const pw = {};
+  for (const h of (r.pred || {}).horses || []) if (h.push != null) pw[h.umaban] = h.push;
+  const od = (r.horses || []).filter(h => !h.scratched && +h.odds > 1).map(h => [h.umaban, +h.odds]).sort((a, b) => a[0] - b[0]);
+  if (od.length < 5 || !od.some(([u]) => pw[u] != null)) return null;
+  const tot = od.reduce((a, [, o]) => a + 1 / o, 0), ts = {}, ws = {};
+  for (const [k, v] of Object.entries(tp)) for (const t of k.split("-")) ts[+t] = (ts[+t] || 0) + v;
+  for (const [k, v] of Object.entries(wo)) {
+    const lo = Array.isArray(v) ? v[0] : v, hi = Array.isArray(v) ? v[1] : v;
+    if (lo && lo > 1) for (const t of k.split("-")) ws[+t] = (ws[+t] || 0) + 2 / (lo + hi);
+  }
+  const us = od.map(([u]) => u), lq = od.map(([, o]) => Math.log(1 / o / tot));
+  const zq = zsArr(lq), zt = zsArr(us.map(u => ts[u] ? Math.log(ts[u]) : null)), zw = zsArr(us.map(u => ws[u] ? Math.log(ws[u]) : null));
+  const sc = us.map((u, i) => [lq[i], lq[i] ** 2, zq[i], zt[i], zw[i]].reduce((a, x, j) => a + wb[j] * x, 0) + (pw[u] || 0));
+  const mx = Math.max(...sc), e = sc.map(v => Math.exp(v - mx)), se = e.reduce((a, v) => a + v, 0), out = {};
+  us.forEach((u, i) => { out[u] = e[i] / se; });
+  return out;
+}
+// 期待値の表の「後押し込み」に使う 3連複の組の強さとワイドのオッズ(ワイドの表と同じ順に選ぶ。発走の30分前より前は、前に取ったもの)
+function pushSrc(r) {
+  const done = !!(r.result && (r.result.order || []).length >= 3);
+  if (preFresh(r) && r.trio_pair) return {tp: r.trio_pair, wo: r.gw || r.wide_odds};
+  if (done && r.trio_pair_final && r.wide_final) return {tp: r.trio_pair_final, wo: r.wide_final};
+  if (r.trio_pair && (r.gw || r.wide_odds)) return {tp: r.trio_pair, wo: r.gw || r.wide_odds};
+  return null;
 }
 // 過去のレース(発走前のオッズを残す前の日)は、確定オッズと、その年を除いて作った後押しの式で再現した組(oshi_past.json の w。
 // tools/train_push.py の past_evw)を出す(2026-11-27)。箱に「確定オッズで再現」と出す。記録(収支・分析・カレンダー)には入れない
@@ -2086,10 +2124,14 @@ function evInner(r) {
   const win = evProbs(r);
   if (!win) return `<div class="muted">単勝のオッズがまだありません(発売前)。</div>`;
   const pr = r.pred || {}, nm = u => esc(hname(r, u));
+  // 後押し込み(2026-11-29): 後押しの式の確率(オッズの土台 + 後押し)× 同じオッズ。後押しが予想に入っていないレースは出さない
+  const ps = pushSrc(r), pwin = ps ? pushWinProbs(r, ps.tp, ps.wo) : null, ppair = ps ? pushPairProbs(r, ps.wo, ps.tp) : null;
+  const hasP = !!(pwin || (ppair && Object.keys(ppair).length));
+  const pTh = hasP ? `<th>後押し込み</th>` : "", pTd = v => hasP ? `<td class="${v == null ? "" : evCls(v)}">${v == null ? "-" : v.toFixed(2)}</td>` : "";
   const tans = Object.keys(win).map(Number).map(u => ({u, p: win[u], o: r.horses.find(h => h.umaban === u).odds}))
-    .map(x => Object.assign(x, {ev: x.p * x.o})).sort((a, b) => b.p - a.p);
+    .map(x => Object.assign(x, {ev: x.p * x.o, pev: pwin && pwin[x.u] != null ? pwin[x.u] * x.o : null})).sort((a, b) => b.p - a.p);
   const tRows = tans.slice(0, 4).map(x => `<tr class="${x.u === pr.honmei ? "mk" : ""}"><td>${x.u} ${nm(x.u)}${x.u === pr.honmei ? " ◎" : ""}</td>
-    <td>${pctS(x.p)}</td><td>${x.o}</td><td class="${evCls(x.ev)}">${x.ev.toFixed(2)}</td></tr>`).join("");
+    <td>${pctS(x.p)}</td><td>${x.o}</td><td class="${evCls(x.ev)}">${x.ev.toFixed(2)}</td>${pTd(x.pev)}</tr>`).join("");
   let wHtml = `<div class="muted" style="margin-top:6px">ワイドのオッズはまだ取っていません(次のオッズの更新で取ります)。</div>`;
   const W = wideEv(r, win);
   if (W) {
@@ -2097,18 +2139,23 @@ function evInner(r) {
     const ws = W.rows.sort((a, b) => b.p - a.p);
     const show = ws.slice(0, 6);
     if (hk && !show.some(x => x.k === hk)) { const x = ws.find(x => x.k === hk); if (x) show.push(x); }
-    wHtml = `<table class="evtbl"><thead><tr><th>ワイド(当たりやすい順)</th><th>確率</th><th>オッズ</th><th>期待値</th></tr></thead><tbody>
+    // 後押し込みのワイドは、期待値ワイドと同じ 払戻の見込み(下限 + PRE.alpha × 幅)で
+    const wpev = x => ppair && ppair[x.k] != null ? ppair[x.k] * (x.o[0] + PRE.alpha * (x.o[1] - x.o[0])) : null;
+    wHtml = `<table class="evtbl"><thead><tr><th>ワイド(当たりやすい順)</th><th>確率</th><th>オッズ</th><th>期待値</th>${pTh}</tr></thead><tbody>
       ${show.map(x => `<tr class="${x.k === hk ? "mk" : ""}"><td>${esc(x.k)}${x.k === hk ? " ◎-○" : ""}</td><td>${pctS(x.p)}</td>
-        <td>${x.o[0] === x.o[1] ? x.o[0] : x.o[0] + "〜" + x.o[1]}</td><td class="${evCls(x.ev)}">${W.trio ? x.ev.toFixed(2) : evRange(x.p, x.o)}</td></tr>`).join("")}</tbody></table>`;
+        <td>${x.o[0] === x.o[1] ? x.o[0] : x.o[0] + "〜" + x.o[1]}</td><td class="${evCls(x.ev)}">${W.trio ? x.ev.toFixed(2) : evRange(x.p, x.o)}</td>${pTd(wpev(x))}</tr>`).join("")}</tbody></table>`;
   }
-  return `<table class="evtbl"><thead><tr><th>単勝(当たりやすい順)</th><th>確率</th><th>オッズ</th><th>期待値</th></tr></thead>
+  return `<table class="evtbl"><thead><tr><th>単勝(当たりやすい順)</th><th>確率</th><th>オッズ</th><th>期待値</th>${pTh}</tr></thead>
     <tbody>${tRows}</tbody></table>${wHtml}
     <div class="muted" style="margin-top:6px">期待値 = 当たる確率 × 払戻の見込み。1を超えれば続けて買うと得になる見込み(緑)。
       単勝の確率はほぼ単勝オッズから(モデルは少しだけ)で、1を超える馬はほとんど無い。
       ${W && W.trio ? `ワイドの確率は<b>3連複のオッズから</b>(3着内の当たり方は3連複の市場がいちばん正確)、
         払戻の見込みは オッズの下限 + ${PRE.alpha}×幅(当たったときの払戻は下限寄りになる)。${r.result ? (preFresh(r) ? "発走前のオッズ" : "確定オッズ") : "いまのオッズ"}で計算。`
         : W ? `ワイドは、<b>発走の${PRE.fresh}分前までは目安</b>(単勝から出した確率とワイドのオッズを混ぜたもの。期待値はオッズの下限〜上限の幅)。
-        発走が近づくと、3連複のオッズから出す計算に切り替わる。` : ""}</div>`;
+        発走が近づくと、3連複のオッズから出す計算に切り替わる。` : ""}
+      ${hasP ? `<br><b>後押し込み</b>は、確率を後押しの式(オッズの土台 + 馬の後押し)で出した期待値(単勝は1着の式、ワイドは2頭とも3着内の式。
+        ワイドの払戻の見込みは上と同じ)。期待値ワイドは、こちらも ${EV_WIDE.push_ev.toFixed(1)}以上の組だけ買う。
+        単勝は過去5年(確定オッズ・1〜10倍)で 1.1以上を買っても 102%ほどで、年ごとのぶれが大きいので目安として見る。` : ""}</div>`;
 }
 function evBox(r) {
   if (!r.horses || !r.horses.some(h => h.odds)) return "";

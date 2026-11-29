@@ -653,6 +653,44 @@ class Parse(unittest.TestCase):
         self.assertFalse(K.pre_fresh("20261121", dict(rc, trio_pair_at="2026-11-21T09:30:00+09:00")))
         self.assertFalse(K.pre_fresh("20261121", dict(rc, trio_pair_at="2026-11-21T10:06:00+09:00")))
 
+    def test_win_probs(self):
+        # 後押しの式の1着の確率(keiba_push.win_probs。2026-11-29。アプリの期待値の表の単勝「後押し込み」)
+        import math
+        import keiba_push as PU
+        hs = [(1, 2.0), (2, 4.0), (3, 6.0), (4, 10.0), (5, 20.0), (6, 40.0)]
+        tp = {"1-2": 0.6, "1-3": 0.5, "2-3": 0.3, "4-5": 0.1}
+        wide = {"1-2": [1.5, 1.8], "1-3": [2.0, 2.5], "2-3": [4.0, 5.0], "5-6": [30.0, 40.0]}
+        p0 = {u: 0.0 for u in range(1, 7)}
+        # 土台が log q だけ(重み1)・後押し0なら、単勝オッズの売れ方そのもの
+        out = PU.win_probs(hs, tp, wide, p0, {"win_base": [1, 0, 0, 0, 0]})
+        inv = {u: 1 / o for u, o in hs}; tot = sum(inv.values())
+        for u in inv:
+            self.assertAlmostEqual(out[u], inv[u] / tot)
+        # 手で計算した値と同じ(土台の材料は train_push.build の BW と同じ並び)
+        wb = [1.05, 0.01, -0.02, 0.03, 0.04]
+        out = PU.win_probs(hs, tp, wide, {**p0, 3: 0.2}, {"win_base": wb})
+        lq = {u: math.log(inv[u] / tot) for u in inv}
+        ts = {1: 1.1, 2: 0.9, 3: 0.8, 4: 0.1, 5: 0.1}; ws = {1: 2 / 3.3 + 2 / 4.5, 2: 2 / 3.3 + 2 / 9, 3: 2 / 4.5 + 2 / 9, 5: 2 / 70, 6: 2 / 70}
+        us = sorted(inv)
+        zq = dict(zip(us, PU.zs([lq[u] for u in us])))
+        zt = dict(zip(us, PU.zs([math.log(ts[u]) if u in ts else None for u in us])))
+        zw = dict(zip(us, PU.zs([math.log(ws[u]) if u in ws else None for u in us])))
+        sc = {u: sum(w * x for w, x in zip(wb, [lq[u], lq[u] ** 2, zq[u], zt[u], zw[u]])) + (0.2 if u == 3 else 0) for u in us}
+        se = sum(math.exp(v) for v in sc.values())
+        for u in us:
+            self.assertAlmostEqual(out[u], math.exp(sc[u]) / se)
+        self.assertAlmostEqual(sum(out.values()), 1.0)
+        # 後押しが大きいほど高い。式・後押しが無ければ {}
+        self.assertGreater(PU.win_probs(hs, tp, wide, {**p0, 3: 0.5}, {"win_base": wb})[3], out[3])
+        self.assertEqual(PU.win_probs(hs, tp, wide, {}, {"win_base": wb}), {})
+        self.assertEqual(PU.win_probs(hs, tp, wide, p0, {}), {})
+        self.assertEqual(PU.win_probs(hs[:4], tp, wide, p0, {"win_base": wb}), {})        # 5頭いない
+        self.assertEqual(PU.win_probs(hs, {}, wide, p0, {"win_base": wb}), {})            # 3連複が無い
+        # 本番の式に win_base がある(アプリの pushWinProbs が使う)
+        pm = PU.load()
+        if pm:
+            self.assertEqual(len(pm.get("win_base") or []), 5)
+
     def test_apply_pc_odds(self):
         # PC が取った発走前のオッズは、手元の分より新しく、発走より前に取ったものだけ入れる
         day = {"races": {
