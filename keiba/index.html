@@ -270,11 +270,54 @@ dialog.sheet .close{display:block;width:100%;margin-top:10px;padding:9px;border-
 .cbox>summary{font-size:12.5px}
 .ev{font-size:11px;color:var(--muted)}
 .ev.up{color:var(--good);font-weight:800}
-.evtbl{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:4px}
-.evtbl th{font-size:11px;color:var(--muted);font-weight:600;text-align:right;padding:3px 4px}
-.evtbl th:first-child,.evtbl td:first-child{text-align:left}
-.evtbl td{padding:4px;border-top:1px solid var(--line);text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
-.evtbl tr.mk td{font-weight:700}
+/* 期待値の欄(2026-11-30 作り直し。カードに直に出す) */
+.evbox{border-top:1px solid var(--line)}
+.evbox>summary{display:flex;align-items:center;gap:8px;padding:10px 14px;font-size:13px;font-weight:600;color:var(--ink2)}
+.evbox>summary::after{content:"▾";color:var(--muted)}
+.evbox[open]>summary::after{content:"▴"}
+.evbox .evt{flex:none;display:flex;flex-direction:column;line-height:1.25}
+.evbox .evk{font-size:10.5px;font-weight:500;color:var(--muted)}
+.evbox .evk:empty{display:none}
+.evbox .evs{margin-left:auto;min-width:0;font-size:12px;font-weight:500;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.evbox .evs b{font-size:13.5px;color:var(--ink);font-variant-numeric:tabular-nums}
+.evbox .evs b.up{color:var(--good)}
+.evbox .evs small{font-size:11px;margin-left:1px}
+.evin{padding:0 14px 12px}
+.evc{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 0 6px}
+.evc::-webkit-scrollbar{display:none}
+.evc .chip{padding:4px 11px;font-size:12px;white-space:nowrap}
+.evsrc{font-size:11.5px;color:var(--muted)}
+.evsec{margin-top:6px}
+.evh,.evr{display:grid;grid-template-columns:minmax(0,1fr) 56px 56px;gap:6px;align-items:center}
+.evh.np,.evr.np{grid-template-columns:minmax(0,1fr) 56px}
+.evh{font-size:10.5px;font-weight:700;color:var(--muted);padding:6px 0 4px}
+.evh span:not(:first-child){text-align:center}
+.evh span:first-child{font-size:13px;color:var(--ink)}
+.evr{padding:7px 0;border-top:1px solid var(--line)}
+.evl{min-width:0}
+.evn{display:flex;align-items:center;gap:5px;min-width:0;font-size:14px;font-weight:600;white-space:nowrap}
+.evn .nm{overflow:hidden;text-overflow:ellipsis;min-width:0}
+.evn .nm.s{font-size:12.5px;font-weight:500;color:var(--ink2);max-width:38%}
+.evr.hm .nm{font-weight:800}
+.evu{flex:none;display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:22px;padding:0 3px;border-radius:6px;
+  font-size:12px;font-weight:800;font-variant-numeric:tabular-nums;box-shadow:inset 0 0 0 1px var(--line2)}
+.mkc{flex:none;color:var(--accent);font-size:13px}
+.evtag{flex:none;display:inline-block;font-size:10.5px;font-weight:700;padding:1px 6px;border-radius:999px;background:var(--surface2);color:var(--ink2);line-height:16px}
+.evtag.buy{background:var(--pos-bg);color:var(--pos)}
+.evtag.hit{background:var(--good-bg);color:var(--good)}
+.evm{display:flex;align-items:center;gap:8px;margin-top:4px;font-size:11.5px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden}
+.evm .bar{flex:0 0 52px;height:5px;border-radius:3px;background:var(--line);overflow:hidden}
+.evm .bar i{display:block;height:100%;background:var(--s1);border-radius:3px}
+.evm .good{color:var(--good);font-weight:700}
+.evp{text-align:center;font-size:14px;font-weight:700;font-variant-numeric:tabular-nums;padding:6px 0;border-radius:8px;background:var(--surface2);color:var(--ink2)}
+.evp.up{background:var(--good-bg);color:var(--good);font-weight:800}
+.evp.na{color:var(--muted);font-weight:500}
+.evmore{display:block;width:100%;margin-top:8px;padding:8px;border:1px dashed var(--line2);border-radius:10px;background:none;font:inherit;font-size:12.5px;font-weight:600;color:var(--ink2)}
+.evlg{margin-top:10px;font-size:11.5px;color:var(--muted);display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.evlg .evp{display:inline-block;width:40px;padding:1px 0;font-size:11.5px}
+.evhow>summary{font-size:12px;color:var(--muted);padding:8px 0 0}
+.evhow>div{font-size:11.5px;color:var(--muted);line-height:1.65;padding-top:4px}
+.evmsg{font-size:12px;color:var(--muted);padding:6px 0}
 .cbox .tag{margin-left:2px}
 
 /* ---- 2026-11 作り直し: レースの欄(買い目を先に大きく、理由は「くわしく」の中) ---- */
@@ -1159,13 +1202,13 @@ function detailInner(r) {
     ${p.notes && p.notes.length ? `<div class="note">${p.notes.map(n => `<div>${esc(n)}</div>`).join("")}</div>` : ""}
     ${chaosOf(r) ? `<div class="note czl">${chaosLine(r)}</div>` : ""}
     ${res && res.order && res.order.length >= 3 ? resLine(r) : ""}
-    ${courseBox(p.course)}${naviLine(r)}${evBox(r)}
+    ${courseBox(p.course)}${naviLine(r)}
     <div class="mkrow"><button class="btn sm" data-mk="${esc(r.id)}">買い目を作る</button></div>
     ${p.horses.length ? table(r) : ""}`;
 }
 function card(r) {
   return `<article class="rc" id="r-${esc(r.id)}">${rcHead(r)}${marks(r)}
-    <div class="oshiw">${oshiInner(r)}</div><div class="evww">${evWideInner(r)}</div>${modelPick(r, true)}
+    <div class="oshiw">${oshiInner(r)}</div><div class="evww">${evWideInner(r)}</div>${modelPick(r, true)}${evBox(r)}
     <details class="more"><summary>くわしく(理由・コース・全馬の評価)</summary>${detailInner(r)}</details></article>`;
 }
 
@@ -1290,7 +1333,7 @@ function skipRow(r) {
     <b>${esc(r.venue)} ${r.rno}R</b><span class="tm num">${esc(r.start || "")}</span>
     <span class="r">${esc(shortReason(r.pred.reason))}</span><span class="czs">${chaosTag(r, true)}</span>
     ${done ? `<span class="rs num">${res.order.slice(0, 3).join("-")}</span>` : ""}</summary>
-    <div class="rc-m" style="padding-top:2px">${meta(r)}</div>${marks(r)}<div class="oshiw">${oshiInner(r)}</div><div class="evww">${evWideInner(r)}</div>${detailInner(r)}</details>`;
+    <div class="rc-m" style="padding-top:2px">${meta(r)}</div>${marks(r)}<div class="oshiw">${oshiInner(r)}</div><div class="evww">${evWideInner(r)}</div>${evBox(r)}${detailInner(r)}</details>`;
 }
 
 const evCls = v => v >= 1 ? "ev up" : "ev";
@@ -2119,48 +2162,130 @@ function wideEv(r, win) {
   return {rows: Object.keys(P).map(k => ({k, p: P[k], o: wo2[k], ev: P[k] * wo2[k][0]})), trio: false};
 }
 const pctS = v => (v * 100).toFixed(v < 0.1 ? 1 : 0) + "%";
-const evRange = (p, o) => o[0] === o[1] ? (p * o[0]).toFixed(2) : `${(p * o[0]).toFixed(2)}〜${(p * o[1]).toFixed(2)}`;
-function evInner(r) {
+// ---------------------------------------------------------------- 期待値の欄(2026-11-30 作り直し)
+// カードに「期待値」の欄を出す(前は「くわしく」の中)。たたんでいても、見出しにいちばん高い期待値(後押し込みがあればそちら)を出す。
+// 開く・たたむ・並び順・もっと見るは、この端末で覚えておく。オッズが新しくなると描き直す(updateOddsDom)
+const EVV = {sort: store.get("keiba-ev-sort") || "p", more: store.get("keiba-ev-more") === "1", open: store.get("keiba-ev-open") === "1"};
+const EV_N = {tan: [5, 18], wide: [EV_WIDE.top, 15]};       // 出す数 [ふだん, もっと見る]。ワイドのふだんは期待値ワイドが見る組と同じ数
+const hhmm = t => { const d = Date.parse(t || ""); return isNaN(d) ? "" : new Date(d + 9 * 3600e3).toISOString().slice(11, 16); };
+function evData(r) {
   const win = evProbs(r);
-  if (!win) return `<div class="muted">単勝のオッズがまだありません(発売前)。</div>`;
-  const pr = r.pred || {}, nm = u => esc(hname(r, u));
-  // 後押し込み(2026-11-29): 後押しの式の確率(オッズの土台 + 後押し)× 同じオッズ。後押しが予想に入っていないレースは出さない
+  if (!win) return null;
+  const pr = r.pred || {}, res = r.result, done = !!(res && (res.order || []).length >= 3);
   const ps = pushSrc(r), pwin = ps ? pushWinProbs(r, ps.tp, ps.wo) : null, ppair = ps ? pushPairProbs(r, ps.wo, ps.tp) : null;
   const hasP = !!(pwin || (ppair && Object.keys(ppair).length));
-  const pTh = hasP ? `<th>後押し込み</th>` : "", pTd = v => hasP ? `<td class="${v == null ? "" : evCls(v)}">${v == null ? "-" : v.toFixed(2)}</td>` : "";
-  const tans = Object.keys(win).map(Number).map(u => ({u, p: win[u], o: r.horses.find(h => h.umaban === u).odds}))
-    .map(x => Object.assign(x, {ev: x.p * x.o, pev: pwin && pwin[x.u] != null ? pwin[x.u] * x.o : null})).sort((a, b) => b.p - a.p);
-  const tRows = tans.slice(0, 4).map(x => `<tr class="${x.u === pr.honmei ? "mk" : ""}"><td>${x.u} ${nm(x.u)}${x.u === pr.honmei ? " ◎" : ""}</td>
-    <td>${pctS(x.p)}</td><td>${x.o}</td><td class="${evCls(x.ev)}">${x.ev.toFixed(2)}</td>${pTd(x.pev)}</tr>`).join("");
-  let wHtml = `<div class="muted" style="margin-top:6px">ワイドのオッズはまだ取っていません(次のオッズの更新で取ります)。</div>`;
-  const W = wideEv(r, win);
-  if (W) {
-    const hk = pr.honmei && pr.taikou ? [pr.honmei, pr.taikou].sort((a, b) => a - b).join("-") : "";
-    const ws = W.rows.sort((a, b) => b.p - a.p);
-    const show = ws.slice(0, 6);
-    if (hk && !show.some(x => x.k === hk)) { const x = ws.find(x => x.k === hk); if (x) show.push(x); }
-    // 後押し込みのワイドは、期待値ワイドと同じ 払戻の見込み(下限 + PRE.alpha × 幅)で
-    const wpev = x => ppair && ppair[x.k] != null ? ppair[x.k] * (x.o[0] + PRE.alpha * (x.o[1] - x.o[0])) : null;
-    wHtml = `<table class="evtbl"><thead><tr><th>ワイド(当たりやすい順)</th><th>確率</th><th>オッズ</th><th>期待値</th>${pTh}</tr></thead><tbody>
-      ${show.map(x => `<tr class="${x.k === hk ? "mk" : ""}"><td>${esc(x.k)}${x.k === hk ? " ◎-○" : ""}</td><td>${pctS(x.p)}</td>
-        <td>${x.o[0] === x.o[1] ? x.o[0] : x.o[0] + "〜" + x.o[1]}</td><td class="${evCls(x.ev)}">${W.trio ? x.ev.toFixed(2) : evRange(x.p, x.o)}</td>${pTd(wpev(x))}</tr>`).join("")}</tbody></table>`;
+  const mk = {};
+  if (pr.honmei) mk[pr.honmei] = "◎";
+  if (pr.taikou) mk[pr.taikou] = "○";
+  if ((pr.aite || [])[0]) mk[pr.aite[0]] = "▲";
+  const tan = Object.keys(win).map(Number).map(u => {
+    const h = r.horses.find(x => x.umaban === u);
+    return {u, p: win[u], o: +h.odds, ninki: h.ninki, ev: win[u] * h.odds, pev: pwin && pwin[u] != null ? pwin[u] * h.odds : null,
+            mk: mk[u] || "", rk: done ? res.order.indexOf(u) + 1 : 0, keep: u === pr.honmei};
+  }).sort((a, b) => b.p - a.p);
+  const W = wideEv(r, win), hk = pr.honmei && pr.taikou ? [pr.honmei, pr.taikou].sort((a, b) => a - b).join("-") : "";
+  const buy = new Set(((evWideOf(r) || {}).picks || []).map(x => x.key));
+  const pay = done ? ((res.payout || {})["ワイド"] || {}) : {};
+  // 払戻の見込み = 下限 + PRE.alpha × 幅(3連複から出す前の目安のときも、同じ見込みで1つの数にする)
+  const wide = W ? W.rows.map(x => {
+    const mid = x.o[0] + PRE.alpha * (x.o[1] - x.o[0]);
+    return {k: x.k, c: x.k.split("-").map(Number), p: x.p, o: x.o, ev: W.trio ? x.ev : x.p * mid,
+            pev: ppair && ppair[x.k] != null ? ppair[x.k] * mid : null, keep: x.k === hk, buy: buy.has(x.k), ret: done ? (pay[x.k] || 0) : null};
+  }).sort((a, b) => b.p - a.p) : [];
+  const src = !W ? "" : W.trio ? (done && !preFresh(r) ? "確定オッズで計算" : `${hhmm(r.trio_pair_at) ? hhmm(r.trio_pair_at) + " の" : "発走前の"}オッズで計算`)
+    : `ワイドはまだ目安(発走の${PRE.fresh}分前から3連複のオッズで計算)`;
+  return {tan, wide, W, hasP, src, done};
+}
+// 確率の高い n 個(◎・◎-○ は入れる)を、選んだ順に並べる
+function evPick(rows, n, key) {
+  const s = rows.slice(0, n), k = rows.find(x => x.keep);
+  if (k && !s.includes(k)) s.push(k);
+  if (key === "p") return s;
+  const v = x => key === "pev" ? (x.pev ?? -1) : x.ev;
+  return s.slice().sort((a, b) => v(b) - v(a));
+}
+const evP = v => v == null ? `<span class="evp na">-</span>` : `<span class="evp${v >= 1 ? " up" : ""}">${v.toFixed(2)}</span>`;
+function evU(r, u) {
+  const h = r.horses.find(x => x.umaban === u) || {}, c = WAKU_C[h.waku] || ["var(--surface2)", "var(--ink)"];
+  return `<span class="evu" style="background:${c[0]};color:${c[1]}">${u}</span>`;
+}
+const evKind = (r, D = evData(r)) => !D ? "" : D.hasP ? "後押し込みの最高" : "いちばん高い";
+// たたんでいても見える見出し: いちばん高い期待値(後押し込みがあればそちら)。期待値ワイドの買い目は上の箱に出ているので、ここには出さない
+function evSummary(r, D = evData(r)) {
+  if (!D) return "";
+  const m = x => D.hasP && x.pev != null ? x.pev : x.ev;
+  const best = rows => rows.reduce((a, x) => (!a || m(x) > m(a)) ? x : a, null);
+  const t = best(evPick(D.tan, EV_N.tan[0], "p")), w = best(evPick(D.wide, EV_N.wide[0], "p"));
+  const b = (x, lab) => x ? `${lab} <b class="${m(x) >= 1 ? "up" : ""}">${m(x).toFixed(2)}</b><small>(${x.u || x.k})</small>` : "";
+  return [b(t, "単勝"), b(w, "ワイド")].filter(Boolean).join(" · ");
+}
+function evInner(r, D = evData(r)) {
+  if (!D) return `<div class="evmsg">単勝のオッズがまだありません(発売前)。</div>`;
+  const sk = EVV.sort === "pev" && !D.hasP ? "ev" : EVV.sort, np = D.hasP ? "" : " np";
+  const head = lab => `<div class="evh${np}"><span>${lab}</span><span>期待値</span>${D.hasP ? "<span>後押し込み</span>" : ""}</div>`;
+  const bar = (p, mx) => `<span class="bar"><i style="width:${Math.max(4, Math.round(p / mx * 100))}%"></i></span>`;
+  const tans = evPick(D.tan, EV_N.tan[EVV.more ? 1 : 0], sk), tmx = Math.max(...tans.map(x => x.p));
+  const tHtml = head("単勝") + tans.map(x => `<div class="evr${np}${x.mk === "◎" ? " hm" : ""}"><div class="evl">
+      <div class="evn">${evU(r, x.u)}<span class="nm">${esc(hname(r, x.u))}</span>${x.mk ? `<b class="mkc">${x.mk}</b>` : ""}${x.rk && x.rk <= 3 ? `<span class="evtag hit">${x.rk}着</span>` : ""}</div>
+      <div class="evm">${bar(x.p, tmx)}<span>${pctS(x.p)}</span><span>${x.o}倍${x.ninki ? `(${x.ninki}人気)` : ""}</span></div></div>
+      ${evP(x.ev)}${D.hasP ? evP(x.pev) : ""}</div>`).join("");
+  let wHtml = `<div class="evmsg">ワイドのオッズはまだ取っていません(次のオッズの更新で取ります)。</div>`;
+  if (D.W) {
+    const ws = evPick(D.wide, EV_N.wide[EVV.more ? 1 : 0], sk), wmx = Math.max(...ws.map(x => x.p));
+    wHtml = head("ワイド") + ws.map(x => {
+      const tags = [x.keep ? `<span class="evtag">◎-○</span>` : "", x.buy ? `<span class="evtag buy">買い</span>` : "",
+                    x.ret ? `<span class="evtag hit">的中</span>` : ""].filter(Boolean);
+      const nm = u => tags.length >= 2 ? "" : `<span class="nm s">${esc(hname(r, u))}</span>`;      // 札が多いときは馬番だけ
+      return `<div class="evr${np}"><div class="evl">
+      <div class="evn">${x.c.map(u => evU(r, u) + nm(u)).join("")}${tags.join("")}</div>
+      <div class="evm">${bar(x.p, wmx)}<span>${pctS(x.p)}</span><span>${x.o[0] === x.o[1] ? x.o[0] : x.o[0] + "〜" + x.o[1]}倍</span>${x.ret ? `<span class="good">${yen(x.ret)}</span>` : ""}</div></div>
+      ${evP(x.ev)}${D.hasP ? evP(x.pev) : ""}</div>`;
+    }).join("");
   }
-  return `<table class="evtbl"><thead><tr><th>単勝(当たりやすい順)</th><th>確率</th><th>オッズ</th><th>期待値</th>${pTh}</tr></thead>
-    <tbody>${tRows}</tbody></table>${wHtml}
-    <div class="muted" style="margin-top:6px">期待値 = 当たる確率 × 払戻の見込み。1を超えれば続けて買うと得になる見込み(緑)。
-      単勝の確率はほぼ単勝オッズから(モデルは少しだけ)で、1を超える馬はほとんど無い。
-      ${W && W.trio ? `ワイドの確率は<b>3連複のオッズから</b>(3着内の当たり方は3連複の市場がいちばん正確)、
-        払戻の見込みは オッズの下限 + ${PRE.alpha}×幅(当たったときの払戻は下限寄りになる)。${r.result ? (preFresh(r) ? "発走前のオッズ" : "確定オッズ") : "いまのオッズ"}で計算。`
-        : W ? `ワイドは、<b>発走の${PRE.fresh}分前までは目安</b>(単勝から出した確率とワイドのオッズを混ぜたもの。期待値はオッズの下限〜上限の幅)。
+  const sorts = [["p", "当たりやすい順"], ["ev", "期待値の順"], ...(D.hasP ? [["pev", "後押し込みの順"]] : [])];
+  const nT = Math.min(EV_N.tan[1], D.tan.length), nW = Math.min(EV_N.wide[1], D.wide.length);
+  const canMore = nT > EV_N.tan[0] || nW > EV_N.wide[0];
+  return `<div class="evc">${sorts.map(([k, l]) => `<button class="chip" data-evs="${k}" aria-pressed="${sk === k}">${l}</button>`).join("")}</div>
+    ${D.src ? `<div class="evsrc">${esc(D.src)}</div>` : ""}
+    <div class="evsec">${tHtml}</div><div class="evsec">${wHtml}</div>
+    ${canMore ? `<button class="evmore" data-evm="1">${EVV.more ? "たたむ" : `もっと見る(単勝 ${nT}頭・ワイド ${nW}組まで)`}</button>` : ""}
+    <div class="evlg"><span class="evp up">1.05</span> 1以上は、続けて買うと得になる見込み${D.wide.some(x => x.buy) ? ` · <span class="evtag buy">買い</span> 期待値ワイドの買い目` : ""}</div>
+    <details class="evhow"><summary>計算のしかた</summary><div>
+      期待値 = 当たる確率 × 払戻の見込み。単勝の確率はほぼ単勝オッズから(モデルは少しだけ)で、1を超える馬はほとんど無い。
+      ${D.W && D.W.trio ? `ワイドの確率は<b>3連複のオッズから</b>(3着内の当たり方は3連複の市場がいちばん正確)。` : D.W ? `ワイドは、<b>発走の${PRE.fresh}分前までは目安</b>(単勝から出した確率とワイドのオッズを混ぜたもの)。
         発走が近づくと、3連複のオッズから出す計算に切り替わる。` : ""}
-      ${hasP ? `<br><b>後押し込み</b>は、確率を後押しの式(オッズの土台 + 馬の後押し)で出した期待値(単勝は1着の式、ワイドは2頭とも3着内の式。
-        ワイドの払戻の見込みは上と同じ)。期待値ワイドは、こちらも ${EV_WIDE.push_ev.toFixed(1)}以上の組だけ買う。
-        単勝は過去5年(確定オッズ・1〜10倍)で 1.1以上を買っても 102%ほどで、年ごとのぶれが大きいので目安として見る。` : ""}</div>`;
+      ワイドの払戻の見込みは オッズの下限 + ${PRE.alpha}×幅(当たったときの払戻は下限寄りになる)。
+      ${D.hasP ? `<br><b>後押し込み</b>は、確率を後押しの式(オッズの土台 + 馬の後押し)で出した期待値(単勝は1着の式、ワイドは2頭とも3着内の式)。
+        期待値ワイドは、期待値 ${EV_WIDE.min_ev.toFixed(2)}以上で、後押し込みも ${EV_WIDE.push_ev.toFixed(1)}以上の組だけ買う。
+        単勝は過去5年(確定オッズ・1〜10倍)で 1.1以上を買っても 102%ほどで、年ごとのぶれが大きいので目安として見る。` : ""}
+      <br>「当たりやすい順」は確率の高い順。「期待値の順」なども、確率の高い ${EV_N.tan[0]}頭・${EV_N.wide[0]}組(もっと見るなら ${EV_N.tan[1]}頭・${EV_N.wide[1]}組)の中で並べる。
+    </div></details>`;
 }
 function evBox(r) {
   if (!r.horses || !r.horses.some(h => h.odds)) return "";
-  return `<details class="more cbox"><summary>期待値(単勝・ワイド)</summary><div class="note evin" style="padding-top:2px">${evInner(r)}</div></details>`;
+  const D = evData(r);
+  return `<details class="evbox"${EVV.open ? " open" : ""}><summary><span class="evt">期待値<small class="evk">${evKind(r, D)}</small></span><span class="evs">${evSummary(r, D)}</span></summary>
+    <div class="evin" data-rid="${esc(r.id)}">${evInner(r, D)}</div></details>`;
 }
+// 並び順・もっと見るを押したら、出ている期待値の欄を全部描き直す。開く・たたむは覚えて、次に描くカードもそうする
+function evRedraw() {
+  const rs = allRaces();
+  document.querySelectorAll(".evin[data-rid]").forEach(el => { const r = rs.find(x => x.id === el.dataset.rid); if (r) el.innerHTML = evInner(r); });
+}
+document.addEventListener("click", e => {
+  const s = e.target.closest("[data-evs]"), m = e.target.closest("[data-evm]");
+  if (!s && !m) return;
+  e.preventDefault(); e.stopPropagation();
+  const card = (s || m).closest(".evbox"), top = card ? card.getBoundingClientRect().top : null;
+  if (s) { EVV.sort = s.dataset.evs; store.set("keiba-ev-sort", EVV.sort); }
+  if (m) { EVV.more = !EVV.more; store.set("keiba-ev-more", EVV.more ? "1" : "0"); }
+  evRedraw();
+  if (card && top != null) window.scrollBy(0, card.getBoundingClientRect().top - top);      // 押した欄が動かないように
+}, true);
+document.addEventListener("toggle", e => {
+  const d = e.target;
+  if (d && d.matches && d.matches("details.evbox")) { EVV.open = d.open; store.set("keiba-ev-open", d.open ? "1" : "0"); }
+}, true);
 
 const oddsState = {at: 0, day: "", busy: false, ok: 0, ng: 0};
 const hm = t => `${String(t.getHours()).padStart(2, "0")}:${String(t.getMinutes()).padStart(2, "0")}`;
@@ -2193,7 +2318,12 @@ function updateOddsDom(r) {
     if (ho && c) c.innerHTML = oddsCell(ho, win);
   });
   const ev = box.querySelector(".evin");
-  if (ev) ev.innerHTML = evInner(r);
+  if (ev) {
+    const D = evData(r), es = box.querySelector(".evs"), ek = box.querySelector(".evk");
+    ev.innerHTML = evInner(r, D);
+    if (es) es.innerHTML = evSummary(r, D);
+    if (ek) ek.textContent = evKind(r, D);
+  }
   box.querySelectorAll(".czl").forEach(el => { el.innerHTML = chaosLine(r); });
   box.querySelectorAll(".czs").forEach(el => { el.innerHTML = chaosTag(r, true); });
   box.querySelectorAll("[data-mo]").forEach(el => {
