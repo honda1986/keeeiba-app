@@ -929,5 +929,55 @@ class ArmLive(unittest.TestCase):
             self.assertEqual(self.A.race_days(td, "20261122"), [("20261122", "16:10")])     # 中央だけ・今日から
 
 
+class NetDown(unittest.TestCase):
+    """netkeiba に繋がらないとき、続けて DOWN_AFTER 個取れなければ、その回の残りは取りに行かない(2026-12-05)"""
+
+    def fetch(self, answers, urls):
+        """answers: URLごとの返事(例外 or 状態コード)。取りに行ったURLの数と、get の返り値を返す"""
+        import contextlib, io
+        calls = []
+
+        class R:
+            def __init__(self, code):
+                self.status_code, self.content = code, b"<html>ok</html>"
+
+        class S:
+            def get(self, url, params=None, timeout=None):
+                calls.append(url)
+                a = answers(url)
+                if isinstance(a, Exception):
+                    raise a
+                return R(a)
+        old = (K.sess, K.time.sleep, dict(K._NET))
+        K.sess, K.time.sleep = (lambda: S()), (lambda sec: None)
+        K._NET.update(fails=0, down=False)
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                out = [K.get(u) for u in urls]
+            return calls, out, K.net_down()
+        finally:
+            K.sess, K.time.sleep = old[0], old[1]
+            K._NET.clear(); K._NET.update(old[2])
+
+    def test_stops_after_consecutive_failures(self):
+        n = K.DOWN_AFTER
+        urls = ["https://x/{}".format(i) for i in range(n + 3)]
+        calls, out, down = self.fetch(lambda u: K.requests.ConnectionError("x"), urls)
+        self.assertTrue(down)
+        self.assertEqual(out, [None] * len(urls))
+        self.assertEqual(len(calls), n * 5)              # 1つ5回まで試す。繋がらないと決めた後は取りに行かない
+
+    def test_success_resets(self):
+        # 取れたURLがはさまれば数え直す(ときどき取れないだけでは止めない)
+        urls = ["https://bad/{}".format(i) for i in range(K.DOWN_AFTER - 1)] + ["https://ok/"] + \
+               ["https://bad/x{}".format(i) for i in range(K.DOWN_AFTER - 1)]
+        calls, out, down = self.fetch(lambda u: 200 if "ok" in u else 503, urls)
+        self.assertFalse(down)
+        self.assertEqual(out[K.DOWN_AFTER - 1], "<html>ok</html>")
+        # 404(ページが無い)は繋がっている
+        calls, out, down = self.fetch(lambda u: 404, ["https://x/{}".format(i) for i in range(K.DOWN_AFTER + 2)])
+        self.assertFalse(down)
+
+
 if __name__ == "__main__":
     unittest.main()

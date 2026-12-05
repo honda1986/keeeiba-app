@@ -52,6 +52,7 @@ UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.3
       "Accept-Language": "ja"}
 WAIT = 0.4                 # 1リクエストごとの間隔(秒。スレッドごと)
 WORKERS = 4                # 1日のレースを同時に取る数
+DOWN_AFTER = 6             # 続けてこの数のURLが取れなければ netkeiba に繋がらないとみて、この回は残りを取りに行かない(次の更新でまた試す)
 CARD_REFRESH = 50          # 出馬表(馬場・取消)を取り直す間隔(分)
 WEIGHT_WAIT = 70           # 発走まで70分を切って馬体重がまだ無いレースは、更新のたびに出馬表を取り直す
                            # (馬体重は発走の約55分前に出る。60分おきの取り直しだと発表と入れ違いになり、馬体重なしの予想で発走することがあった)
@@ -83,22 +84,53 @@ def sess():
 
 
 # ---------------------------------------------------------------- 取得
+# netkeiba に繋がらない間(2026-12-05 10:10〜13:20)は、1つのURLにやり直しで1分ほどかかり、1回の更新が1時間近くかかっていた
+# (その間はオッズも馬体重も止まる)。続けて DOWN_AFTER 個取れなければ、この回の残りは取りに行かない。プロセスごとなので次の更新でまた試す
+_NET = {"fails": 0, "down": False}
+_NET_LOCK = threading.Lock()
+
+
+def net_down():
+    """この回は netkeiba に繋がらないと決めたか"""
+    return _NET["down"]
+
+
+def _net_note(ok, why=None):
+    with _NET_LOCK:
+        if ok:
+            _NET["fails"] = 0
+            return
+        _NET["fails"] += 1
+        if _NET["fails"] >= DOWN_AFTER and not _NET["down"]:
+            _NET["down"] = True
+            print("netkeiba に{}回続けて繋がらない(最後は {})。この回は残りを取りに行かない(次の更新でまた試す)".format(
+                _NET["fails"], why), flush=True)
+
+
 def get(url, params=None, as_json=False):
-    """取れなければ None。混んでいる(429/403/5xx)ときは待ってやり直す"""
+    """取れなければ None。混んでいる(429/403/5xx)ときは待ってやり直す。
+    続けて DOWN_AFTER 個取れなければ、この回の残りはすぐ None を返す(net_down)"""
+    why = None
     for attempt in range(5):
+        if _NET["down"]:
+            return None
         try:
             r = sess().get(url, params=params, timeout=30)
             time.sleep(WAIT)
             if r.status_code == 200:
-                if as_json:
-                    return r.json()
-                return decode(r.content)
+                out = r.json() if as_json else decode(r.content)
+                _net_note(True)
+                return out
             if r.status_code == 404:
+                _net_note(True)
                 return None
-        except (requests.RequestException, ValueError):
-            pass
+            why = r.status_code
+        except (requests.RequestException, ValueError) as e:
+            why = type(e).__name__
         time.sleep(min(60, 2 ** attempt * 2) + random.random())
-    print("取れない", url, params)
+    if not _NET["down"]:                        # 繋がらないと決めた後は、やり直し中だった分も黙って終える
+        print("取れない", url, params, why)
+        _net_note(False, why)
     return None
 
 
@@ -691,8 +723,9 @@ def repair_results(now, days=REPAIR_DAYS):
 
         def one(rid):
             rc = day["races"][rid]
-            rc["result_try"] = rc.get("result_try", 0) + 1
             html = get(SITE[center_of(rid)] + "/race/result.html", {"race_id": rid})
+            if html or not net_down():          # 繋がらない回は数えない
+                rc["result_try"] = rc.get("result_try", 0) + 1
             return int(take_result(rc, parse_result(html) if html else None) and not result_partial(rc))
         n = sum(pmap(one, todo))
         save_day(d, day)
@@ -913,9 +946,9 @@ def run_day(d, now, backfill=False):
         # 結果(全頭そろっていなければ、更新のたびに RESULT_TRY 回まで取り直す)
         again = rc.get("result") and result_partial(rc) and rc.get("result_try", 0) < RESULT_TRY
         if st and now >= st + timedelta(minutes=RESULT_AFTER) and (not rc.get("result") or again):
-            if again:
-                rc["result_try"] = rc.get("result_try", 0) + 1
             html = get(site + "/race/result.html", {"race_id": rid})
+            if again and (html or not net_down()):     # 繋がらない回は数えない
+                rc["result_try"] = rc.get("result_try", 0) + 1
             res = parse_result(html) if html else None
             if res and len(res["order"]) >= 3 and (not again or len(res.get("odds") or {}) >= len((rc["result"].get("odds") or {}))):
                 if not res.get("payout") and (rc.get("result") or {}).get("payout"):
@@ -969,8 +1002,9 @@ def run_day(d, now, backfill=False):
         for r in races.values():
             if venue_of(r["id"]) == "帯広" or not target(r["id"]) or r.get("result"):
                 continue
-            r["tries"] = r.get("tries", 0) + 1
-            if r["tries"] < 2:
+            if not net_down():                  # 繋がらない回は数えない
+                r["tries"] = r.get("tries", 0) + 1
+            if r.get("tries", 0) < 2:
                 todo.append(r["id"])
         # 開催の無い日(一覧は取れて対象のレースが0件)も済みにする
         day["complete"] = (bool(races) or bool(day.get("list_at"))) and not todo
