@@ -280,9 +280,7 @@ dialog.sheet .close{display:block;width:100%;margin-top:10px;padding:9px;border-
 .evbox .evk:empty{display:none}
 .evbox .evs{margin-left:auto;min-width:0;font-size:12px;font-weight:500;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .evbox .evs b{font-size:13.5px;color:var(--ink);font-variant-numeric:tabular-nums}
-.evbox .evs b.sv{padding:0 5px;border-radius:6px}
-.evbox .evs b.up{background:var(--good);color:var(--surface)}
-.evbox .evs b.nr{background:var(--good-bg);color:var(--good)}
+
 .evbox .evs small{font-size:11px;margin-left:1px}
 .evin{padding:0 14px 12px}
 .evc{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 0 6px}
@@ -334,8 +332,63 @@ dialog.sheet .close{display:block;width:100%;margin-top:10px;padding:9px;border-
 .dsrow .v b{font-size:16px}
 .dsrow .v small{display:block;font-size:10.5px;color:var(--muted);white-space:nowrap}
 .dsrow .pl{font-weight:800;font-size:16px}
+/* レースの画面の「この日の買い目」: 1行ずつ(2026-12-05)。収支・分析の表(.dsrow.w)は上のまま */
+#daysum .dshd,#daysum .dsrow{display:grid;grid-template-columns:minmax(0,1fr) 34px 40px 66px 46px;gap:6px;align-items:center;padding:0 14px}
+#daysum .dshd{padding-top:9px;padding-bottom:4px;font-size:10.5px;font-weight:700;color:var(--muted);text-align:right}
+#daysum .dshd span:first-child{text-align:left;font-size:12px}
+#daysum .dsrow{padding-top:6px;padding-bottom:6px;border-top:1px solid var(--line);font-size:13.5px}
+#daysum .dsrow .nm{font-weight:700;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#daysum .dsrow .v{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+#daysum .dsrow .v b{font-size:13.5px;font-weight:800}
+#daysum .dsrow .v.muted{font-size:12px}
 .daysum .ft{padding:7px 14px 9px;font-size:11.5px;color:var(--muted);border-top:1px solid var(--line)}
-.rc{background:var(--surface);border:1px solid var(--line);border-radius:14px;margin-bottom:14px;box-shadow:var(--shadow);overflow:hidden}
+.daysum details.ft>summary{font-weight:600;color:var(--ink2)}
+.daysum details.ft>summary::after{content:" ▾";color:var(--muted)}
+.daysum details.ft[open]>summary{margin-bottom:4px}
+.rc{background:var(--surface);border:1px solid var(--line);border-radius:14px;margin-bottom:8px;box-shadow:var(--shadow);overflow:hidden}
+/* たたんだ小さいカード(2026-12-05)。買い目のあるレースは左に色の帯(発走前=青・的中=緑・外れ=灰) */
+.rc.k-buy{border-left:4px solid var(--pos)}
+.rc.k-hit{border-left:4px solid var(--good)}
+.rc.k-lose{border-left:4px solid var(--line2)}
+details.rc>summary.rcs{list-style:none;cursor:pointer}
+details.rc>summary.rcs::-webkit-details-marker{display:none}
+.rcs{padding:9px 12px 10px 13px}
+.rcs .l1{display:flex;align-items:center;gap:7px;min-width:0;white-space:nowrap}
+.rcs .tm{flex:none;font-size:13px;color:var(--ink2);font-variant-numeric:tabular-nums}
+.rcs .ti{flex:none;font-size:16px;font-weight:800}
+.rcs .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:12px;color:var(--ink2)}
+.rcs .nm small{font-size:11px;color:var(--muted)}
+.rcs .czs{flex:none}
+.rcs .czs .tag{margin:0}
+.rcs .st{flex:none;font-size:12px;color:var(--ink2);font-variant-numeric:tabular-nums}
+.rcs .st b{font-size:14px;color:var(--ink)}
+.rcs .st.soon{color:var(--accent);font-weight:700}
+.rcs .chev{flex:none;color:var(--muted);font-size:12px;transition:transform .15s}
+details.rc[open]>summary .chev{transform:rotate(180deg)}
+.rc.wait .rcs .st{color:var(--muted)}
+.rcs .l2{display:flex;gap:8px;margin-top:6px;min-width:0}
+.rcs .mi{flex:none;display:flex;align-items:center;gap:3px;font-size:12.5px;white-space:nowrap}
+.rcs .mi.hm{flex:1 1 auto;min-width:0}
+.rcs .mi .n{font-weight:600}
+.rcs .mi .m{flex:none;font-size:12px;color:var(--ink2)}
+.rcs .mi .evu{min-width:19px;height:19px;font-size:11px;border-radius:5px}
+.rcs .mi .n{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.rcs .mi .p{flex:none;font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
+.rcs .mi.in .p{color:var(--good);font-weight:800}
+.rcs .l3{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px}
+.bc{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:700;padding:2px 9px 2px 3px;border-radius:999px;background:var(--pos-bg);color:var(--pos);font-variant-numeric:tabular-nums;white-space:nowrap}
+.bc i{font-style:normal;font-size:10.5px;width:17px;height:17px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:var(--surface);opacity:.9}
+.bc em{font-style:normal;font-weight:800}
+.bc.hit{background:var(--good-bg);color:var(--good)}
+.bc.lose{background:var(--surface2);color:var(--muted)}
+.rcs .l4{display:flex;align-items:center;gap:6px;margin-top:6px;font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden}
+.rcs .l4 .lb{flex:none;font-size:10.5px;font-weight:700}
+.rcs .l4 b{font-size:13px;color:var(--ink);font-variant-numeric:tabular-nums}
+.sv{padding:0 5px;border-radius:6px}
+.sv.up{background:var(--good);color:var(--surface)!important}
+.sv.nr{background:var(--good-bg);color:var(--good)!important}
+.rcb{border-top:1px solid var(--line);padding-top:8px}
+.rcb>.rc-m{padding:0 14px 6px}
 .rc.flash{outline:2px solid var(--pos);outline-offset:2px}
 .rc-h{display:flex;align-items:baseline;gap:8px;padding:13px 14px 0}
 .rc-h .ti{font-size:18px;font-weight:800}
@@ -452,7 +505,7 @@ function finalOnly(list) {
   for (const r of Object.values(state.day?.races || {})) if (r.venue && r.rno) mx[r.venue] = Math.max(mx[r.venue] || 0, r.rno);
   return list.filter(r => r.rno === mx[r.venue]);
 }
-const state = {day: null, hist: null, days: [], filter: "all", center: "all", q: "", cache: {},
+const state = {day: null, hist: null, days: [], filter: "all", center: "all", venue: "all", q: "", cache: {},
                period: "year", src: "all", mcenter: "all", calMonth: null, moneyMonth: null};
 const store = {get(k){try{return localStorage.getItem(k)}catch(e){return null}}, set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
 // 選んだ馬(全馬の表・◎○▲の行を押す。{d, rid, us: 押した順の馬番})。「馬を選んで買い目を作る」で使う
@@ -474,9 +527,10 @@ try {
   const saved = JSON.parse(store.get("keiba-race") || "{}");
   if (typeof saved.filter === "string") state.filter = saved.filter === "buy" ? "bought" : saved.filter;
   if (typeof saved.center === "string") state.center = saved.center;
+  if (typeof saved.venue === "string") state.venue = saved.venue;
 } catch (e) { /* 初期値のまま */ }
 if (CENTERS.length === 1) { state.center = "all"; state.mcenter = "all"; }   // 「地方」で絞ったまま覚えていても出す
-const saveRace = () => store.set("keiba-race", JSON.stringify({filter: state.filter, center: state.center}));
+const saveRace = () => store.set("keiba-race", JSON.stringify({filter: state.filter, center: state.center, venue: state.venue}));
 const setHash = (d, rid) => { try { history.replaceState(null, "", "#d=" + d + (rid ? "&r=" + rid : "")); } catch (e) { /* 無視 */ } };
 const toDate = d => new Date(+d.slice(0,4), +d.slice(4,6) - 1, +d.slice(6,8));
 const dstr = t => `${t.getFullYear()}${String(t.getMonth()+1).padStart(2,"0")}${String(t.getDate()).padStart(2,"0")}`;
@@ -636,6 +690,7 @@ function raceKind(r) {
 }
 const centerOkR = r => state.center === "all" || r.center === state.center;
 function raceVisible(r) {
+  if (state.venue !== "all" && r.venue !== state.venue) return false;
   const k = raceKind(r);
   if (state.filter !== "all") {
     if (state.filter === "bought") { if (!["buy", "hit", "lose"].includes(k)) return false; }
@@ -702,24 +757,25 @@ function daySumInner() {
   // 後押しの買い目を、発走前に最後に取ったオッズの人気で選んだ分(終わったレースで、予想に後押しが入っている日だけ)
   const spp = []; let hasPre = false;
   for (const r of rs) { const so = oshiOf(r); if (so && so.pre) { hasPre = true; for (const x of so.pre) spp.push({stake: 100, done: true, ret: x.ret || 0, hit: x.ret > 0}); } }
-  const line = (name, sub, ps, unit = "レース") => {
+  // 1行ずつ(2026-12-05。前は2行で縦に長かった)。見出しの行に 点数・的中・収支・回収率
+  const line = (name, sub, ps, unit = "") => {
     const dn = ps.filter(x => x.done), st = dn.reduce((a, x) => a + x.stake, 0), rt = dn.reduce((a, x) => a + x.ret, 0);
-    return `<div class="dsrow"><div class="nm">${name}<small>${sub}</small></div>
-      <div class="v"><b class="num">${ps.length}</b><small>${unit}</small></div>
-      <div class="v"><b class="num">${dn.length ? dn.filter(x => x.hit).length + "/" + dn.length : "-"}</b><small>的中</small></div>
-      <div class="v">${dn.length ? `<span class="pl num ${rt - st >= 0 ? "good" : "neg"}">${yen(rt - st)}</span><small>回収率 ${pct(rt, st)}</small>`
-        : `<span class="pl muted">-</span><small>${ps.length ? "結果待ち" : "なし"}</small>`}</div></div>`;
+    return `<div class="dsrow" title="${esc(sub)}"><div class="nm">${name}</div>
+      <div class="v num">${ps.length}${unit}</div>
+      <div class="v num">${dn.length ? dn.filter(x => x.hit).length + "/" + dn.length : "-"}</div>
+      <div class="v num">${dn.length ? `<b class="${rt - st >= 0 ? "good" : "neg"}">${yen(rt - st)}</b>` : `<span class="muted">${ps.length ? "待ち" : "-"}</span>`}</div>
+      <div class="v num muted">${dn.length ? pct(rt, st) : ""}</div></div>`;
   };
-  return `<div class="hd">この日の買い目(1点100円)</div>
-    ${line("後押しの買い目", "馬連 × 2番人気" + (hasPre ? "(確定オッズの人気)" : ""), sp.filter(x => x.type === "馬連"), "点")}
-    ${line("後押しの買い目", "ワイド × 2番人気" + (hasPre ? "(確定オッズの人気)" : ""), sp.filter(x => x.type === "ワイド"), "点")}
-    ${hasPre ? line("後押しの買い目", "馬連とワイド(発走前のオッズの人気)", spp, "点") : ""}
-    ${line("期待値ワイド", ep.some(x => x.past) ? "確定オッズで再現" : "期待値 " + EV_WIDE.min_ev.toFixed(2) + "以上", ep, "点")}
-    ${line("モデルの買い目", "3連複 ◎-○-▲", mp)}
-    <div class="ft">後押しの買い目は、1番人気の後押しが弱いレース(1番人気が ${OSHI2.fav_min_odds.toFixed(1)}倍以下は除く)で、後押し(2頭とも3着内の式)が上5%の馬と2番人気の馬連・ワイド。
+  return `<div class="dshd"><span>この日の買い目</span><span>点数</span><span>的中</span><span>収支</span><span>回収率</span></div>
+    ${line("後押し 馬連", "馬連 × 2番人気" + (hasPre ? "(確定オッズの人気)" : ""), sp.filter(x => x.type === "馬連"))}
+    ${line("後押し ワイド", "ワイド × 2番人気" + (hasPre ? "(確定オッズの人気)" : ""), sp.filter(x => x.type === "ワイド"))}
+    ${hasPre ? line("後押し 発走前", "馬連とワイド(発走前のオッズの人気)", spp) : ""}
+    ${line("期待値ワイド", ep.some(x => x.past) ? "確定オッズで再現" : "期待値 " + EV_WIDE.min_ev.toFixed(2) + "以上", ep)}
+    ${line("モデル 3連複", "3連複 ◎-○-▲", mp, "R")}
+    <details class="ft"><summary>買い目の説明(1点100円)</summary>${hasPre ? "後押しの 馬連・ワイド は確定オッズの人気、「発走前」は発走前に最後に取ったオッズの人気で選んだ分。" : ""}後押しの買い目は、1番人気の後押しが弱いレース(1番人気が ${OSHI2.fav_min_odds.toFixed(1)}倍以下は除く)で、後押し(2頭とも3着内の式)が上5%の馬と2番人気の馬連・ワイド。
       過去5年の回収率は 馬連 ${((((state.push || {}).stats || {}).oshi2 || {}).uma || {}).roi || "-"}%・ワイド ${((((state.push || {}).stats || {}).oshi2 || {}).wide || {}).roi || "-"}%(年に約300頭)。
       期待値ワイドは、期待値の表のワイドで ${EV_WIDE.min_ev.toFixed(2)}以上、後押し込みでも ${EV_WIDE.push_ev.toFixed(1)}以上の組(<b>発走の${PRE.fresh}分前から</b>のオッズで出す)。
-      ${rs.some(r => r.center === "jra" && !r.result) ? `これからのレースは<b>いまのオッズ</b>で出します(オッズが動くと買い目も替わる)。` : ""}</div>`;
+      ${rs.some(r => r.center === "jra" && !r.result) ? `これからのレースは<b>いまのオッズ</b>で出します(オッズが動くと買い目も替わる)。` : ""}</details>`;
 }
 function drawDaySum() {
   const el = $("#daysum");
@@ -745,6 +801,9 @@ function renderRace() {
   const kinds = [["all", "すべて"], ["bought", "買い目あり"], ["hit", "的中"], ["lose", "外れ"], ["skip", KIND.skip],
                  ["wait", "予想前"]].filter(([k]) => k === "all" || cnt[k]);
   if (!kinds.some(([k]) => k === state.filter)) state.filter = "all";
+  // 場で絞る(2026-12-05)。その日に無い場を覚えていたら全部に
+  const venues = [...new Set(mapRs.map(r => r.venue))];
+  if (state.venue !== "all" && !venues.includes(state.venue)) state.venue = "all";
   el.innerHTML = `
     <div class="datenav">
       <button id="prev" aria-label="前の日" ${i <= 0 ? "disabled" : ""}>◀</button>
@@ -763,6 +822,9 @@ function renderRace() {
     <div class="chips k" role="group" aria-label="レースの状態">
       ${kinds.map(([k, t]) => `<button class="chip" data-f="${k}" aria-pressed="${state.filter===k}">${t}<b>${cnt[k]}</b></button>`).join("")}
     </div>
+    ${venues.length > 1 ? `<div class="chips k" role="group" aria-label="場">
+      ${[["all", "全部の場"], ...venues.map(v => [v, v])].map(([k, t]) => `<button class="chip" data-vn="${esc(k)}" aria-pressed="${state.venue===k}">${esc(t)}</button>`).join("")}
+    </div>` : ""}
     <div class="tools"><input id="q" type="search" placeholder="場・レース番号・馬名・騎手でさがす" value="${esc(state.q)}"
       aria-label="レースをしぼる" enterkeyhint="search"><button class="clr" id="qclr" aria-label="しぼり込みを消す">✕</button></div>
     ${nback ? `<div class="legendnote" style="margin:0 2px 8px">${nback === all.length ? "この日" : nback + "レース"}のモデルの予想は、後から再現したものです
@@ -775,13 +837,15 @@ function renderRace() {
   $("#pick").onclick = () => { state.calMonth = d.date.slice(0, 6); openCalendar(); };
   el.querySelectorAll("[data-f]").forEach(b => b.onclick = () => { state.filter = b.dataset.f; saveRace(); renderRace(); });
   el.querySelectorAll("[data-c]").forEach(b => b.onclick = () => { state.center = b.dataset.c; saveRace(); renderRace(); });
+  el.querySelectorAll("[data-vn]").forEach(b => b.onclick = () => { state.venue = b.dataset.vn; saveRace(); renderRace(); });
   el.querySelectorAll(".cell[data-rid]").forEach(b => b.onclick = () => jumpRace(b.dataset.rid));
   $("#q").oninput = e => { state.q = e.target.value; drawList(); };
   $("#qclr").onclick = () => { state.q = ""; $("#q").value = ""; drawList(); };
   drawList();
 }
 
-// 買い目のあるレース(カード)を先に、無いレース・予想前(1行ずつ、1つの枠にまとめる)を後に。どちらも発走順
+// レースは発走順にそのまま並べる(2026-12-05。前は買い目のあるレースを上に出していた)。
+// 1レースは小さいカード(時刻・場・◎○▲・買い目・期待値の4行)で、押すと中身(買い目の箱・期待値・くわしく)が開く
 function drawList() {
   const box = $("#rlist");
   if (!box) return;
@@ -790,16 +854,7 @@ function drawList() {
     box.innerHTML = `<div class="empty">${allRaces().length ? "この条件に合うレースはありません。" : "この日は中央の開催がありません。"}</div>`;
     return;
   }
-  const isBuy = r => ["buy", "hit", "lose"].includes(raceKind(r));
-  const buys = shown.filter(isBuy), rest = shown.filter(r => !isBuy(r));
-  let html = buys.length ? `<div class="sec">買い目のあるレース ${buys.length}</div>` + buys.map(card).join("") : "";
-  if (rest.length) {
-    // 買い目のないレースも、買い目のあるレースと同じカードで出す(2026-11-22。前はたたんだ1行)。予想前のレースだけ1行
-    const wait = rest.filter(r => raceKind(r) === "wait"), cards = rest.filter(r => raceKind(r) !== "wait");
-    html += `<div class="sec">${KOCHI ? "レース" : "買い目のないレース"} ${rest.length}</div>` + cards.map(card).join("")
-      + (wait.length ? `<div class="card">${wait.map(waitRow).join("")}</div>` : "");
-  }
-  box.innerHTML = html;
+  box.innerHTML = shown.map(r => raceKind(r) === "wait" ? waitRow(r) : card(r)).join("");
   box.querySelectorAll("[data-mk]").forEach(b => b.onclick = () => openBuilder({rid: b.dataset.mk}));
   box.onclick = e => {
     const b = e.target.closest("[data-buy]");
@@ -812,7 +867,8 @@ function drawList() {
 }
 
 function waitRow(r) {
-  return `<div class="waitr" id="r-${esc(r.id)}"><b>${head(r)}</b><span class="r">予想前(出馬表・馬柱を取っているところ)</span></div>`;
+  return `<div class="rc wait" id="r-${esc(r.id)}"><div class="rcs"><div class="l1"><span class="tm">${esc(r.start || "")}</span>
+    <span class="ti">${esc(r.venue)} ${r.rno}R</span><span class="nm">${esc(r.name || "")}</span><span class="st">予想前</span></div></div></div>`;
 }
 
 // 締切前でいちばん早い、買い目のあるレース。押すとそのレースへ飛ぶ
@@ -839,7 +895,7 @@ function jumpRace(rid, smooth = true) {
   if (!r) return;
   if (!centerOkR(r) || !raceVisible(r)) {
     if (!centerOkR(r)) state.center = "all";
-    state.filter = "all"; state.q = ""; saveRace(); renderRace();
+    state.filter = "all"; state.venue = "all"; state.q = ""; saveRace(); renderRace();
   }
   const node = document.getElementById("r-" + rid);
   if (!node) return;
@@ -1185,14 +1241,6 @@ function marks(r) {
   return `<div class="mk3 ${done ? "d" : ""}" data-pr="${esc(r.id)}"><div class="mkh"><span></span><span></span><span>馬</span><span>3着内</span><span>単勝</span>${done ? "<span>結果</span>" : ""}</div>
     ${row("◎", p.honmei)}${row("○", p.taikou)}${row("▲", (p.aite || [])[0])}</div>`;
 }
-function rcHead(r) {
-  const res = r.result, done = res && (res.order || []).length >= 3;
-  const m = !done && state.day ? untilClose(state.day.date, r) : null;
-  const st = done ? `<span class="st">結果 <b class="num">${res.order.slice(0, 3).join("-")}</b></span>`
-    : m != null && m > 0 && m < 120 ? `<span class="st soon">締切まで ${m}分</span>` : "";
-  return `<div class="rc-h"><span class="ti">${esc(r.venue)} ${r.rno}R</span><span class="tm num">${esc(r.start || "")}</span>${st}</div>
-    <div class="rc-m">${meta(r)} <span class="czs">${chaosTag(r, true)}</span></div>`;
-}
 function resLine(r) {
   const res = r.result;
   return `<div class="res">結果 <b class="num">${res.order.slice(0, 3).join("-")}</b>
@@ -1209,10 +1257,64 @@ function detailInner(r) {
     <div class="mkrow"><button class="btn sm" data-mk="${esc(r.id)}">買い目を作る</button></div>
     ${p.horses.length ? table(r) : ""}`;
 }
+// たたんだカードの4行: ① 時刻・場・R・レース名・荒れ度・結果/締切 ② ◎○▲(馬番・馬名・3着内か着順) ③ 買い目の札 ④ 期待値
+function rcSumInner(r) {
+  const res = r.result, done = !!(res && (res.order || []).length >= 3), p = r.pred || {};
+  const m = !done && state.day ? untilClose(state.day.date, r) : null;
+  const st = done ? `<span class="st">結果 <b>${res.order.slice(0, 3).join("-")}</b></span>`
+    : m != null && m > 0 && m < 120 ? `<span class="st soon">締切 ${m}分</span>` : m != null && m <= 0 ? `<span class="st">締切</span>` : "";
+  const sm = [r.surface && r.dist ? (r.surface === "ダ" ? "ダ" : r.surface) + r.dist : "", r.n ? r.n + "頭" : ""].filter(Boolean).join("・");
+  const l1 = `<div class="l1"><span class="tm">${esc(r.start || "")}</span><span class="ti">${esc(r.venue)} ${r.rno}R</span>
+    <span class="nm">${esc(r.name || "")}${sm ? ` <small>${esc(sm)}</small>` : ""}</span><span class="czs">${chaosTag(r, true)}</span>${st}<span class="chev">▾</span></div>`;
+  // ◎ は馬名も、○▲ は馬番と 3着内の確率(結果が出たら着順)だけ(狭い画面で馬名が2文字になって読めないので)
+  const mi = (mk, u, nm) => {
+    if (!u) return "";
+    const e = (p.horses || []).find(h => h.umaban === u) || {}, rk = done ? res.order.indexOf(u) + 1 : 0;
+    const v = done ? (rk ? rk + "着" : "-") : e.p3 != null ? Math.round(e.p3 * 100) + "%" : "";
+    return `<span class="mi${nm ? " hm" : ""}${done && rk && rk <= 3 ? " in" : ""}"><b class="m">${mk}</b>${evU(r, u)}${nm ? `<span class="n">${esc(hname(r, u))}</span>` : ""}<span class="p">${v}</span></span>`;
+  };
+  const l2 = p.honmei ? `<div class="l2">${mi("◎", p.honmei, true)}${mi("○", p.taikou)}${mi("▲", (p.aite || [])[0])}</div>` : "";
+  // 買い目の札。発走前は 後押しの 馬連・ワイド を1枚に。結果が出たら券種ごとに 的中(払戻)/外れ
+  const chips = [], chip = (lb, t, x, cls) => chips.push(`<span class="bc ${cls}"><i>${lb}</i>${t}${x ? ` <em>${x}</em>` : ""}</span>`);
+  const res3 = (dn, ret) => dn ? (ret > 0 ? ["hit", yen(ret)] : ["lose", "外れ"]) : ["", ""];
+  const so = oshiOf(r);
+  if (so && so.picks.length) {
+    if (so.done) for (const x of so.picks) { const [c, t] = res3(true, x.ret); chip("押", `${x.type} ${x.c.join("-")}`, t, c); }
+    else {
+      const g = new Map();
+      for (const x of so.picks) { const k = x.c.join("-"); g.set(k, [...(g.get(k) || []), x.type]); }
+      for (const [k, ts] of g) chip("押", `${ts.join("・")} ${k}`, "", "");
+    }
+  }
+  const ew = evWideOf(r);
+  if (ew && ew.picks.length) for (const x of ew.picks) { const [c, t] = res3(ew.done, x.ret); chip("期", `ワイド ${x.c.join("-")}`, t, c); }
+  if (p.verdict && p.verdict !== "見送り" && r.horses) {
+    const s = r.settle, dn = !!(s && r.result);
+    for (const b of p.bets || []) {
+      const [c, t] = res3(dn, dn ? (b.hit && b.hit.length ? (b.ret || 0) : 0) : 0);
+      chip("モ", `${b.type} ${b.combos.length === 1 ? b.combos[0].join(b.type === "3連単" ? "→" : "-") : b.combos.length + "点"}`, t, c);
+    }
+  }
+  const l3 = chips.length ? `<div class="l3">${chips.join("")}</div>` : "";
+  const D = r.horses && r.horses.some(h => h.odds) ? evData(r) : null;
+  const l4 = D ? `<div class="l4"><span class="lb">${D.hasP ? "後押し込み" : "期待値"}</span>${evSummary(r, D)}</div>` : "";
+  return l1 + l2 + l3 + l4;
+}
+// 開いているカード(描き直しても開いたまま。このタブのあいだだけ覚える)
+const RC_OPEN = new Set((() => { try { const v = JSON.parse(sessionStorage.getItem("keiba-rc-open") || "[]"); return Array.isArray(v) ? v : []; } catch (e) { return []; } })());
+document.addEventListener("toggle", e => {
+  const d = e.target;
+  if (!d || !d.matches || !d.matches("details.rc")) return;
+  const id = d.id.slice(2);
+  if (d.open) RC_OPEN.add(id); else RC_OPEN.delete(id);
+  try { sessionStorage.setItem("keiba-rc-open", JSON.stringify([...RC_OPEN].slice(-80))); } catch (err) { /* 覚えられない */ }
+}, true);
 function card(r) {
-  return `<article class="rc" id="r-${esc(r.id)}">${rcHead(r)}${marks(r)}
+  const k = raceKind(r);
+  return `<details class="rc k-${k}" id="r-${esc(r.id)}"${RC_OPEN.has(r.id) ? " open" : ""}><summary class="rcs">${rcSumInner(r)}</summary>
+    <div class="rcb"><div class="rc-m">${meta(r)} <span class="czs">${chaosTag(r, true)}</span></div>${marks(r)}
     <div class="oshiw">${oshiInner(r)}</div><div class="evww">${evWideInner(r)}</div>${modelPick(r, true)}${evBox(r)}
-    <details class="more"><summary>くわしく(理由・コース・全馬の評価)</summary>${detailInner(r)}</details></article>`;
+    <details class="more"><summary>くわしく(理由・コース・全馬の評価)</summary>${detailInner(r)}</details></div></details>`;
 }
 
 // コース傾向(中央は titanic-online.com の2021〜2025年の集計、地方はうまめし.com の記事)
@@ -2337,6 +2439,8 @@ function updateOddsDom(r) {
   });
   const sw = box.querySelector(".oshiw");
   if (sw) sw.innerHTML = oshiInner(r);
+  const sm = box.querySelector(":scope > .rcs");
+  if (sm) sm.innerHTML = rcSumInner(r);
   const ewb = box.querySelector(".evww");
   if (ewb) ewb.innerHTML = evWideInner(r);
   const bs = box.querySelectorAll(".bet .bo");
