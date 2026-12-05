@@ -53,6 +53,8 @@ UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.3
 WAIT = 0.4                 # 1リクエストごとの間隔(秒。スレッドごと)
 WORKERS = 4                # 1日のレースを同時に取る数
 CARD_REFRESH = 50          # 出馬表(馬場・取消)を取り直す間隔(分)
+WEIGHT_WAIT = 70           # 発走まで70分を切って馬体重がまだ無いレースは、更新のたびに出馬表を取り直す
+                           # (馬体重は発走の約55分前に出る。60分おきの取り直しだと発表と入れ違いになり、馬体重なしの予想で発走することがあった)
 ODDS_REFRESH = 20          # オッズを取り直す間隔(分)
 ODDS_NEAR = (45, 5)        # 発走まで45分以内のレースは5分たっていれば取り直す(発走が近いオッズを残す。更新は10分ごと)
 RESULT_AFTER = 8           # 発走から何分後に結果を見に行くか
@@ -850,9 +852,11 @@ def run_day(d, now, backfill=False):
         started = st is not None and now >= st
         site = SITE[center_of(rid)]
         need_pred = not started or (backfill and not rc.get("pred"))
-        # 出馬表(馬場・取消は朝から変わるので発走前は取り直す)
+        # 出馬表(馬場・取消・馬体重は朝から変わるので発走前は取り直す)
+        no_wt = (st is not None and st - now <= timedelta(minutes=WEIGHT_WAIT)
+                 and not any(h.get("weight") for h in rc.get("horses") or []))
         if need_pred and (not rc.get("horses") or
-                          (not started and minutes_since(rc.get("card_at"), now) > CARD_REFRESH)):
+                          (not started and (no_wt or minutes_since(rc.get("card_at"), now) > CARD_REFRESH))):
             html = get(site + "/race/shutuba.html", {"race_id": rid})
             if html:
                 new = parse_card(html, rid)
