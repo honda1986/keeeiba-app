@@ -6,6 +6,7 @@
     B. 市場(単勝オッズ・3連複・ワイドから見た馬ごとの強さ)のロジスティック回帰に、血統の材料を足す。
        物差しとして、乱数を同じ数だけ足したときと、モデルの確率を足したとき(これまでの確かめでほぼ効かない)も出す
     C. A・B を、効くはずの場面(新馬 = 過去走なし・初めての芝/ダート・2歳)だけでも出す
+    D. 馬券: B の「市場+血統」が「市場だけ」より来ると見る分(ロジットの差)が大きい馬の複勝・単勝(上1割・上2割・全部)
   血統の成績は、そのレースの日より前の走りだけで数える(馬柱に載っている前の走りも、その日に見えた分から足す)。中央の走りだけ"""
 import gc, math, os, pickle, sys, time
 from collections import defaultdict
@@ -115,7 +116,7 @@ for d, rc in races:
 print("血統あり {} / {} 頭・数えた走り {} ({:.0f}秒)".format(n_ped, n_all, len(seen), time.time() - t0), flush=True)
 
 # 場面(C)と、市場(B)の材料
-INFO = {}
+INFO, PAY = {}, {}
 for d, rc in races:
     res = rc["result"]; od = {int(u): o for u, o in (res.get("odds") or {}).items() if o and o > 1}
     tp = rc.get("trio_pair_final") or {}; wf = rc.get("wide_final") or {}
@@ -128,6 +129,7 @@ for d, rc in races:
             for t in key.split("-"):
                 ws[int(t)] += 2 / (v[0] + v[1])
     INFO[rc["id"]] = (od, ts, ws, rc["surface"])
+    PAY[rc["id"]] = (res.get("payout") or {})
 del races; gc.collect()
 
 # ---------------------------------------------------------------- A. モデルに足す
@@ -259,4 +261,23 @@ for name, m0 in SCN.items():
         print("    {:16s} 全体 {:+5.2f} [{}]".format(k, 1000 * (ll(PR[k][m0], y[m0]) - ll(PR["市場だけ"][m0], y[m0])), " ".join(out)))
 w = fit_lr(np.hstack([B, ZP])[idx], y[idx])
 print("\n  血統の係数(5年まとめて): " + " ".join("{} {:+.3f}".format(k, v) for k, v in zip(PED, w[6:])))
+
+# ---------------------------------------------------------------- D. 馬券
+lg = lambda p: np.log(np.clip(p, 1e-6, 1 - 1e-6) / np.clip(1 - p, 1e-6, 1))
+lift = lg(PR["+血統10個"]) - lg(PR["市場だけ"])
+fuku = np.array([(PAY.get(rid) or {}).get("複勝", {}).get(str(u), 0) for rid, u in zip(rid_of, u_of)], float)
+tan = np.array([(PAY.get(rid) or {}).get("単勝", {}).get(str(u), 0) for rid, u in zip(rid_of, u_of)], float)
+hasf = np.array([bool((PAY.get(rid) or {}).get("複勝")) for rid in rid_of])
+odds = np.array([INFO.get(rid, ({},))[0].get(u, 0) for rid, u in zip(rid_of, u_of)], float)
+print("\n■ D. 「市場+血統」が「市場だけ」より来ると見る馬の馬券(単勝 50倍以下。その年を除いて作った式。[ ] は 2022〜2026年)")
+for name, m0 in SCN.items():
+    base = m0 & np.isin(np.arange(len(rows)), idx) & hasf & (odds > 0) & (odds <= 50)
+    if base.sum() < 500:
+        continue
+    cut1, cut2 = np.quantile(lift[base], [0.9, 0.8])
+    print("  " + name)
+    for lab, m in (("上1割", base & (lift >= cut1)), ("上2割", base & (lift >= cut2)), ("全部", base)):
+        yr_s = " ".join("{:3.0f}".format(fuku[m & (yr == yy)].mean()) if (m & (yr == yy)).sum() else "  -" for yy in YS)
+        yr_t = " ".join("{:3.0f}".format(tan[m & (yr == yy)].mean()) if (m & (yr == yy)).sum() else "  -" for yy in YS)
+        print("    {:6s} {:6d}頭 複勝 {:5.1f}% [{}] / 単勝 {:5.1f}% [{}]".format(lab, m.sum(), fuku[m].mean(), yr_s, tan[m].mean(), yr_t))
 print("\nかかった時間 {:.0f}分".format((time.time() - t0) / 60))
