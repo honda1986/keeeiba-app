@@ -962,6 +962,68 @@ class Ped(unittest.TestCase):
         self.assertEqual(set(K.parse_past(PED_HTML)), {1, 2})
 
 
+RESULT_WT = """<table class="RaceTable01 RaceCommon_Table ResultRefund"><tr><th>着<br>順</th><th>枠</th><th>馬<br>番</th><th>馬名</th>
+<th>タイム</th><th>馬体重<br>(増減)</th></tr>
+<tr class="HorseList"><td>1</td><td>4</td><td>5</td><td>A</td><td>1:35.2</td><td class="Weight">486<small>(+4)</small></td></tr>
+<tr class="HorseList"><td>2</td><td>1</td><td>1</td><td>B</td><td>1:35.3</td><td class="Weight">452(-10)</td></tr>
+<tr class="HorseList"><td>3</td><td>6</td><td>8</td><td>C</td><td>1:35.5</td><td class="Weight">計不</td></tr></table>"""
+
+
+class Weight(unittest.TestCase):
+    """馬体重が1頭も入っていない終わったレースの馬体重を取り直す(2026-12-06)"""
+
+    def test_parse_result(self):
+        self.assertEqual(K.parse_result_weights(RESULT_WT), {5: (486, 4), 1: (452, -10)})
+        # 見出しが無い形でも「486(+4)」のセルを探す
+        self.assertEqual(K.parse_result_weights(RESULT_WT.replace("<th>馬体重<br>(増減)</th>", "")), {5: (486, 4), 1: (452, -10)})
+        self.assertEqual(K.parse_result_weights("<html></html>"), {})
+
+    def test_need_put(self):
+        from datetime import datetime
+        rc = {"horses": [{"umaban": 1}, {"umaban": 5}, {"umaban": 7, "scratched": True}]}
+        self.assertTrue(K.need_weight(rc))
+        n = K.put_weights(rc, {5: (486, 4), 9: (500, 0)}, datetime(2026, 12, 6, 9, 0, tzinfo=K.JST))
+        self.assertEqual((n, rc["horses"][1]["weight"], rc["horses"][1]["wdiff"]), (1, 486, 4))
+        self.assertFalse(K.need_weight(rc))
+        self.assertTrue(rc["wt_at"].startswith("2026-12-06T09:00"))
+        # 入っている体重は上書きしない
+        K.put_weights(rc, {5: (400, 0)}, datetime(2026, 12, 6, tzinfo=K.JST))
+        self.assertEqual(rc["horses"][1]["weight"], 486)
+        self.assertFalse(K.need_weight({"horses": [{"umaban": 1}], "wt_none": True}))
+        self.assertFalse(K.need_weight({"horses": []}))
+
+    def test_refetch(self):
+        """出馬表に体重が無ければ結果ページから。両方取れて体重が無ければ wt_none。取れなければ次にまわす"""
+        from datetime import datetime
+        from unittest import mock
+        import contextlib, io
+        card = "<html><body></body></html>"                     # 体重の無い出馬表
+        races = {"202606050101": {"id": "202606050101", "horses": [{"umaban": 1}, {"umaban": 5}],
+                                  "result": {"order": [5, 1, 8]}},
+                 "202606050102": {"id": "202606050102", "horses": [{"umaban": 1}], "result": {"order": [1, 2, 3]}},
+                 "202606050103": {"id": "202606050103", "horses": [{"umaban": 1}], "result": {"order": [1, 2, 3]}},
+                 "202606050104": {"id": "202606050104", "horses": [{"umaban": 1}]}}          # 結果が無い(取りに行かない)
+        day = {"races": races}
+        asked = []
+
+        def get(url, params=None, as_json=False):
+            asked.append((url.rsplit("/", 1)[1], params["race_id"][-2:]))
+            if params["race_id"].endswith("03"):
+                return None                                          # 取れない
+            if url.endswith("result.html"):
+                return RESULT_WT if params["race_id"].endswith("01") else "<html></html>"
+            return card
+        with mock.patch.object(K, "load_day", return_value=day), mock.patch.object(K, "save_day"), \
+                mock.patch.object(K, "get", side_effect=get), mock.patch.object(K, "target", return_value=True), \
+                contextlib.redirect_stdout(io.StringIO()) as out:
+            K.refetch_weight("20261205", datetime(2026, 12, 6, tzinfo=K.JST))
+        self.assertEqual([h.get("weight") for h in races["202606050101"]["horses"]], [452, 486])
+        self.assertTrue(races["202606050102"]["wt_none"])
+        self.assertNotIn("wt_none", races["202606050103"])
+        self.assertNotIn(("shutuba.html", "04"), asked)
+        self.assertIn("馬体重を取った 1 / 残り 1", out.getvalue())
+
+
 class NetDown(unittest.TestCase):
     """netkeiba に繋がらないとき、続けて DOWN_AFTER 個取れなければ、その回の残りは取りに行かない(2026-12-05)"""
 

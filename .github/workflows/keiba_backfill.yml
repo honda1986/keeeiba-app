@@ -30,7 +30,7 @@ on:
         required: false
         default: 'jra'
       mode:
-        description: 'predict(予想と結果を再現) / past(馬柱だけを今の読み方で取り直す) / result(結果・払戻だけを取り直す。馬単・複勝が無い・全頭そろっていない日) / odds(ワイドの確定オッズだけを取る) / trio(◎70%以上のレースの3連複◎-○-x の確定オッズだけを取る) / triopair(3連複の確定オッズから組ごとの強さだけを取る) / ped(血統〈父・母・母父〉だけを馬柱から取る)'
+        description: 'predict(予想と結果を再現) / past(馬柱だけを今の読み方で取り直す) / result(結果・払戻だけを取り直す。馬単・複勝が無い・全頭そろっていない日) / odds(ワイドの確定オッズだけを取る) / trio(◎70%以上のレースの3連複◎-○-x の確定オッズだけを取る) / triopair(3連複の確定オッズから組ごとの強さだけを取る) / ped(血統〈父・母・母父〉だけを馬柱から取る) / weight(馬体重が1頭も入っていない終わったレースの馬体重だけを取る)'
         required: false
         default: 'predict'
 
@@ -99,6 +99,13 @@ jobs:
                       # 血統をまだ取っていない中央のレースが残っている日だけ
                       done = all(r.get("ped_at") for r in day["races"].values()
                                  if r.get("horses") and int(r["id"][4:6]) < 30)
+                  elif os.environ.get("MODE") == "weight":
+                      # 馬体重が1頭も入っていない、終わった中央のレースが残っている日だけ(keiba.need_weight と同じ)
+                      def need(r):
+                          hs = [h for h in r.get("horses") or [] if not h.get("scratched")]
+                          return (int(r["id"][4:6]) < 30 and len((r.get("result") or {}).get("order") or []) >= 3 and bool(hs)
+                                  and not r.get("wt_none") and not any(h.get("weight") for h in hs))
+                      done = not any(need(r) for r in day["races"].values())
                   elif os.environ.get("MODE") == "past":
                       # 馬柱の読み方が古いレースが残っている日だけ
                       import re
@@ -108,7 +115,7 @@ jobs:
                   else:
                       done = day.get("complete")
               except Exception:
-                  done = os.environ.get("MODE") in ("past", "result", "odds", "trio", "triopair", "ped")
+                  done = os.environ.get("MODE") in ("past", "result", "odds", "trio", "triopair", "ped", "weight")
               if not done:
                   todo.append(s)
               d -= timedelta(days=1)
@@ -145,6 +152,7 @@ jobs:
           [ "${{ github.event.inputs.mode }}" = "trio" ] && EXTRA="--refetch-trio"
           [ "${{ github.event.inputs.mode }}" = "triopair" ] && EXTRA="--refetch-trio-pairs"
           [ "${{ github.event.inputs.mode }}" = "ped" ] && EXTRA="--refetch-ped"
+          [ "${{ github.event.inputs.mode }}" = "weight" ] && EXTRA="--refetch-weight"
           python keiba.py --backfill-dates "${{ matrix.chunk.dates }}" --workers "${{ github.event.inputs.workers || 6 }}" --no-history $EXTRA
       - name: このジョブの日だけを渡す
         if: always()

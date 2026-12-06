@@ -734,6 +734,81 @@ def refetch_ped(d, now):
     print("{} 血統を取った {} / 残り {}".format(d, n, left), flush=True)
 
 
+def parse_result_weights(html):
+    """結果ページの馬体重 -> {馬番: (体重, 増減)}。列は見出しの「馬体重」「馬番」で探す(見出しが無ければ「486(+2)」の形のセル)"""
+    soup = BeautifulSoup(html, "html.parser")
+    table = soup.select_one("table.RaceTable01") or soup.select_one("#All_Result_Table")
+    out = {}
+    if not table:
+        return out
+    head = table.find("tr")
+    ths = [L.nfkc(txt(th)).replace(" ", "") for th in head.find_all("th")] if head else []
+    cu = next((i for i, t in enumerate(ths) if t.startswith("馬番")), 2)
+    cw = next((i for i, t in enumerate(ths) if t.startswith("馬体重")), None)
+    for tr in table.find_all("tr"):
+        tds = tr.find_all("td")
+        if len(tds) <= cu:
+            continue
+        um = num(L.nfkc(txt(tds[cu])))
+        if not um:
+            continue
+        cells = [tds[cw]] if cw is not None and cw < len(tds) else tds
+        for td in cells:
+            m = re.fullmatch(r"(\d{3})\s*\(([+-]?\d+)\)", L.nfkc(txt(td)).replace(" ", ""))
+            if m:
+                out[um] = (int(m.group(1)), int(m.group(2)))
+                break
+    return out
+
+
+def need_weight(rc):
+    """出走する馬がいるのに、馬体重が1頭も入っていないレースか(取り直しても無かったレース wt_none は除く)"""
+    hs = [h for h in rc.get("horses") or [] if not h.get("scratched")]
+    return bool(hs) and not rc.get("wt_none") and not any(h.get("weight") for h in hs)
+
+
+def put_weights(rc, wts, now):
+    """取り直した馬体重 {馬番: (体重, 増減)} を、まだ体重の無い馬に入れる。入れた頭数"""
+    n = 0
+    for h in rc.get("horses") or []:
+        if h.get("umaban") in wts and not h.get("weight"):
+            h["weight"], h["wdiff"] = wts[h["umaban"]]
+            n += 1
+    if n:
+        rc["wt_at"] = now.isoformat(timespec="seconds")
+    return n
+
+
+def refetch_weight(d, now):
+    """その日の終わったレースのうち、馬体重が1頭も入っていないもの(2026-10〜12月に発走前に出馬表を取り直さなかった分)の
+    馬体重だけを取る。出馬表を見て、無ければ結果ページの馬体重の列から。予想・結果・ほかの欄はそのまま(予想は当時の記録として残す)。
+    両方とも取れたのに体重が無ければ wt_none を付けて、次からは取りに行かない"""
+    day = load_day(d)
+
+    def one(rid):
+        rc = day["races"][rid]
+        if (not need_weight(rc) or venue_of(rid) == "帯広" or not target(rid)
+                or len((rc.get("result") or {}).get("order") or []) < 3):
+            return 0
+        site = SITE[center_of(rid)]
+        html = get(site + "/race/shutuba.html", {"race_id": rid})
+        wts = {h["umaban"]: (h["weight"], h["wdiff"]) for h in parse_card(html, rid)["horses"] if h.get("weight")} if html else {}
+        html2 = None
+        if not wts:
+            html2 = get(site + "/race/result.html", {"race_id": rid})
+            wts = parse_result_weights(html2) if html2 else {}
+        if not wts:
+            if html and html2:
+                rc["wt_none"] = True
+            return 0
+        return int(put_weights(rc, wts, now) > 0)
+    n = sum(pmap(one, sorted(day["races"])))
+    save_day(d, day)
+    left = sum(1 for r in day["races"].values() if need_weight(r) and venue_of(r["id"]) != "帯広" and target(r["id"])
+               and len((r.get("result") or {}).get("order") or []) >= 3)
+    print("{} 馬体重を取った {} / 残り {}".format(d, n, left), flush=True)
+
+
 def result_partial(rc):
     """結果が全頭そろっていない(上位の数頭だけ)か。単勝の確定オッズの数で見る(競走中止の馬もオッズはある)"""
     res = rc.get("result") or {}
@@ -1533,6 +1608,8 @@ def main():
                     help="--backfill-dates の日の、3連複の確定オッズから出した組ごとの強さだけを取る(予想・結果はそのまま)")
     ap.add_argument("--refetch-ped", action="store_true",
                     help="--backfill-dates の日の、血統(父・母・母父)だけを馬柱から取る(予想・結果はそのまま)")
+    ap.add_argument("--refetch-weight", action="store_true",
+                    help="--backfill-dates の日の、馬体重が1頭も入っていない終わったレースの馬体重だけを取る(予想・結果はそのまま)")
     ap.add_argument("--refetch-odds", action="store_true",
                     help="--backfill-dates の日のワイドの確定オッズだけを取る(予想・結果はそのまま)")
     ap.add_argument("--no-history", action="store_true", help="history.json を作らない(並列ジョブ用)")
@@ -1567,11 +1644,12 @@ def main():
                 # 一覧が続けて取れないのは netkeiba のメンテナンスなど。残りは次の再現にまわす
                 print("{} から先は取らない(レース一覧が{}日続けて取れない。メンテナンス中?)".format(d, fails))
                 break
-            if a.refetch_past or a.refetch_result or a.refetch_odds or a.refetch_trio or a.refetch_trio_pairs or a.refetch_ped:
+            if (a.refetch_past or a.refetch_result or a.refetch_odds or a.refetch_trio or a.refetch_trio_pairs or a.refetch_ped
+                    or a.refetch_weight):
                 if d < today_s:
                     (refetch_past if a.refetch_past else refetch_result if a.refetch_result
                      else refetch_trio if a.refetch_trio else refetch_trio_pairs if a.refetch_trio_pairs
-                     else refetch_ped if a.refetch_ped else refetch_odds)(d, datetime.now(JST))
+                     else refetch_ped if a.refetch_ped else refetch_weight if a.refetch_weight else refetch_odds)(d, datetime.now(JST))
                 continue
             if d >= today_s:
                 print("{} は今日以降なので再現しません".format(d))
