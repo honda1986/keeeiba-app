@@ -334,12 +334,9 @@ def parse_past_cell(td):
     return r
 
 
-def parse_past(html):
-    """馬番 -> 過去走(新しい順)"""
-    soup = BeautifulSoup(html, "html.parser")
-    out = {}
+def past_rows(soup):
+    """馬柱の各馬の行 (馬番, tr)。追い切りの行(OikiriDataHead*)にも馬番があるが、過去走・血統は無いので飛ばす"""
     for tr in soup.select("tr.HorseList"):
-        # 追い切りの行(OikiriDataHead*)にも馬番があるが、過去走は無い
         if any(c.startswith("Oikiri") for c in tr.get("class") or []):
             continue
         um = None
@@ -353,6 +350,35 @@ def parse_past(html):
             ints = [num(txt(td)) for td in tr.find_all("td")[:3]]
             ints = [x for x in ints if x]
             um = ints[1] if len(ints) >= 2 else (ints[0] if ints else None)
+        yield um, tr
+
+
+def parse_ped(html):
+    """馬番 -> [父, 母, 母父]。馬柱の馬の欄(Horse01 父・Horse02 馬名・Horse03 母・Horse04 (母父))。
+    2026-12-06 から(血統を材料に試す。2022年のレースの馬柱にも同じ形で載っている)"""
+    out = {}
+    for um, tr in past_rows(BeautifulSoup(html, "html.parser")):
+        info = tr.select_one(".Horse_Info") or tr
+        f, m, mf = (txt(info.select_one(".Horse0{}".format(k))) for k in (1, 3, 4))
+        mf = re.sub(r"^[(（]\s*|\s*[)）]$", "", mf)
+        if um and (f or m or mf):
+            out[um] = [f or None, m or None, mf or None]
+    return out
+
+
+def put_ped(rc, ped, now):
+    """parse_ped の結果を各馬に入れる(h["ped"])。取ったことを ped_at に残す"""
+    for h in rc.get("horses") or []:
+        if h["umaban"] in ped:
+            h["ped"] = ped[h["umaban"]]
+    rc["ped_at"] = now.isoformat(timespec="seconds")
+
+
+def parse_past(html):
+    """馬番 -> 過去走(新しい順)"""
+    soup = BeautifulSoup(html, "html.parser")
+    out = {}
+    for um, tr in past_rows(soup):
         runs = []
         for td in tr.find_all("td"):
             cl = " ".join(td.get("class") or [])
@@ -687,6 +713,27 @@ def refetch_past(d, now):
     print("{} 馬柱を取り直した {} / 残り {}".format(d, n, left), flush=True)
 
 
+def refetch_ped(d, now):
+    """その日のレースの血統(父・母・母父)だけを馬柱から取る(予想・結果・馬柱はそのまま)"""
+    day = load_day(d)
+
+    def one(rid):
+        rc = day["races"][rid]
+        if not rc.get("horses") or rc.get("ped_at") or venue_of(rid) == "帯広" or not target(rid):
+            return 0
+        html = get(SITE[center_of(rid)] + "/race/shutuba_past.html", {"race_id": rid})
+        ped = parse_ped(html) if html else None
+        if not ped:
+            return 0
+        put_ped(rc, ped, now)
+        return 1
+    n = sum(pmap(one, sorted(day["races"])))
+    save_day(d, day)
+    left = sum(1 for r in day["races"].values() if r.get("horses") and not r.get("ped_at")
+               and venue_of(r["id"]) != "帯広" and target(r["id"]))
+    print("{} 血統を取った {} / 残り {}".format(d, n, left), flush=True)
+
+
 def result_partial(rc):
     """結果が全頭そろっていない(上位の数頭だけ)か。単勝の確定オッズの数で見る(競走中止の馬もオッズはある)"""
     res = rc.get("result") or {}
@@ -906,8 +953,8 @@ def run_day(d, now, backfill=False):
                     started = st is not None and now >= st
         if not rc.get("horses"):
             return
-        # 馬柱(過去5走)は1回だけ。そのレースより前の走だけを使う
-        if need_pred and rc.get("past_ver") != PAST_VER:
+        # 馬柱(過去5走)は1回だけ。そのレースより前の走だけを使う。血統(父・母・母父)も同じページから(無ければ1回だけ取り直す)
+        if need_pred and (rc.get("past_ver") != PAST_VER or not rc.get("ped_at")):
             html = get(site + "/race/shutuba_past.html", {"race_id": rid})
             if html:
                 past = parse_past(html)
@@ -916,6 +963,7 @@ def run_day(d, now, backfill=False):
                 if past:
                     rc["past_at"] = now.isoformat(timespec="seconds")
                     rc["past_ver"] = PAST_VER
+                    put_ped(rc, parse_ped(html), now)
         # オッズ(人気)。予想には使わず、最後に照らすだけ
         near = st is not None and st - now <= timedelta(minutes=ODDS_NEAR[0])
         if not started and not backfill and minutes_since(rc.get("odds_at"), now) > (ODDS_NEAR[1] if near else ODDS_REFRESH):
@@ -1477,6 +1525,8 @@ def main():
                     help="--backfill-dates の日の、◎70%以上のレースの3連複◎-○-x の確定オッズだけを取る(予想・結果はそのまま)")
     ap.add_argument("--refetch-trio-pairs", action="store_true",
                     help="--backfill-dates の日の、3連複の確定オッズから出した組ごとの強さだけを取る(予想・結果はそのまま)")
+    ap.add_argument("--refetch-ped", action="store_true",
+                    help="--backfill-dates の日の、血統(父・母・母父)だけを馬柱から取る(予想・結果はそのまま)")
     ap.add_argument("--refetch-odds", action="store_true",
                     help="--backfill-dates の日のワイドの確定オッズだけを取る(予想・結果はそのまま)")
     ap.add_argument("--no-history", action="store_true", help="history.json を作らない(並列ジョブ用)")
@@ -1511,11 +1561,11 @@ def main():
                 # 一覧が続けて取れないのは netkeiba のメンテナンスなど。残りは次の再現にまわす
                 print("{} から先は取らない(レース一覧が{}日続けて取れない。メンテナンス中?)".format(d, fails))
                 break
-            if a.refetch_past or a.refetch_result or a.refetch_odds or a.refetch_trio or a.refetch_trio_pairs:
+            if a.refetch_past or a.refetch_result or a.refetch_odds or a.refetch_trio or a.refetch_trio_pairs or a.refetch_ped:
                 if d < today_s:
                     (refetch_past if a.refetch_past else refetch_result if a.refetch_result
                      else refetch_trio if a.refetch_trio else refetch_trio_pairs if a.refetch_trio_pairs
-                     else refetch_odds)(d, datetime.now(JST))
+                     else refetch_ped if a.refetch_ped else refetch_odds)(d, datetime.now(JST))
                 continue
             if d >= today_s:
                 print("{} は今日以降なので再現しません".format(d))

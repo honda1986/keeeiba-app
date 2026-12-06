@@ -929,6 +929,39 @@ class ArmLive(unittest.TestCase):
             self.assertEqual(self.A.race_days(td, "20261122"), [("20261122", "16:10")])     # 中央だけ・今日から
 
 
+PED_HTML = """<table class="Shutuba_Past5_Table"><tr class="HorseList">
+<td class="Waku1 Txt_C">1</td><td class="Waku Txt_C">1</td><td class="CheckMark">x</td>
+<td class="Horse_Info" data-sort-value="99999999" id="Horse_Info_Data"> <div class="fc"> <div class="Horse01 fc">ロードカナロア</div>
+ <div class="Horse02"> <a href="https://db.netkeiba.com/horse/2021100130" target="_blank"> ロードフォアエース</a> </div>
+ <div class="Horse03">イトワズマジック</div> <div class="Horse04">(War Front)</div>
+ <div class="Horse05"><a href="https://db.netkeiba.com/trainer/result/recent/01061/">美浦・x</a></div></div></td>
+<td class="Rest">休養</td></tr>
+<tr class="HorseList OikiriDataHead1"><td class="Waku Txt_C">1</td><td>追い切り</td></tr>
+<tr class="HorseList"><td class="Waku2 Txt_C">2</td><td class="Waku Txt_C">2</td><td>x</td>
+<td class="Horse_Info"><div class="Horse01 fc">プリサイスエンド</div><div class="Horse02"><a href="/horse/2019102173">サノプリ</a></div>
+<div class="Horse03">アニマートホウヨウ</div><div class="Horse04">(フサイチコンコルド)</div></td></tr></table>"""
+
+
+class Ped(unittest.TestCase):
+    """馬柱の馬の欄から血統(父・母・母父)を読む(2026-12-06)"""
+
+    def test_parse(self):
+        p = K.parse_ped(PED_HTML)
+        self.assertEqual(p, {1: ["ロードカナロア", "イトワズマジック", "War Front"],
+                             2: ["プリサイスエンド", "アニマートホウヨウ", "フサイチコンコルド"]})
+        self.assertEqual(K.parse_ped(PAST_HTML), {})                 # 馬の欄が無い形(前の読み方のテスト)では空
+
+    def test_put(self):
+        from datetime import datetime
+        rc = {"horses": [{"umaban": 1}, {"umaban": 2}, {"umaban": 3}]}
+        K.put_ped(rc, K.parse_ped(PED_HTML), datetime(2026, 12, 6, 9, 0, tzinfo=K.JST))
+        self.assertEqual(rc["horses"][0]["ped"][2], "War Front")
+        self.assertNotIn("ped", rc["horses"][2])
+        self.assertTrue(rc["ped_at"].startswith("2026-12-06T09:00"))
+        # 過去走の読み方は変わらない(馬の欄があっても)
+        self.assertEqual(set(K.parse_past(PED_HTML)), {1, 2})
+
+
 class NetDown(unittest.TestCase):
     """netkeiba に繋がらないとき、続けて DOWN_AFTER 個取れなければ、その回の残りは取りに行かない(2026-12-05)"""
 
