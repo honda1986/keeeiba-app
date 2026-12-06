@@ -92,6 +92,12 @@ def second_plus_model(it):
     return a + b
 
 
+def second_plus_pp(it):
+    a = nth(it, 2)
+    b = [c for c in top(it["C"], "pp", 2) if c["m"] != a[0]["m"]][:1] if a else []
+    return a + b
+
+
 RULES = [
     ("2番人気(今)", lambda it: nth(it, 2)),
     ("1番人気", lambda it: [c for c in it["C"] if c["nk"] == 1]),
@@ -105,6 +111,7 @@ RULES = [
     ("2・3番人気(2点)", lambda it: nth(it, 2) + [c for c in nth(it, 3) if c not in nth(it, 2)]),
     ("1〜3番人気(3点。x を除く)", lambda it: [c for c in it["C"] if c["nk"] <= 3]),
     ("2番人気 + モデルのいちばん(2点)", second_plus_model),
+    ("2番人気 + 2頭とも3着内の式のいちばん(2点)", second_plus_pp),
     ("モデルの上2頭(2点)", lambda it: top(it["C"], "p3", 2)),
     ("モデルの上3頭(3点)", lambda it: top(it["C"], "p3", 3)),
     ("2頭とも3着内の式の上2頭(2点)", lambda it: top(it["C"], "pp", 2)),
@@ -159,6 +166,50 @@ for nm, fn in RULES:
     if base is None:
         base = {g: v.copy() for g, v in r.items()}
 
+def added(its, fn, nm):
+    """2番人気に足した1点を、その馬の人気で分ける。お金の動き(1頭の x に 馬連とワイドを100円ずつ。今は2点・足すと4点)も"""
+    log("  ◆ {}".format(nm))
+    grp = defaultdict(list)
+    for it in its:
+        for c in fn(it)[1:]:
+            grp["1番人気" if c["nk"] == 1 else "3〜5番人気" if c["nk"] <= 5 else "6番人気以下"].append(c)
+    for k in ("1番人気", "3〜5番人気", "6番人気以下"):
+        v = grp[k]
+        if v:
+            log("    足した1点が{:8s} {:5d}点 ワイド 的中 {:4.1%} 回収 {:5.1f}% | 馬連 的中 {:4.1%} 回収 {:5.1f}%".format(
+                k, len(v), np.mean([c["wide"] > 0 for c in v]), np.mean([c["wide"] for c in v]),
+                np.mean([c["uma"] > 0 for c in v]), np.mean([c["uma"] for c in v])))
+    allv = [c for k in grp for c in grp[k]]
+    log("    足した1点の全部      {:5d}点 ワイド 回収 {:5.1f}% | 馬連 回収 {:5.1f}%".format(
+        len(allv), np.mean([c["wide"] for c in allv]), np.mean([c["uma"] for c in allv])))
+    def pays(it, f, wide_only_extra):
+        """[(賭け, 払戻)] 1点ずつ。wide_only_extra なら足した相手はワイドだけ"""
+        ch = f(it); out = []
+        for i, c in enumerate(ch):
+            out.append((100, c["wide"]))
+            if i == 0 or not wide_only_extra:
+                out.append((100, c["uma"]))
+        return out
+    for lab, f, wo in (("今(2番人気の馬連・ワイド)", lambda it: nth(it, 2), False), ("足す(2頭の馬連・ワイド。4点)", fn, False),
+                       ("足す(足した相手はワイドだけ。3点)", fn, True)):
+        seq = []
+        for it in sorted(its, key=lambda it: (it["d"], it["g"], it["x"])):
+            pp_ = pays(it, f, wo)
+            seq.append((sum(a for a, _ in pp_), sum(b for _, b in pp_), any(b > 0 for _, b in pp_)))
+        stake = sum(a for a, _, _ in seq); ret = sum(b for _, b, _ in seq)
+        run = best = 0
+        for _, _, hit in seq:
+            run = 0 if hit else run + 1; best = max(best, run)
+        cum = np.cumsum([b - a for a, b, _ in seq]); dd = float((np.maximum.accumulate(cum) - cum).max())
+        log("    {:30s} 賭け {:8,d}円 もうけ {:+8,.0f}円(x 1頭あたり {:+5.1f}円・回収 {:5.1f}%) 当たった x {:4.1%} 続けて外れた最大 {:3d}頭 いちばん大きい落ち込み {:7,.0f}円".format(
+            lab, stake, ret - stake, (ret - stake) / len(seq), 100 * ret / stake, np.mean([hh for _, _, hh in seq]), best, dd))
+
+
+log("\n■ 1b. 2番人気に1点足したときの、足した1点の成績とお金の動き")
+if P3:
+    added(IT, second_plus_model, "2番人気 + モデルのいちばん")
+added(IT, second_plus_pp, "2番人気 + 2頭とも3着内の式のいちばん")
+
 log("\n■ 2. 相手の人気(今の x。1点ずつ)")
 for k in range(1, 8):
     run("{}番人気".format(k), IT, lambda it, k=k: [c for c in it["C"] if c["nk"] == k])
@@ -183,4 +234,6 @@ for nm, fn in RULES:
     r = run(nm, FIT, fn, base)
     if base is None:
         base = {g: v.copy() for g, v in r.items()}
+log("\n■ 3b. 前の年までだけで作った式で、2番人気に1点足したとき")
+added(FIT, second_plus_pp, "2番人気 + 2頭とも3着内の式のいちばん")
 log("\nかかった時間 {:.0f}分".format((time.time() - t0) / 60))
