@@ -1484,7 +1484,7 @@ def diag(d):
     print("==== 前日", y, len(yid), "レース")
     for rid in [x for x in yid if center_of(x) == "jra"][-1:] + [x for x in yid if center_of(x) == "nar"][-1:]:
         pass
-    for rid in [x for x in yid if center_of(x) == "nar"][:1]:
+    for rid in [x for x in yid if center_of(x) == "nar"][:1] + [x for x in yid if center_of(x) == "jra"][:1]:
         c = center_of(rid)
         print("==== 結果", rid)
         st, b = raw(SITE[c] + "/race/result.html", {"race_id": rid})
@@ -1504,6 +1504,12 @@ def diag(d):
         st, b = raw(SITE[c] + "/race/shutuba_past.html", {"race_id": rid})
         past = parse_past(decode(b))
         print("  過去レースの馬柱:", st, len(past), "頭", {u: [r["date"] for r in v[:2]] for u, v in list(past.items())[:4]})
+        ped = parse_ped(decode(b))
+        print("  過去レースの血統:", len(ped), "頭", list(ped.items())[:3])
+        soup = BeautifulSoup(decode(b), "html.parser")
+        h1 = soup.select_one(".Horse01")
+        print("  Horse01 の数", len(soup.select(".Horse01")), "/ tr.HorseList", len(soup.select("tr.HorseList")),
+              "/ 外側", [(p.name, " ".join(p.get("class") or [])) for p in h1.parents][:5] if h1 else None)
 
 
 def main():
