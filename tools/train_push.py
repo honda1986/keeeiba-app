@@ -246,28 +246,54 @@ def stats(D, w, q, log=print):
     out["_days"] = [days[k] for k in sorted(days)]
     out["_past"] = {"x": past_x, "m": {}}
     # 後押しの買い目(2026-11-28〜。L.oshi2_picks): 1番人気の後押し(1着の式)が下20%のレースで、後押し(2頭とも3着内の式)が上5%の馬 x ×
-    # 2番人気 の 馬連 と ワイド。日ごとの成績 [日付, 頭数, 馬連の的中, 馬連の払戻, ワイドの的中, ワイドの払戻] と、過去の日の [馬, 相手](x2)も残す
+    # 2番人気 の 馬連 と ワイド。2026-12-07 から、x と組んだ2頭とも3着内の式の確率がいちばん高い馬(足す相手)のワイドも。
+    # 組の確率は、その年を除いて作った式のもの(D["pp_loyo"]。確定オッズの土台)。
+    # 日ごとの成績 [日付, 頭数, 馬連の的中, 馬連の払戻, ワイドの的中, ワイドの払戻, 足したワイドの点数, 的中, 払戻] と、
+    # 過去の日の [馬, 相手, 足す相手](x2)も残す
     cuts["pair_top"] = {str(k): round(float(np.quantile(q[m], k)), 4) for k in (0.2, 0.9, 0.95)}
     fcut, xcut = cuts["win_top"][L.OSHI2["fav_q"]], cuts["pair_top"][L.OSHI2["x_q"]]
-    days2 = {}; oy2 = {y: [0, 0, 0.0, 0, 0.0] for y in ys}; past2 = {}
+    days2 = {}; oy2 = {y: [0, 0, 0.0, 0, 0.0, 0, 0, 0.0, 0] for y in ys}; past2 = {}
+    pst = np.concatenate([[0], np.cumsum(D["psz"])[:-1]])
+
+    def race_pp(g):
+        if "pp_loyo" not in D:
+            return None
+        out_ = {}
+        for j in range(pst[g], pst[g] + D["psz"][g]):
+            a, b = int(h["u"][p["ia"][j]]), int(h["u"][p["ib"][j]])
+            out_["{}-{}".format(min(a, b), max(a, b))] = float(D["pp_loyo"][j])
+        return out_
     for g, (s0, n) in enumerate(zip(st, sizes)):
-        us = h["u"][s0:s0 + n].astype(int); od = h["odds"][s0:s0 + n]
+        us = h["u"][s0:s0 + n].astype(int); od = {int(u): float(o) for u, o in zip(us, h["odds"][s0:s0 + n])}
         pw = {int(u): float(v) for u, v in zip(us, w[s0:s0 + n])}; p2 = {int(u): float(v) for u, v in zip(us, q[s0:s0 + n])}
+        if not L.oshi2_picks(pw, p2, od, fcut, xcut):
+            continue
         pay = D["info"][D["rid"][g]]["result"].get("payout") or {}
-        for pk in L.oshi2_picks(pw, p2, {int(u): float(o) for u, o in zip(us, od)}, fcut, xcut):
+        for pk in L.oshi2_picks(pw, p2, od, fcut, xcut, race_pp(g)):
             key = "-".join(str(x) for x in sorted((pk["u"], pk["mate"])))
             vu, vw = (pay.get("馬連") or {}).get(key, 0), (pay.get("ワイド") or {}).get(key, 0)
-            d = days2.setdefault(D["date"][g], [D["date"][g], 0, 0, 0, 0, 0])
+            v2 = (pay.get("ワイド") or {}).get("-".join(str(x) for x in sorted((pk["u"], pk["mate2"]))), 0) if pk["mate2"] else 0
+            d = days2.setdefault(D["date"][g], [D["date"][g], 0, 0, 0, 0, 0, 0, 0, 0])
             d[1] += 1; d[2] += int(vu > 0); d[3] += int(vu); d[4] += int(vw > 0); d[5] += int(vw)
+            d[6] += int(pk["mate2"] is not None); d[7] += int(v2 > 0); d[8] += int(v2)
             t = oy2[D["year"][g]]; t[0] += 1; t[1] += vu > 0; t[2] += vu; t[3] += vw > 0; t[4] += vw
+            t[5] += pk["mate2"] is not None; t[6] += v2 > 0; t[7] += v2; t[8] += (vu + vw + v2) > 0
             if D["date"][g] < T.K.PUSH_FROM:
-                past2.setdefault(D["rid"][g], []).append([pk["u"], pk["mate"]])      # 相手も残す(アプリが同じ組を出すように)
+                past2.setdefault(D["rid"][g], []).append([pk["u"], pk["mate"], pk["mate2"]])      # 相手も残す(アプリが同じ組を出すように)
     tn = sum(t[0] for t in oy2.values())
     out["oshi2"] = {"n": int(tn), "yn": [int(oy2[y][0]) for y in ys]}
     for kk, (ih, ip) in (("uma", (1, 2)), ("wide", (3, 4))):
         th, tp_ = sum(t[ih] for t in oy2.values()), sum(t[ip] for t in oy2.values())
         out["oshi2"][kk] = {"hit": round(th / max(tn, 1), 4), "roi": round(tp_ / max(tn, 1), 1),
                             "yh": [int(oy2[y][ih]) for y in ys], "yr": [round(oy2[y][ip] / max(oy2[y][0], 1), 1) for y in ys]}
+    n2 = sum(t[5] for t in oy2.values())
+    out["oshi2"]["wide2"] = {"n": int(n2), "hit": round(sum(t[6] for t in oy2.values()) / max(n2, 1), 4),
+                             "roi": round(sum(t[7] for t in oy2.values()) / max(n2, 1), 1), "yn": [int(oy2[y][5]) for y in ys],
+                             "yh": [int(oy2[y][6]) for y in ys], "yr": [round(oy2[y][7] / max(oy2[y][5], 1), 1) for y in ys]}
+    # 3点の合計(x 1頭に 馬連・ワイド・足したワイド)と、どれかが当たった x の割合
+    pt3 = 2 * tn + n2
+    out["oshi2"]["all3"] = {"pts": int(pt3), "roi": round(sum(t[2] + t[4] + t[7] for t in oy2.values()) / max(pt3, 1), 1),
+                            "x_hit": round(sum(t[8] for t in oy2.values()) / max(tn, 1), 4)}
     out["_days2"] = [days2[k] for k in sorted(days2)]
     out["_past"]["x2"] = past2
     # モデルの買い目(記録に残っている予想。3連複◎-○-▲ は3頭、ワイド◎-○ は2頭の push2 の平均)。
@@ -308,6 +334,8 @@ def stats(D, w, q, log=print):
     o2 = out["oshi2"]
     log("  後押しの買い目(1番人気が弱いレース・2番人気と): {}頭 年ごと {} / 馬連 的中{:.1%} 回収率{:.1f}% {} / ワイド 的中{:.1%} 回収率{:.1f}% {}".format(
         o2["n"], o2["yn"], o2["uma"]["hit"], o2["uma"]["roi"], o2["uma"]["yr"], o2["wide"]["hit"], o2["wide"]["roi"], o2["wide"]["yr"]))
+    log("  後押しの買い目の足したワイド: {}点 的中{:.1%} 回収率{:.1f}% {} / 3点の合計 {}点 回収率{:.1f}% どれかが当たった x {:.1%}".format(
+        o2["wide2"]["n"], o2["wide2"]["hit"], o2["wide2"]["roi"], o2["wide2"]["yr"], o2["all3"]["pts"], o2["all3"]["roi"], o2["all3"]["x_hit"]))
     log("  単勝(20倍以下): " + " / ".join("{} {}頭 的中{:.1%} 回収率{:.1f}% {}".format(k, v["n"], v["hit"], v["roi"], v["yr"]) for k, v in wt.items()))
     return cuts, out
 

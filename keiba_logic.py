@@ -322,13 +322,35 @@ OSHI = {"q": "0.95", "max_odds": 20.0}
 # 1番人気が fav_min_odds(2.0倍)以下のレースは買わない(2026-11-28。1番人気が 74% 3着内に来て、馬連 94%〈大きい3つを除くと 68%〉・ワイド 108%。
 #  2.0倍より上だけにすると 2点合計 113.5% → 117.7%。tools/experiments/oshi2_favodds.py)
 # (2026-11-15〜11-27 の「後押しが上5%の馬 × 1番人気 の馬連」は oshi_picks。5年 101.5%。前の形として残す)
+# 足す相手(2026-12-07〜): x と組んだ「2頭とも3着内の式」の確率(keiba_push.pair_probs)がいちばん高い馬(x・相手を除く。87% が1番人気)の
+#  ワイドを1点足す(x 1頭につき3点)。足した1点はほぼトントン(ワイド 100〜105%)だが、当たる x が 13% → 24%、続けて外れる数が 44 → 18頭、
+#  もうけは同じ(前の年までだけで作った式で 2023〜2026年 +41,030円 → +46,960円)。馬連は足さない(94.8%)。tools/experiments/oshi2_mate.py
 OSHI2 = {"x_q": "0.95", "fav_q": "0.2", "max_odds": 20.0, "fav_min_odds": 2.0}
 
 
-def oshi2_picks(push, push2, odds, fav_cut, x_cut):
+def oshi2_mate2(pp, u, skip):
+    """足す相手: pp(組 "a-b" -> 2頭とも3着内の式の確率)で u と組んだ確率がいちばん高い馬(skip に入っている馬を除く。同じなら馬番の小さい方)。
+    pp が無い・組が無ければ None"""
+    best = None
+    for k, v in (pp or {}).items():
+        if v is None:
+            continue
+        a, b = (int(t) for t in k.split("-"))
+        if u not in (a, b):
+            continue
+        m = b if a == u else a
+        if m in skip:
+            continue
+        if best is None or v > best[0] or (v == best[0] and m < best[1]):
+            best = (v, m)
+    return best[1] if best else None
+
+
+def oshi2_picks(push, push2, odds, fav_cut, x_cut, pp=None):
     """後押しの買い目。push = 馬番 -> 後押し(1着の式)、push2 = 馬番 -> 後押し(2頭とも3着内の式)、odds = 馬番 -> 単勝オッズ、
-    fav_cut = 1番人気の後押しが弱い境目(これ以下)、x_cut = 後押しが強い境目(これ以上)。
-    -> [{"u": 馬番, "mate": 相手(2番人気。u が2番人気なら3番人気), "fav": 1番人気}](馬番の順)。
+    fav_cut = 1番人気の後押しが弱い境目(これ以下)、x_cut = 後押しが強い境目(これ以上)、
+    pp = 組 -> 2頭とも3着内の式の確率(keiba_push.pair_probs。足す相手を決める。無ければ足さない)。
+    -> [{"u": 馬番, "mate": 相手(2番人気。u が2番人気なら3番人気), "fav": 1番人気, "mate2": 足す相手(ワイドだけ。無ければ None)}](馬番の順)。
     1番人気が弱くない・1番人気が fav_min_odds 倍以下・馬が5頭いない・境目が無いなら []"""
     od = {int(u): float(o) for u, o in (odds or {}).items() if o and float(o) > 1.0}
     if len(od) < 5 or fav_cut is None or x_cut is None:
@@ -339,11 +361,13 @@ def oshi2_picks(push, push2, odds, fav_cut, x_cut):
     fav = rank[0]
     if fav not in pw or pw[fav] > fav_cut or od[fav] <= OSHI2["fav_min_odds"]:
         return []
+    pp_us = {int(t) for k in (pp or {}) for t in k.split("-")}      # 組に出てくる馬(オッズの無い馬 = 取消は足す相手にしない)
     out = []
     for u in sorted(od):
         if u == fav or od[u] > OSHI2["max_odds"] or u not in p2 or p2[u] < x_cut:
             continue
-        out.append({"u": u, "mate": [v for v in rank if v != u][1], "fav": fav})
+        mate = [v for v in rank if v != u][1]
+        out.append({"u": u, "mate": mate, "fav": fav, "mate2": oshi2_mate2(pp, u, {mate} | (set(pp_us) - set(od)))})
     return out
 
 

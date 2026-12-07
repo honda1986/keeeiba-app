@@ -592,9 +592,22 @@ class Parse(unittest.TestCase):
         self.assertEqual(L.oshi2_picks({1: -0.5}, p2, od, None, 0.15), [])
         self.assertEqual(L.oshi2_picks({1: -0.5}, p2, {**od, 1: 2.0}, -0.3, 0.15), [])       # 1番人気が2.0倍以下は買わない(2026-11-28)
         self.assertEqual(len(L.oshi2_picks({1: -0.5}, p2, {**od, 1: 2.01}, -0.3, 0.15)), 2)
+        self.assertEqual([x["mate2"] for x in pk], [None, None])                               # 組の確率が無ければ足さない
+
+    def test_oshi2_mate2(self):
+        # 足す相手(2026-12-07〜): x と組んだ「2頭とも3着内の式」の確率がいちばん高い馬(x・相手を除く)。ワイドだけ足す
+        od = {1: 2.5, 2: 4.0, 3: 6.0, 4: 12.0, 5: 25.0}
+        p2 = {1: 0.5, 2: 0.3, 4: 0.2, 5: 0.4}
+        pp = {"1-2": 0.30, "2-3": 0.25, "2-4": 0.10, "1-4": 0.12, "3-4": 0.20, "4-5": 0.05, "4-9": 0.9}
+        pk = L.oshi2_picks({1: -0.5}, p2, od, -0.3, 0.15, pp)
+        # x=2(相手3): 2と組んだのは 1(0.30)・3(相手なので除く)・4(0.10) → 1。x=4(相手2): 3(0.20)・1(0.12)・5(0.05)・9(オッズの無い馬は除く) → 3
+        self.assertEqual([(x["u"], x["mate"], x["mate2"]) for x in pk], [(2, 3, 1), (4, 2, 3)])
+        self.assertEqual(L.oshi2_mate2({"1-2": 0.3, "2-3": 0.3}, 2, set()), 1)                 # 同じなら馬番の小さい方
+        self.assertIsNone(L.oshi2_mate2({"1-2": 0.3}, 2, {1}))
+        self.assertIsNone(L.oshi2_mate2(None, 2, set()))
 
     def test_oshi2_history(self):
-        # 後押しの買い目の日ごとの成績 [日付, 頭数, 馬連の的中, 払戻, ワイドの的中, 払戻]: PUSH_FROM より前は push_model.json の days2、
+        # 後押しの買い目の日ごとの成績 [日付, 頭数, 馬連の的中, 払戻, ワイドの的中, 払戻, 足したワイドの点数, 的中, 払戻]: PUSH_FROM より前は push_model.json の days2、
         # そこからは予想に入っている push・push2 と確定オッズ(pre なら発走前のオッズ)で数える
         import tempfile, keiba_push as PU
         hs = [{"umaban": u, "odds": o} for u, o in ((1, 2.5), (2, 5.0), (3, 4.0), (4, 15.0), (5, 30.0), (6, 12.0))]
@@ -602,23 +615,30 @@ class Parse(unittest.TestCase):
               {"umaban": 4, "push": 0.0, "push2": 0.2}, {"umaban": 5, "push": 0.0, "push2": 0.5}, {"umaban": 6}]
         res = {"order": [2, 4, 9], "odds": {"1": 2.5, "2": 4.0, "3": 9.0, "4": 15.0, "5": 30.0, "6": 12.0},
                "payout": {"馬連": {"2-4": 900}, "ワイド": {"2-4": 300, "3-4": 500}}}
-        race = {"horses": hs, "result": res, "pred": {"verdict": "見送り", "horses": ph}}
+        # 足す相手(2026-12-07〜)を決める組の確率: 土台の重みを logit(pt) だけにして、3連複の組の強さで決まるようにする
+        tp = {"1-2": 0.5, "2-3": 0.4, "2-4": 0.3, "2-5": 0.1, "1-4": 0.2, "3-4": 0.25, "4-5": 0.05}
+        wd = {k: [2.0, 3.0] for k in tp}
+        race = {"horses": hs, "result": res, "pred": {"verdict": "見送り", "horses": ph},
+                "trio_pair_final": tp, "wide_final": wd, "trio_pair": tp, "wide_odds": wd}
         with tempfile.TemporaryDirectory() as tmp:
             os.makedirs(os.path.join(tmp, "days"))
             json.dump({"date": "20261115", "races": {"202605050811": race}}, open(os.path.join(tmp, "days", "20261115.json"), "w"))
             keep = K.OUT
             K.OUT = tmp
-            PU._M["m"] = {"cuts": {"win_top": {"0.2": -0.3}, "pair_top": {"0.95": 0.15}}, "days2": [["20261107", 3, 0, 0, 1, 400], ["20261115", 9, 9, 9, 9, 9]]}
+            PU._M["m"] = {"cuts": {"win_top": {"0.2": -0.3}, "pair_top": {"0.95": 0.15}}, "pair_base": [0, 1, 0, 0, 0, 0, 0],
+                          "days2": [["20261107", 3, 0, 0, 1, 400], ["20261115", 9, 9, 9, 9, 9]]}
             try:
                 out, pre = K.oshi2_history(), K.oshi2_history(pre=True)
             finally:
                 K.OUT = keep
                 PU._M.clear()
         # 確定オッズ: 人気は 1・2・3・6・4・5。1番人気 1 の後押しが弱い。後押しの馬 2(相手は3番人気 3)・4(相手は2番人気 2)。5 は20倍超え
-        # → 2-3(外れ)・2-4(馬連 900・ワイド 300)
-        self.assertEqual(out, [["20261107", 3, 0, 0, 1, 400], ["20261115", 2, 1, 900, 1, 300]])
-        # 発走前のオッズ: 2番人気は 3 → 後押しの馬 2(相手 3)・4(相手 3)→ 2-3(外れ)・3-4(ワイド 500)
-        self.assertEqual(pre, [["20261115", 2, 0, 0, 1, 500]])
+        # → 2-3(外れ)・2-4(馬連 900・ワイド 300)。足す相手は 2 と組んだ確率が高い 1(1-2 外れ)・4 と組んだ確率が高い 3(3-4 ワイド 500)。
+        #   6 は後押しが無いので組の確率が無い
+        self.assertEqual(out, [["20261107", 3, 0, 0, 1, 400], ["20261115", 2, 1, 900, 1, 300, 2, 1, 500]])
+        # 発走前のオッズ: 2番人気は 3 → 後押しの馬 2(相手 3)・4(相手 3)→ 2-3(外れ)・3-4(ワイド 500)。
+        #   足す相手は 2 には 1(外れ)、4 には 2(2-4 ワイド 300)
+        self.assertEqual(pre, [["20261115", 2, 0, 0, 1, 500, 2, 1, 300]])
     def test_pair_probs(self):
         # 後押しの式の組の確率(keiba_push.pair_probs): 土台(オッズ)+ 2頭の後押し。後押しが大きいほど高い。式が無ければ {}
         import math
