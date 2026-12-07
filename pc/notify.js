@@ -7,7 +7,8 @@
 // ・pc/odds.js が1分おきにオッズを取ったあとで呼ぶ(発走12分前からは毎回取っている)。発走まで MINUTES 分を切ったレースを1回だけ知らせる
 // ・買い目はアプリ(keiba/index.html)と同じ選び方で、取ったばかりのオッズで出す:
 //     後押しの買い目 … 1番人気の後押しが弱いレースで、後押し(2頭とも3着内の式)が上5%の馬 × 2番人気 の馬連とワイド
-//                     (keiba_logic.oshi2_picks・アプリの oshi2Picks。2026-11-28〜)
+//                     (keiba_logic.oshi2_picks・アプリの oshi2Picks。2026-11-28〜)。2026-12-07 から、足す相手
+//                     (その馬と組んだ 2頭とも3着内の式の確率がいちばん高い馬。2番人気を除く)とのワイドも
 //     期待値ワイド   … 確率の高い6組と ◎-○ のうち、期待値0.95以上・後押し込み1.0以上の組(keiba_logic.ev_wide_picks・アプリの evWideOf)
 //     モデルの買い目 … 予想の買い目(3連複◎-○-▲ など。オッズでは変わらない)
 //   買い目が1つも無いレースは送らない
@@ -38,14 +39,30 @@ const winOdds = (odds, gone) => {
   return o;
 };
 // 後押しの買い目: 1番人気の後押し(push)が favCut 以下(1番人気が2.0倍以下は除く)のレースで、push2 が xCut 以上の馬(1番人気でない・20倍以下)× 2番人気
-// push・push2 = {馬番: 後押し}、od = {馬番: 単勝オッズ} -> [{u, mate(2番人気。u が2番人気なら3番人気), fav}]
-function oshi2Picks(push, push2, od, favCut, xCut) {
+// push・push2 = {馬番: 後押し}、od = {馬番: 単勝オッズ}、pp = 組 -> 2頭とも3着内の式の確率(pairProbs。無ければ足す相手は null)
+// -> [{u, mate(2番人気。u が2番人気なら3番人気), fav, mate2(足す相手。ワイドだけ)}]
+function oshi2Picks(push, push2, od, favCut, xCut, pp) {
   const us = Object.keys(od).map(Number);
   if (us.length < 5 || favCut == null || xCut == null) return [];
   const rank = [...us].sort((a, b) => od[a] - od[b] || a - b), fav = rank[0];
   if (push[fav] == null || push[fav] > favCut || od[fav] <= OSHI2.fav_min_odds) return [];     // 1番人気が2.0倍以下は買わない
+  const noOdds = Object.keys(pp || {}).flatMap((k) => k.split("-").map(Number)).filter((v) => !us.includes(v));
   return us.sort((a, b) => a - b).filter((u) => u !== fav && od[u] <= OSHI2.max_odds && push2[u] != null && push2[u] >= xCut)
-    .map((u) => ({ u, mate: rank.filter((v) => v !== u)[1], fav }));
+    .map((u) => { const mate = rank.filter((v) => v !== u)[1]; return { u, mate, fav, mate2: oshi2Mate2(pp, u, [mate].concat(noOdds)) }; });
+}
+// 足す相手: u と組んだ確率(pp)がいちばん高い馬(skip を除く。同じなら馬番の小さい方)。keiba_logic.oshi2_mate2 と同じ
+function oshi2Mate2(pp, u, skip) {
+  let best = null;
+  for (const k of Object.keys(pp || {})) {
+    const v = pp[k];
+    if (v == null) continue;
+    const [a, b] = k.split("-").map(Number);
+    if (a !== u && b !== u) continue;
+    const m = a === u ? b : a;
+    if (skip.includes(m)) continue;
+    if (!best || v > best[0] || (v === best[0] && m < best[1])) best = [v, m];
+  }
+  return best ? best[1] : null;
 }
 // keiba_push.zs と同じ(平均0・ばらつき1。±3で切る)
 function zs(vals) {
@@ -95,10 +112,11 @@ function racePicks(race, s, pm) {
   const gone = race.gone || [], pr = race.pred || {};
   const od = winOdds(s.odds, gone);
   const cuts = (pm || {}).cuts || {};
-  const oshi = oshi2Picks(pr.push || {}, pr.push2 || {}, od, (cuts.win_top || {})[OSHI2.fav_q], (cuts.pair_top || {})[OSHI2.x_q])
-    .filter((x) => !gone.includes(x.u) && !gone.includes(x.mate));
-  const hk = pr.honmei && pr.taikou ? [pr.honmei, pr.taikou].sort((a, b) => a - b).join("-") : null;
   const pp = pairProbs(od, s.tp, s.wide, pr.push2 || {}, (pm || {}).pair_base);
+  const oshi = oshi2Picks(pr.push || {}, pr.push2 || {}, od, (cuts.win_top || {})[OSHI2.fav_q], (cuts.pair_top || {})[OSHI2.x_q], pp)
+    .filter((x) => !gone.includes(x.u) && !gone.includes(x.mate))
+    .map((x) => (gone.includes(x.mate2) ? Object.assign({}, x, { mate2: null }) : x));
+  const hk = pr.honmei && pr.taikou ? [pr.honmei, pr.taikou].sort((a, b) => a - b).join("-") : null;
   const evw = evWidePicks(s.tp, s.wide, hk, pp, gone);
   const model = ["A", "B"].includes(pr.verdict) ? (pr.bets || []) : [];
   return { od, oshi, evw, model };
@@ -114,6 +132,9 @@ function message(race, day, minutes, pk, kinds) {
   for (const x of pk.oshi) {
     const c = [x.u, x.mate].sort((a, b) => a - b).join("-");
     lines.push("後押し 馬連・ワイド " + c + "(" + x.u + nm(x.u) + " " + f1(pk.od[x.u]) + "倍 × " + x.mate + nm(x.mate) + " " + f1(pk.od[x.mate]) + "倍。1番人気 " + x.fav + " の後押しが弱い)");
+    if (x.mate2 != null)
+      lines.push("後押し 足したワイド " + [x.u, x.mate2].sort((a, b) => a - b).join("-") + "(" + x.u + " × " + x.mate2 + nm(x.mate2) +
+        (pk.od[x.mate2] ? " " + f1(pk.od[x.mate2]) + "倍" : "") + "。組むと式がいちばん強い)");
   }
   for (const x of pk.evw)
     lines.push("期待値ワイド " + x.key + "(" + (x.odds[0] === x.odds[1] ? x.odds[0] : x.odds[0] + "〜" + x.odds[1]) + "倍 期待値" + x.ev.toFixed(2) +
@@ -164,7 +185,7 @@ async function notifyDue({ list, snap, fresh, day, now, work, pm, send, cfg: cfg
 }
 const startMsOf = (day, hhmm) => Date.UTC(+day.slice(0, 4), +day.slice(4, 6) - 1, +day.slice(6, 8), +hhmm.slice(0, 2) - 9, +hhmm.slice(3, 5));
 
-module.exports = { oshi2Picks, pairProbs, evWidePicks, racePicks, message, notifyDue, zs, PRE, EV_WIDE, OSHI2 };
+module.exports = { oshi2Picks, oshi2Mate2, pairProbs, evWidePicks, racePicks, message, notifyDue, zs, PRE, EV_WIDE, OSHI2 };
 
 // ---- 設定・試し(node pc\notify.js --setup / --test) ----
 if (require.main === module) {

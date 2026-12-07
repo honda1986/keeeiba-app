@@ -641,9 +641,10 @@ function calendar(month, stat, selected, ids) {
 // 日付を選ぶカレンダーの1日分。買い目の数と収支は、後押しの買い目・期待値ワイド・モデルの買い目の合計
 function dayStat(d) {
   const x = (state.hist?.days || []).find(r => r.date === d);
-  const g = (state.hist?.oshi2 || []).find(r => r[0] === d);         // 後押しの買い目([日付, 頭数, 馬連の的中, 払戻, ワイドの的中, 払戻]。1頭2点)
+  const g = (state.hist?.oshi2 || []).find(r => r[0] === d);         // 後押しの買い目([日付, 頭数, 馬連の的中, 払戻, ワイドの的中, 払戻, 足したワイドの点数, 的中, 払戻])
   const e = (state.hist?.evw || []).find(r => r[0] === d);           // 期待値ワイド
-  const gn = (g ? g[1] * 2 : 0) + (e ? e[1] : 0), gpl = (g ? g[3] + g[5] - g[1] * 200 : 0) + (e ? e[3] - e[1] * 100 : 0);
+  const gp = g ? g[1] * 2 + (g[6] || 0) : 0;
+  const gn = gp + (e ? e[1] : 0), gpl = (g ? g[3] + g[5] + (g[8] || 0) - gp * 100 : 0) + (e ? e[3] - e[1] * 100 : 0);
   if (!x && !g && !e) return state.day && state.day.date === d ? {races: 1, buy: 0, settled: 0, pl: 0} : null;
   return {races: x ? x.races : 1, buy: (x ? x.buy : 0) + gn, settled: (x ? x.settled : 0) + gn, pl: (x ? x.ret - x.stake : 0) + gpl};
 }
@@ -673,7 +674,7 @@ const KIND = {buy: "買い目あり", hit: "的中", lose: "外れ", skip: KOCHI
 // そのレースの買い目(後押しの買い目・モデルの買い目)。結果が出ていれば払戻も
 function picksOf(r) {
   const out = [], p = r.pred, so = oshiOf(r);
-  if (so) for (const x of so.picks) out.push({k: "oshi", type: x.type, stake: 100, done: so.done, ret: x.ret || 0, hit: so.done && x.ret > 0});
+  if (so) for (const x of so.picks) out.push({k: "oshi", type: x.type, add: x.add, stake: 100, done: so.done, ret: x.ret || 0, hit: so.done && x.ret > 0});
   const ew = evWideOf(r);
   if (ew) for (const x of ew.picks) out.push({k: "evw", stake: 100, done: ew.done, ret: x.ret || 0, hit: ew.done && x.ret > 0, past: !!ew.past});
   if (p && r.horses && p.verdict !== "見送り") {
@@ -748,6 +749,8 @@ function staleNote() {
   return min > (live ? 45 : 13 * 60) ? `<br><span class="neg">自動の更新が${min < 120 ? Math.round(min) + "分" : Math.round(min / 60) + "時間"}止まっています</span>` : "";
 }
 
+// 後押しの買い目の過去5年の回収率(push_model.json の stats.oshi2。uma・wide・wide2・all3)
+const oshi2Stat = k => ((((state.push || {}).stats || {}).oshi2 || {})[k] || {}).roi || "-";
 // その日の買い目のまとめ(後押しの買い目・モデル)
 function daySumInner() {
   const rs = races().filter(centerOkR);
@@ -768,12 +771,14 @@ function daySumInner() {
   };
   return `<div class="dshd"><span>この日の買い目</span><span>点数</span><span>的中</span><span>収支</span><span>回収率</span></div>
     ${line("後押し 馬連", "馬連 × 2番人気" + (hasPre ? "(確定オッズの人気)" : ""), sp.filter(x => x.type === "馬連"))}
-    ${line("後押し ワイド", "ワイド × 2番人気" + (hasPre ? "(確定オッズの人気)" : ""), sp.filter(x => x.type === "ワイド"))}
-    ${hasPre ? line("後押し 発走前", "馬連とワイド(発走前のオッズの人気)", spp) : ""}
+    ${line("後押し ワイド", "ワイド × 2番人気" + (hasPre ? "(確定オッズの人気)" : ""), sp.filter(x => x.type === "ワイド" && !x.add))}
+    ${line("後押し 足した", "ワイド × 式の相手" + (hasPre ? "(確定オッズ)" : ""), sp.filter(x => x.add))}
+    ${hasPre ? line("後押し 発走前", "馬連・ワイド・足したワイド(発走前のオッズ)", spp) : ""}
     ${line("期待値ワイド", ep.some(x => x.past) ? "確定オッズで再現" : "期待値 " + EV_WIDE.min_ev.toFixed(2) + "以上", ep)}
     ${line("モデル 3連複", "3連複 ◎-○-▲", mp, "R")}
-    <details class="ft"><summary>買い目の説明(1点100円)</summary>${hasPre ? "後押しの 馬連・ワイド は確定オッズの人気、「発走前」は発走前に最後に取ったオッズの人気で選んだ分。" : ""}後押しの買い目は、1番人気の後押しが弱いレース(1番人気が ${OSHI2.fav_min_odds.toFixed(1)}倍以下は除く)で、後押し(2頭とも3着内の式)が上5%の馬と2番人気の馬連・ワイド。
-      過去5年の回収率は 馬連 ${((((state.push || {}).stats || {}).oshi2 || {}).uma || {}).roi || "-"}%・ワイド ${((((state.push || {}).stats || {}).oshi2 || {}).wide || {}).roi || "-"}%(年に約300頭)。
+    <details class="ft"><summary>買い目の説明(1点100円)</summary>${hasPre ? "後押しの 馬連・ワイド は確定オッズの人気、「発走前」は発走前に最後に取ったオッズの人気で選んだ分。" : ""}後押しの買い目は、1番人気の後押しが弱いレース(1番人気が ${OSHI2.fav_min_odds.toFixed(1)}倍以下は除く)で、後押し(2頭とも3着内の式)が上5%の馬と2番人気の馬連・ワイド、
+      それに「足した」= その馬と組むと 2頭とも3着内の式がいちばん強い馬(2番人気を除く)とのワイド(1頭3点)。
+      過去5年の回収率は 馬連 ${oshi2Stat("uma")}%・ワイド ${oshi2Stat("wide")}%・足したワイド ${oshi2Stat("wide2")}%、3点で ${oshi2Stat("all3")}%(年に約300頭)。
       期待値ワイドは、期待値の表のワイドで ${EV_WIDE.min_ev.toFixed(2)}以上、後押し込みでも ${EV_WIDE.push_ev.toFixed(1)}以上の組(<b>発走の${PRE.fresh}分前から</b>のオッズで出す)。
       ${rs.some(r => r.center === "jra" && !r.result) ? `これからのレースは<b>いまのオッズ</b>で出します(オッズが動くと買い目も替わる)。` : ""}</details>`;
 }
@@ -961,16 +966,37 @@ function trioPairSums(to) {
 // 予想に後押しが入る前の日(2026-11-14 まで)のレースは、oshi_past.json の x2(その年を除いて作った式で選んだ馬)と確定オッズの人気で出す
 // (2026-11-15〜11-27 は「後押しが上5%の馬 × 1番人気 の馬連」だった)
 // 1番人気が fav_min_odds(2.0倍)以下のレースは買わない(2026-11-28。そこでは 馬連 94%・ワイド 108% で、ほかは 124%・111%)
+// 2026-12-07 から、足す相手(x と組んだ 2頭とも3着内の式の確率 = pushPairProbs がいちばん高い馬。x と 2番人気は除く)とのワイドも足す(x 1頭につき3点)。
+// 5年(その年を除いて作った式・確定オッズ)で 足したワイド 当たり16%・100%、3点で 112%(2点だけなら 118%)。当たる割合は倍近く
 const OSHI2 = {x_q: "0.95", fav_q: "0.2", max_odds: 20, fav_min_odds: 2};
-function oshi2Picks(push, push2, odds, favCut, xCut) {
+// pp = 組 -> 2頭とも3着内の式の確率(無ければ足す相手は出さない)。keiba_logic.oshi2_picks と同じ
+function oshi2Picks(push, push2, odds, favCut, xCut, pp = null) {
   const us = Object.keys(odds || {}).map(Number).filter(u => +odds[u] > 1);
   if (us.length < 5 || favCut == null || xCut == null) return [];
   const rank = [...us].sort((a, b) => +odds[a] - +odds[b] || a - b), fav = rank[0];
   if (push[fav] == null || push[fav] > favCut || +odds[fav] <= OSHI2.fav_min_odds) return [];
+  const noOdds = Object.keys(pp || {}).flatMap(k => k.split("-").map(Number)).filter(v => !us.includes(v));   // 取消は足す相手にしない
   return us.sort((a, b) => a - b).filter(u => u !== fav && +odds[u] <= OSHI2.max_odds && push2[u] != null && push2[u] >= xCut)
-    .map(u => ({u, mate: rank.filter(v => v !== u)[1], fav}));
+    .map(u => { const mate = rank.filter(v => v !== u)[1]; return {u, mate, fav, mate2: oshi2Mate2(pp, u, [mate, ...noOdds])}; });
 }
-// そのレースの後押しの買い目。picks = [{type: "馬連"|"ワイド", c, x(後押しの馬), mate(相手), mnk(相手の人気), fav(1番人気), od・mod(単勝), wo(ワイドのオッズ), ret}]
+// 足す相手: u と組んだ確率(pp)がいちばん高い馬(skip を除く。同じなら馬番の小さい方)。keiba_logic.oshi2_mate2 と同じ
+function oshi2Mate2(pp, u, skip) {
+  let best = null;
+  for (const [k, v] of Object.entries(pp || {})) {
+    if (v == null) continue;
+    const [a, b] = k.split("-").map(Number);
+    if (a !== u && b !== u) continue;
+    const m = a === u ? b : a;
+    if (skip.includes(m)) continue;
+    if (!best || v > best[0] || (v === best[0] && m < best[1])) best = [v, m];
+  }
+  return best ? best[1] : null;
+}
+// 足す相手を決める組の確率。終わったレースは確定オッズ(単勝 odm・trio_pair_final・wide_final)、これからは いまのオッズ。
+// keiba.oshi2_pair_probs と同じ(発走前に取ったオッズで選ぶ分は pushPairProbs(r, r.wide_odds))
+const oshi2PairProbs = (r, odm, fin) => fin ? pushPairProbs(r, r.wide_final, r.trio_pair_final, odm) : pushPairProbs(r, r.gw || r.wide_odds);
+// そのレースの後押しの買い目。picks = [{type: "馬連"|"ワイド", c, x(後押しの馬), mate(相手), mnk(相手の人気), fav(1番人気), od・mod(単勝), wo(ワイドのオッズ), ret,
+//  add(足した相手とのワイドなら true。mate・mnk・mod はその相手)}]。x 1頭につき 馬連・ワイド・足したワイド の順
 function oshiOf(r) {
   const cuts = (state.push || {}).cuts || {};
   const favCut = (cuts.win_top || {})[OSHI2.fav_q], xCut = (cuts.pair_top || {})[OSHI2.x_q];
@@ -990,22 +1016,28 @@ function oshiOf(r) {
     const rank = Object.keys(od).map(Number).filter(u => +od[u] > 1).sort((a, b) => +od[a] - +od[b] || a - b);
     const out = [];
     for (const x of xs.filter(x => !gone.includes(x.u) && !gone.includes(x.mate))) {
-      const c = [x.u, x.mate].sort((a, b) => a - b), k = c.join("-");
-      for (const type of ["馬連", "ワイド"])
-        out.push({type, c, x: x.u, mate: x.mate, mnk: rank.indexOf(x.mate) + 1, fav: x.fav, od: +od[x.u], mod: +od[x.mate], fod: +od[x.fav],
+      const one = (type, mate, add) => {
+        const c = [x.u, mate].sort((a, b) => a - b), k = c.join("-");
+        out.push({type, c, x: x.u, mate, mnk: rank.indexOf(mate) + 1, fav: x.fav, od: +od[x.u], mod: +od[mate], fod: +od[x.fav], add,
                   wo: type === "ワイド" ? (r.wide_odds || {})[k] : null, ret: done ? ((pay[type] || {})[k] || 0) : null});
+      };
+      one("馬連", x.mate, false); one("ワイド", x.mate, false);
+      if (x.mate2 != null && !gone.includes(x.mate2)) one("ワイド", x.mate2, true);
     }
     return out;
   };
   let raw;
-  if (done && !Object.keys(p2).length) {            // 後押しの入っていない過去のレース: 残してある [馬, 相手](tools/train_push.py が確定オッズで選んだ組)
+  if (done && !Object.keys(p2).length) {            // 後押しの入っていない過去のレース: 残してある [馬, 相手, 足す相手](tools/train_push.py が確定オッズで選んだ組)
     const past = ((state.oshiPast || {}).x2 || {})[r.id] || [];
     const rank = Object.keys(odds).map(Number).filter(u => +odds[u] > 1).sort((a, b) => +odds[a] - +odds[b] || a - b);
-    raw = past.map(x => Array.isArray(x) ? {u: x[0], mate: x[1], fav: rank[0]} : {u: x, mate: rank.filter(v => v !== x)[1], fav: rank[0]});
-  } else raw = oshi2Picks(push, p2, odds, favCut, xCut);
+    raw = past.map(x => Array.isArray(x) ? {u: x[0], mate: x[1], mate2: x[2] ?? null, fav: rank[0]} : {u: x, mate: rank.filter(v => v !== x)[1], mate2: null, fav: rank[0]});
+  } else {
+    const xs = oshi2Picks(push, p2, odds, favCut, xCut);
+    raw = xs.length ? oshi2Picks(push, p2, odds, favCut, xCut, oshi2PairProbs(r, odds, done)) : xs;
+  }
   const picks = mk(raw, odds);
   // 終わったレースは、発走前に最後に取ったオッズで選んだ買い目も(keiba.oshi2_history(pre=True) と同じ。実際に買える買い目)
-  const pre = done && Object.keys(p2).length ? mk(oshi2Picks(push, p2, po, favCut, xCut), po) : null;
+  const pre = done && Object.keys(p2).length ? mk(oshi2Picks(push, p2, po, favCut, xCut, pushPairProbs(r, r.wide_odds)), po) : null;
   return {done, picks, pre};
 }
 function oshiInner(r) {
@@ -1019,14 +1051,16 @@ function oshiInner(r) {
   const p0 = so.picks[0];
   const rows = so.picks.map((x, i) => {
     const st = so.done ? (x.ret ? `<span class="pk-r good">的中 ${yen(x.ret)}</span>` : `<span class="pk-r neg">外れ</span>`) : `<span class="pk-r muted">発走前</span>`;
-    const head = i % 2 === 0 ? `<div class="pk-n">${x.x} ${esc(hname(r, x.x))}(後押しが強い・単勝 ${x.od}倍)・ ${x.mate} ${esc(hname(r, x.mate))}(${x.mnk}番人気 ${x.mod}倍)</div>${naviPick(r, [x.x])}` : "";
+    // x ごとに、馬と2番人気の行 → 馬連・ワイド → 足す相手の行 → そのワイド
+    const head = x.add ? `<div class="pk-n">＋ ${x.mate} ${esc(hname(r, x.mate))}(${x.mnk ? x.mnk + "番人気 " : ""}${x.mod}倍・${x.x}番と組むと式がいちばん強い)</div>`
+      : i === 0 || so.picks[i - 1].x !== x.x ? `<div class="pk-n">${x.x} ${esc(hname(r, x.x))}(後押しが強い・単勝 ${x.od}倍)・ ${x.mate} ${esc(hname(r, x.mate))}(${x.mnk}番人気 ${x.mod}倍)</div>${naviPick(r, [x.x])}` : "";
     return `${head}<div class="pk-b"><span class="ty">${x.type}</span><span class="cb num">${x.c.join("-")}</span>
       <span class="od num">${x.wo ? (x.wo[0] === x.wo[1] ? x.wo[0] : x.wo[0] + "〜" + x.wo[1]) + "倍" : ""}</span>${st}</div>
       ${!so.done && buyBtn(r, x.type, x.c) ? `<div class="pk-a">${buyBtn(r, x.type, x.c)}</div>` : ""}`;
   }).join("");
   const hitAll = so.done && so.picks.some(x => x.ret), loseAll = so.done && !so.picks.some(x => x.ret);
   return `<div class="pk oshi ${hitAll ? "hit" : loseAll ? "lose" : ""}">
-    <div class="pk-h"><span>後押しの買い目<em class="vS">2番人気と</em></span><span>1番人気 ${p0.fav}番の後押しが弱い · ${so.done ? "確定オッズの人気で" : "いまのオッズの人気で"}</span></div>${rows}${preLine}</div>`;
+    <div class="pk-h"><span>後押しの買い目<em class="vS">1頭3点</em></span><span>1番人気 ${p0.fav}番の後押しが弱い · ${so.done ? "確定オッズの人気で" : "いまのオッズの人気で"}</span></div>${rows}${preLine}</div>`;
 }
 
 // ---------------------------------------------------------------- 期待値ワイド(2026-11-21)
@@ -1039,14 +1073,16 @@ function oshiInner(r) {
 //  5年(確定オッズで再現)で 108% → 112%。後押しの入っていないレース(11/14 まで)は絞らない。外した組は箱の下に参考で出す
 const EV_WIDE = {min_ev: 0.95, top: 6, push_ev: 1.0};
 // 後押しの式の組の確率(2頭とも3着内)= オッズの土台(push_model.json の pair_base)+ 2頭の後押し(push2)。keiba_push.pair_probs と同じ計算。
-// 後押しが予想に入っていなければ null(絞らない)
-function pushPairProbs(r, wo, tp = r.trio_pair) {
+// 後押しが予想に入っていなければ null(絞らない)。odm = 馬番 -> 単勝オッズ(無ければ出馬表のいまのオッズ。取消は除く)
+function pushPairProbs(r, wo, tp = r.trio_pair, odm = null) {
   const pb = (state.push || {}).pair_base;
   if (!pb || KOCHI || !tp || !wo) return null;
   const p2 = {};
   for (const h of (r.pred || {}).horses || []) if (h.push2 != null) p2[h.umaban] = h.push2;
   if (!Object.keys(p2).length) return null;
-  const od = (r.horses || []).filter(h => !h.scratched && +h.odds > 1).map(h => [h.umaban, +h.odds]).sort((a, b) => a[0] - b[0]);
+  const gone = (r.horses || []).filter(h => h.scratched).map(h => h.umaban);
+  const od = (odm ? Object.entries(odm).map(([u, o]) => [+u, +o]).filter(([u, o]) => !gone.includes(u) && o > 1)
+    : (r.horses || []).filter(h => !h.scratched && +h.odds > 1).map(h => [h.umaban, +h.odds])).sort((a, b) => a[0] - b[0]);
   if (od.length < 5) return null;
   const tot = od.reduce((a, [, o]) => a + 1 / o, 0), lq = {}, zq = {};
   for (const [u, o] of od) lq[u] = Math.log(1 / o / tot);
@@ -1691,19 +1727,23 @@ function renderMoney() {
       その前の当日の予想はワイド◎-○)。
       ${altMissing ? `馬単の払戻をまだ取っていないレース(${altMissing}R)は馬単に数えていない。` : ""}</p>`;
 
-  // ---- 後押しの買い目(history.json の oshi2 = [日付, 頭数, 馬連の的中, 馬連の払戻, ワイドの的中, ワイドの払戻]。1頭につき馬連とワイドの2点)。
-  //      下の gDay・gs がグラフ・表の1本目(馬連とワイドの合計)。PUSH_FROM(2026-11-15)より前の日は、その年を除いて作った式で再現した成績。
+  // ---- 後押しの買い目(history.json の oshi2 = [日付, 頭数, 馬連の的中, 馬連の払戻, ワイドの的中, ワイドの払戻, 足したワイドの点数, 的中, 払戻]。
+  //      1頭につき馬連とワイドの2点 + 足した相手とのワイド(2026-12-07〜。過去の日も作り直した))。
+  //      下の gDay・gs がグラフ・表の1本目(3つの合計)。PUSH_FROM(2026-11-15)より前の日は、その年を除いて作った式で再現した成績。
   //      そこからは実際の予想に入っている後押し。人気は確定オッズ(oshi2_pre は発走前に最後に取ったオッズの人気)
   const SD = h.oshi2 || [], PUSH_FROM = "20261115";
   const gFrom = state.period === "all" && SD.length && SD[0][0] < from ? SD[0][0] : from;     // 全期間は、いちばん古い日(2022年)から
   const gDay = {};
-  for (const r of SD) if (r[0] >= gFrom && r[0] <= to) gDay[r[0]] = {n: r[1] * 2, hit: r[2] + r[4], ret: r[3] + r[5]};
+  const g3 = r => [r[1] * 2 + (r[6] || 0), r[2] + r[4] + (r[7] || 0), r[3] + r[5] + (r[8] || 0)];    // 1日の 点数・的中・払戻(3つの合計)
+  const add3 = (a, r) => g3(r).map((v, i) => a[i] + v);
+  for (const r of SD) if (r[0] >= gFrom && r[0] <= to) { const [n, hit, ret] = g3(r); gDay[r[0]] = {n, hit, ret}; }
   const gs = Object.values(gDay).reduce((a, x) => [a[0] + x.n, a[1] + x.hit, a[2] + x.ret], [0, 0, 0]);
   const in2 = xs => (xs || []).filter(r => r[0] >= gFrom && r[0] <= to);
   const gU = in2(SD).reduce((a, r) => [a[0] + r[1], a[1] + r[2], a[2] + r[3]], [0, 0, 0]);    // 馬連
   const gW = in2(SD).reduce((a, r) => [a[0] + r[1], a[1] + r[4], a[2] + r[5]], [0, 0, 0]);    // ワイド
-  const gLive = SD.filter(r => r[0] >= PUSH_FROM).reduce((a, r) => [a[0] + r[1] * 2, a[1] + r[2] + r[4], a[2] + r[3] + r[5]], [0, 0, 0]);
-  const gPre = in2(h.oshi2_pre).reduce((a, r) => [a[0] + r[1] * 2, a[1] + r[2] + r[4], a[2] + r[3] + r[5]], [0, 0, 0]);
+  const gW2 = in2(SD).reduce((a, r) => [a[0] + (r[6] || 0), a[1] + (r[7] || 0), a[2] + (r[8] || 0)], [0, 0, 0]);    // 足したワイド
+  const gLive = SD.filter(r => r[0] >= PUSH_FROM).reduce(add3, [0, 0, 0]);
+  const gPre = in2(h.oshi2_pre).reduce(add3, [0, 0, 0]);
   const ew = (h.evw || []).filter(r => r[0] >= from && r[0] <= to).reduce((a, r) => [a[0] + r[1], a[1] + r[2], a[2] + r[3]], [0, 0, 0]);   // 期待値ワイド
   const ewx = (h.evw_out || []).filter(r => r[0] >= from && r[0] <= to).reduce((a, r) => [a[0] + r[1], a[1] + r[2], a[2] + r[3]], [0, 0, 0]);   // 後押しで外した組(参考)
   // 日ごと(2つの買い方を並べる。グラフ・表・カレンダー)
@@ -1730,7 +1770,7 @@ function renderMoney() {
   // 年ごと(期間に関係なく全部)
   const Y0 = () => ({gn: 0, gh: 0, grt: 0, mn: 0, mst: 0, mrt: 0});
   const yrs = {};
-  for (const r of SD) { const x = yrs[r[0].slice(0, 4)] = yrs[r[0].slice(0, 4)] || Y0(); x.gn += r[1]; x.gh += r[2]; x.grt += r[3]; }
+  for (const r of SD) { const x = yrs[r[0].slice(0, 4)] = yrs[r[0].slice(0, 4)] || Y0(), [n, hit, ret] = g3(r); x.gn += n; x.gh += hit; x.grt += ret; }
   for (const r of (h.races || [])) { const x = yrs[r.date.slice(0, 4)] = yrs[r.date.slice(0, 4)] || Y0(); x.mn++; x.mst += r.stake; x.mrt += r.ret; }
   const rc = (rt, st) => st ? `<td class="${rt >= st ? "good" : "neg"}"><b>${pct(rt, st)}</b></td>` : `<td class="muted">-</td>`;
   const yrTot = Object.values(yrs).reduce((a, x) => { for (const k in a) a[k] += x[k]; return a; }, Y0());
@@ -1760,15 +1800,17 @@ function renderMoney() {
       <div class="hd">${fmtD(gFrom)} 〜 ${fmtD(to)} の成績(1点${h.unit}円)</div>
       ${sumRow("後押しの買い目 馬連", "1番人気の後押しが弱いレース(2.0倍以下は除く)で、後押しの馬 × 2番人気(確定オッズの人気)", gU[0], gU[1], gU[0] * 100, gU[2], "点")}
       ${sumRow("後押しの買い目 ワイド", "同じ馬・同じ相手のワイド", gW[0], gW[1], gW[0] * 100, gW[2], "点")}
-      ${(h.oshi2_pre || []).length ? sumRow("後押しの買い目(発走前のオッズ)", "馬連とワイドを、発走前に最後に取ったオッズの人気で(11/15 から)", gPre[0], gPre[1], gPre[0] * 100, gPre[2], "点") : ""}
+      ${sumRow("後押しの買い目 足したワイド", "同じ馬と、組むと 2頭とも3着内の式がいちばん強い馬(2番人気を除く)のワイド", gW2[0], gW2[1], gW2[0] * 100, gW2[2], "点")}
+      ${(h.oshi2_pre || []).length ? sumRow("後押しの買い目(発走前のオッズ)", "3点を、発走前に最後に取ったオッズで選んだ分(11/15 から)", gPre[0], gPre[1], gPre[0] * 100, gPre[2], "点") : ""}
       ${sumRow("期待値ワイド", "ワイド 期待値 " + EV_WIDE.min_ev.toFixed(2) + "以上・後押し込み " + EV_WIDE.push_ev.toFixed(1) + "以上", ew[0], ew[1], ew[0] * 100, ew[2], "点")}
       ${ewx[0] ? sumRow("(参考)後押しで外した組", "期待値ワイドのうち後押し込み " + EV_WIDE.push_ev.toFixed(1) + "未満", ewx[0], ewx[1], ewx[0] * 100, ewx[2], "点") : ""}
       ${sumRow("モデルの買い目", "3連複 ◎-○-▲", rs.length, hit, S, R)}
       <div class="ft"><b>期待値ワイド</b>: 発走前のオッズが残っている日(2026-11-14 から)だけ数える。グラフ・表には入れていない。
-        <b>後押しの買い目</b>(グラフ・表は馬連とワイドの合計): 2026-11-14 までは、その年を除いて作った式で再現した成績(人気は確定オッズ)。
+        <b>後押しの買い目</b>(グラフ・表は 馬連・ワイド・足したワイド の合計): 2026-11-14 までは、その年を除いて作った式で再現した成績(人気は確定オッズ)。
         11/15 からは実際の予想に入っている後押しで数える: ${gLive[0] ? `<b>${gLive[0]}点 · 的中 ${gLive[1]} · 回収率 ${pct(gLive[2], gLive[0] * 100)}</b>` : "まだありません"}。
-        「発走前のオッズ」は、1番人気と単勝20倍以下を発走前に最後に取ったオッズで決めた分(実際に買える買い目。1番人気が締切までに替わると買い目も替わる)。
-        的中は 7% ほどで、外れが続く日の方が多い。モデルの買い目は2024年から(その日より前のレースだけで学んだモデルで再現)。</div>
+        足したワイドは 2026-12-07 に入れた(それより前の日も、同じ決め方で選び直して数えている。足す相手は確定オッズの 3連複・ワイドで出した組の確率で決める)。
+        「発走前のオッズ」は、1番人気と単勝20倍以下・足す相手を発走前に最後に取ったオッズで決めた分(実際に買える買い目。1番人気が締切までに替わると買い目も替わる)。
+        1点あたりの的中は 1割ほど(1頭3点のどれかが当たるのは4頭に1頭)で、外れが続く日の方が多い。モデルの買い目は2024年から(その日より前のレースだけで学んだモデルで再現)。</div>
     </div>
     ${pts2.length >= 2 ? `<div class="sec">累積収支</div>${cumChart(pts2)}<p class="legendnote">指でなぞると日ごとの数字が出ます。</p>` : ""}
     ${dates.length ? `<div class="sec">${byMonth ? "月ごと" : "日ごと"}の収支</div>${perTbl}
@@ -3093,30 +3135,41 @@ function oshiRule() {
   const m = state.push, o = m && m.stats && m.stats.oshi2;
   if (!o) return "";
   const ys = m.stats.years || [];
-  const tot = xs => (xs || []).reduce((a, r) => [a[0] + r[1], a[1] + r[2], a[2] + r[3], a[3] + r[4], a[4] + r[5]], [0, 0, 0, 0, 0]);
+  const tot = xs => (xs || []).reduce((a, r) => a.map((v, i) => v + (r[i + 1] || 0)), [0, 0, 0, 0, 0, 0, 0, 0]);
   const live = tot(((state.hist || {}).oshi2 || []).filter(r => r[0] >= "20261115")), livePre = tot((state.hist || {}).oshi2_pre);
-  const liveTxt = t => t[0] ? `<b>${t[0]}頭 · 馬連 的中 ${t[1]}・${pct(t[2], t[0] * 100)} / ワイド 的中 ${t[3]}・${pct(t[4], t[0] * 100)}</b>` : "まだありません";
+  const liveTxt = t => t[0] ? `<b>${t[0]}頭 · 馬連 的中 ${t[1]}・${pct(t[2], t[0] * 100)} / ワイド 的中 ${t[3]}・${pct(t[4], t[0] * 100)}`
+    + ` / 足したワイド ${t[5]}点 的中 ${t[6]}・${pct(t[7], t[5] * 100)}</b>` : "まだありません";
+  const w2 = o.wide2 || null, a3 = o.all3 || null;
+  const yr3 = i => { const n2 = w2 ? w2.yn[i] : 0, st = o.yn[i] * 2 + n2;     // その年の3点の回収率(馬連・ワイド・足したワイド)
+    return st ? (o.yn[i] * (o.uma.yr[i] + o.wide.yr[i]) + n2 * (w2 ? w2.yr[i] : 0)) / st : 0; };
+  const rc = v => `<b class="${v >= 100 ? "good" : ""}">${v.toFixed(0)}%</b>`;
   const rows = ys.map((y, i) => `<tr><td>${y}</td><td>${o.yn[i].toLocaleString()}</td>
-    <td>${o.uma.yh[i]}回 <b class="${o.uma.yr[i] >= 100 ? "good" : ""}">${o.uma.yr[i].toFixed(0)}%</b></td>
-    <td>${o.wide.yh[i]}回 <b class="${o.wide.yr[i] >= 100 ? "good" : ""}">${o.wide.yr[i].toFixed(0)}%</b></td></tr>`).join("");
+    <td>${o.uma.yh[i]}回 ${rc(o.uma.yr[i])}</td><td>${o.wide.yh[i]}回 ${rc(o.wide.yr[i])}</td>
+    ${w2 ? `<td>${w2.yh[i]}回 ${rc(w2.yr[i])}</td><td>${rc(yr3(i))}</td>` : ""}</tr>`).join("");
   return `<div class="sec">後押しの買い目(回収重視)</div>
     <ul class="rules">
-      <li><b>何か</b>1番人気の後押しが弱いレースで、後押し(2頭とも3着内の式)が上5%の馬と、<b>2番人気</b>の<b>馬連</b>と<b>ワイド</b>(1頭につき2点)。
-        過去5年で ${o.n.toLocaleString()}頭・馬連 回収率 <b>${o.uma.roi.toFixed(0)}%</b>(的中 ${pct(o.uma.hit, 1)})・ワイド 回収率 <b>${o.wide.roi.toFixed(0)}%</b>(的中 ${pct(o.wide.hit, 1)})</li>
+      <li><b>何か</b>1番人気の後押しが弱いレースで、後押し(2頭とも3着内の式)が上5%の馬と、<b>2番人気</b>の<b>馬連</b>と<b>ワイド</b>、
+        それに<b>足す相手</b>との<b>ワイド</b>(1頭につき3点)。
+        過去5年で ${o.n.toLocaleString()}頭・馬連 回収率 <b>${o.uma.roi.toFixed(0)}%</b>(的中 ${pct(o.uma.hit, 1)})・ワイド 回収率 <b>${o.wide.roi.toFixed(0)}%</b>(的中 ${pct(o.wide.hit, 1)})
+        ${w2 ? `・足したワイド 回収率 <b>${w2.roi.toFixed(0)}%</b>(的中 ${pct(w2.hit, 1)})` : ""}${a3 ? `。3点で <b>${a3.roi.toFixed(0)}%</b>、どれかが当たるのは ${pct(a3.x_hit, 1)}` : ""}</li>
+      <li><b>足す相手</b>(2026-12-07〜)後押しの馬と組んだときの「2頭とも3着内の式」の確率(オッズの土台 + 2頭の後押し。期待値ワイドの後押し込みと同じ)が
+        いちばん高い馬(後押しの馬と2番人気を除く)。1点だけなら2番人気がいちばんもうかる(相手を式でいちばんの馬に替えると 馬連 105%・ワイド 106%)ので2番人気は残し、
+        当たりを増やすために足す。足したワイドだけではほぼ100%で、3点にするともうけの割合は少し下がる(2点 118% → 3点 112%)が、当たる回数は倍近くになる</li>
       <li><b>条件</b>1番人気の後押し(1着の式)が、単勝20倍以下の馬の中で下20%(過去の成績が良く見えて買われすぎ)で、1番人気が ${OSHI2.fav_min_odds.toFixed(1)}倍より上
         (${OSHI2.fav_min_odds.toFixed(1)}倍以下は1番人気が 74% 3着内に来て、馬連 94%・ワイド 108% だったので買わない。2026-11-28〜)。
         後押しの馬は、1番人気でない・単勝 ${OSHI2.max_odds}倍以下・後押し(2頭とも3着内の式)が上5%。後押しの馬が2番人気なら、相手は3番人気。年に約300頭</li>
       <li><b>なぜ</b>後押し(2頭とも3着内の式)が強い馬は、オッズの見込みより3着内に来る。1番人気が買われすぎのレースでは、相手は1番人気より2番人気の方が良い
         (相手を1番人気・3〜6番人気にすると 90〜95%。1番人気によらず全部のレースでも、2番人気と組むと 馬連 108%・ワイド 102%)</li>
       <li><b>当たりは少ない</b>的中は 馬連 5%・ワイド 14% ほど。年ごとに上下する(下の表)。約170の組み合わせから見つけた形なので、これからの記録で確かめる</li>
-      <li><b>人気はオッズで決まる</b>下の成績は確定オッズの人気で数えたもの。これからのレースは、いまのオッズの人気で出すので、発走前に人気が替わると買い目も替わる</li>
+      <li><b>人気はオッズで決まる</b>下の成績は確定オッズの人気で数えたもの(足す相手も確定オッズの3連複・ワイドで選ぶ)。これからのレースは、いまのオッズで出すので、発走前にオッズが動くと買い目も替わる</li>
       <li><b>これからの記録</b>2026-11-15 から、実際の予想に入っている後押しで: 確定オッズの人気 ${liveTxt(live)} /
         発走前に最後に取ったオッズの人気 ${liveTxt(livePre)}(「収支・分析」に日ごと)</li>
       <li><b>前の形</b>2026-11-15〜11-27 は「後押し(1着の式)が上5%の馬 × 1番人気 の馬連」(5年 102%)だった</li>
     </ul>
-    <table class="tbl nw"><thead><tr><th>年</th><th>頭数</th><th>馬連</th><th>ワイド</th></tr></thead><tbody>${rows}
+    <table class="tbl nw"><thead><tr><th>年</th><th>頭数</th><th>馬連</th><th>ワイド</th>${w2 ? "<th>足した</th><th>3点</th>" : ""}</tr></thead><tbody>${rows}
       <tr><td><b>全部</b></td><td>${o.n.toLocaleString()}</td><td><b class="${o.uma.roi >= 100 ? "good" : ""}">${o.uma.roi.toFixed(1)}%</b></td>
-        <td><b class="${o.wide.roi >= 100 ? "good" : ""}">${o.wide.roi.toFixed(1)}%</b></td></tr></tbody></table>
+        <td><b class="${o.wide.roi >= 100 ? "good" : ""}">${o.wide.roi.toFixed(1)}%</b></td>
+        ${w2 ? `<td><b class="${w2.roi >= 100 ? "good" : ""}">${w2.roi.toFixed(1)}%</b></td><td><b class="${a3 && a3.roi >= 100 ? "good" : ""}">${a3 ? a3.roi.toFixed(1) + "%" : "-"}</b></td>` : ""}</tr></tbody></table>
     <p class="muted" style="font-size:11px;margin:4px 0 0">その年を除いて作った式で、その年を確かめたもの(${ys.length ? ys[ys.length - 1] : ""}年は途中まで)。1点100円</p>`;
 }
 

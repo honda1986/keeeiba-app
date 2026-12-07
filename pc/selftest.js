@@ -46,12 +46,18 @@ const N = require("./notify.js");
 t("後押しの買い目: 1番人気の後押しが弱いレースで、2頭とも3着内の式の上5%の馬 × 2番人気(その馬が2番人気なら3番人気)", () => {
   const od = { 1: 2.5, 2: 4.0, 3: 6.0, 4: 12.0, 5: 25.0 };
   const p2 = { 1: 0.5, 2: 0.3, 4: 0.2, 5: 0.4 };
-  assert.deepStrictEqual(N.oshi2Picks({ 1: -0.5 }, p2, od, -0.3, 0.15), [{ u: 2, mate: 3, fav: 1 }, { u: 4, mate: 2, fav: 1 }]);  // 5 は20倍超え
+  assert.deepStrictEqual(N.oshi2Picks({ 1: -0.5 }, p2, od, -0.3, 0.15), [{ u: 2, mate: 3, fav: 1, mate2: null }, { u: 4, mate: 2, fav: 1, mate2: null }]);  // 5 は20倍超え
   assert.deepStrictEqual(N.oshi2Picks({ 1: 0.1 }, p2, od, -0.3, 0.15), []);                                  // 1番人気の後押しが弱くない
   assert.deepStrictEqual(N.oshi2Picks({}, p2, od, -0.3, 0.15), []);                                          // 1番人気の後押しが無い
   assert.deepStrictEqual(N.oshi2Picks({ 1: -0.5 }, { 4: 0.2 }, { 1: 2, 4: 12 }, -0.3, 0.15), []);             // 5頭いない
   assert.deepStrictEqual(N.oshi2Picks({ 1: -0.5 }, p2, Object.assign({}, od, { 1: 2.0 }), -0.3, 0.15), []);   // 1番人気が2.0倍以下は買わない
   assert.strictEqual(N.oshi2Picks({ 1: -0.5 }, p2, Object.assign({}, od, { 1: 2.1 }), -0.3, 0.15).length, 2);
+  // 足す相手(2026-12-07): x と組んだ確率がいちばん高い馬(2番人気を除く)。test_keiba の test_oshi2_mate2 と同じ
+  const pp = { "1-2": 0.5, "2-3": 0.6, "2-4": 0.4, "2-5": 0.1, "1-4": 0.3, "3-4": 0.35, "4-5": 0.05 };
+  assert.deepStrictEqual(N.oshi2Picks({ 1: -0.5 }, p2, od, -0.3, 0.15, pp).map((x) => [x.u, x.mate, x.mate2]), [[2, 3, 1], [4, 2, 3]]);
+  assert.strictEqual(N.oshi2Mate2({ "1-2": 0.3, "2-3": 0.3 }, 2, []), 1);                 // 同じなら馬番の小さい方
+  assert.strictEqual(N.oshi2Mate2({ "1-2": 0.3 }, 2, [1]), null);
+  assert.strictEqual(N.oshi2Mate2(null, 2, []), null);
 });
 t("期待値ワイド: 期待値0.95以上で、後押し込み1.0以上(後押しが無ければ絞らない)", () => {
   const tp = { "1-2": 0.8, "1-3": 0.5, "2-3": 0.45, "1-4": 0.3, "2-4": 0.25, "3-4": 0.2, "1-5": 0.15, "5-6": 0.1 };
@@ -64,10 +70,11 @@ t("期待値ワイド: 期待値0.95以上で、後押し込み1.0以上(後押�
 });
 t("通知の中身: 買い目が無ければ送らない。種類を絞れる", () => {
   const race = { id: "202605050811", venue: "東京", rno: 11, start: "15:40", names: { 3: "ア", 7: "イ" } };
-  const pk = { od: { 1: 1.8, 3: 2.1, 7: 12.3 }, oshi: [{ u: 7, mate: 3, fav: 1 }], evw: [], model: [{ type: "3連複", combos: [[1, 4, 8]] }] };
+  const pk = { od: { 1: 1.8, 3: 2.1, 7: 12.3 }, oshi: [{ u: 7, mate: 3, fav: 1, mate2: 1 }], evw: [], model: [{ type: "3連複", combos: [[1, 4, 8]] }] };
   const m = N.message(race, "20261129", 3, pk);
   assert.strictEqual(m.title, "東京11R 15:40 発走3分前");
   assert.ok(m.message.includes("後押し 馬連・ワイド 3-7(7 イ 12.3倍 × 3 ア 2.1倍。1番人気 1 の後押しが弱い)") && m.message.includes("モデル 3連複 1-4-8"));
+  assert.ok(m.message.includes("後押し 足したワイド 1-7(7 × 1 1.8倍。組むと式がいちばん強い)"));
   assert.ok(m.click.endsWith("#d=20261129&r=202605050811"));
   assert.strictEqual(N.message(race, "20261129", 3, { od: {}, oshi: [], evw: [], model: [] }), null);
   assert.strictEqual(N.message(race, "20261129", 3, pk, ["evw"]), null);
