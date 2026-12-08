@@ -176,9 +176,14 @@ def flags_of(h, rc, iso):
             and (r.get("rank") or 99) <= 3]
     if len(same) >= 2:
         f["D"] = True
+    elif sum(1 for r in cp if r.get("surface") == surf and (r.get("rank") or 99) <= 3) >= 2:
+        f["D3"] = True
+    ran = [r for r in cp if r.get("venue") == rc["venue"] and r.get("surface") == surf and r.get("dist") == dist]
+    f["D5"] = len(ran) >= 2 and not any((r.get("rank") or 99) <= 3 for r in ran)
     if len(past) >= 2:
         f["E1"] = surf == "ダ" and all(r.get("surface") == "芝" for r in past)
         f["E2"] = surf == "芝" and all(r.get("surface") == "ダ" for r in past)
+        f["E1t"] = any((r.get("rank") or 99) <= 3 for r in past)
     if past:
         c1 = bool(cp) and cp[0].get("rank") == 1 and cp[0].get("margin") is not None and cp[0]["margin"] <= -0.5
         c2 = pos_m is not None and pos_m >= 0.5
@@ -240,7 +245,7 @@ for d, rc in races:
             elif fl["pos_m"] >= 0.6:
                 fl["K"] = ("差し", day)
         rows.append((rc["id"], d[:4], int(u in top3), int(u == win), od[u], (pay.get("複勝") or {}).get(str(u), 0),
-                     (pay.get("単勝") or {}).get(str(u), 0), p3.get(u)))
+                     (pay.get("単勝") or {}).get(str(u), 0), p3.get(u), u))
         FL.append(fl)
         MK.append([np.log(q[i]), np.log(q[i]) ** 2, zq[i], zt[i], zw[i]])
 print("馬 {} ({:.0f}秒)".format(len(rows), time.time() - t0), flush=True)
@@ -347,4 +352,49 @@ show("M2 前走 下がって盛り返した・裏付けなし", col("M2"), "-")
 print("\n■ まとめ(3着内 実際/市場・2σ・上回った年/下回った年・1着 実際/市場・複勝 回収率(同じ帯)・単勝 回収率(同じ帯))")
 for s in SUM:
     print("  {:44s} {:3s} {:6d}頭 {:.3f}±{:.3f} {}/{} 1着 {:.3f}  複 {:5.1f}({:5.1f}) 単 {:5.1f}({:5.1f})".format(*s))
+# ---------------------------------------------------------------- 後から足した確かめ(結果を見てから。上の分け方は変えていない)
+print("\n■ 後から足した確かめ(結果を見てから足した。上と同じ物差し)")
+pm_ = np.array([f["pos_m"] if f["pos_m"] is not None else np.nan for f in FL])
+show("脚質: 先行(位置の平均 0.25 以下)", pm_ <= 0.25)
+show("脚質: 中ほど(0.25〜0.6)", (pm_ > 0.25) & (pm_ < 0.6))
+show("脚質: 差し・追込(0.6 以上)", pm_ >= 0.6)
+show("脚質: 分からない(前の中央の走りが2回未満)", np.isnan(pm_))
+show("逃げ馬ぜんぶ(I1 + I2)", col("nige"))
+show("D 同じコースで3着内2回以上(人気を問わない)", col("D"))
+show("D3 同じ芝ダで3着内2回以上・同じコースでは2回未満(物差し)", col("D3"))
+show("D5 同じコースを2回以上走って3着内0回", col("D5"))
+show("E1 初ダート・単勝10倍以下", col("E1") & (odds <= 10))
+show("E1 初ダート・単勝10倍超", col("E1") & (odds > 10))
+show("E1 初ダート・前の芝で3着内あり", col("E1") & col("E1t"))
+show("E1 初ダート・前の芝で3着内なし", col("E1") & ~col("E1t"))
+# トラックバイアスが同じ日の次のレースにも続くか(そのレースの3着内の4角の位置とのつながり)
+pairs = [(BIAS[r], TOP4[r] - base4[s]) for (d, v, s), rcs in DAYR.items() for rc in rcs
+         for r in [rc["id"]] if r in BIAS and r in TOP4]
+a = np.array(pairs)
+print("\n  トラックバイアスが続くか: 前のレースから見たバイアスと、そのレースの3着内の4角の位置(平均からのずれ)の相関 {:.3f}({}レース)".format(
+    np.corrcoef(a[:, 0], a[:, 1])[0, 1], len(a)))
+for lo, hi, lab in ((-9, B_LO, "前残りの日"), (B_LO, B_HI, "ふつうの日"), (B_HI, 9, "差しの日")):
+    m = (a[:, 0] > lo) & (a[:, 0] <= hi)
+    print("    {} {}レース: そのレースの3着内の4角の位置 平均からのずれ {:+.3f}".format(lab, m.sum(), a[m, 1].mean()))
+for st in ("先行", "差し"):
+    for day, lab in ((0, "前残りの日"), (1, "ふつうの日"), (2, "差しの日")):
+        m = np.array([k == (st, day) for k in K])
+        print("    {} {}: 3着内 {:.1%}・市場の見込み {:.1%}・単勝の中央値 {:.1f}倍".format(
+            lab, st, y[m].mean(), pmk[m].mean(), np.median(odds[m])))
+# 後押しの買い目の馬(x。oshi_past.json の、その年を除いて作った式のもの。2022年〜2026-11-14)の中で分けると
+import json
+OX = json.load(open(os.path.join(HERE, "..", "..", "keiba", "oshi_past.json"), encoding="utf-8"))["x"]
+isx = np.array([r[8] in (OX.get(r[0]) or []) for r in rows])
+print("\n  後押しの x {}頭(単勝50倍以下 {}頭): 複勝 {:.1f}%・単勝 {:.1f}%".format(
+    isx.sum(), (isx & ok50).sum(), fuku[isx & ok50].mean(), tan[isx & ok50].mean()))
+for lab, m in (("D 同じコースで3着内2回以上", col("D")), ("E1 初ダート", col("E1")), ("E2 初芝", col("E2")),
+               ("逃げ馬", col("nige")), ("G1 勝ち切れない", col("G1")), ("C1 距離が戻る", col("C1")),
+               ("H1 ハイペース先行で崩れた", col("H1")), ("M 下がって盛り返した", col("M1") | col("M2")),
+               ("L1 出遅れ繰り返し", col("L1"))):
+    b = isx & ok50 & m
+    o = isx & ok50 & ~m
+    if b.sum():
+        print("    {:24s} {:4d}頭 3着内 実際/市場 {:.3f} 複勝 {:6.1f}% 単勝 {:6.1f}%  / それ以外 {:4d}頭 {:.3f} 複勝 {:5.1f}% 単勝 {:5.1f}%".format(
+            lab, b.sum(), y[b].sum() / pmk[b].sum(), fuku[b].mean(), tan[b].mean(), o.sum(), y[o].sum() / pmk[o].sum(),
+            fuku[o].mean(), tan[o].mean()))
 print("\nかかった時間 {:.0f}分".format((time.time() - t0) / 60))
