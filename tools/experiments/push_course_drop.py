@@ -83,7 +83,7 @@ for lab, keep in (("今の式", base), ("3つ足した式", np.ones(len(names), 
     D2 = dict(D); D2["Z"] = D["Z"][:, keep]; D2["names"] = [nm for nm, k in zip(names, keep) if k]
     w, q, bw, bp = TP.loyo(D2, log=lambda *a: None)
     cuts, st = TP.stats(D2, w, q)
-    res[lab] = (L_, st, dict(zip(D2["names"], zip(bw, bp))))
+    res[lab] = (L_, st, dict(zip(D2["names"], zip(bw, bp))), w, q, cuts, D2["pp_loyo"])
     del D2; gc.collect()
 
 print("\n■ 対数尤度の差(3つ足した式 - 今の式。その年を除いて作った式。大きいほど良い)")
@@ -109,4 +109,47 @@ for lab in res:
     e = res[lab][1].get("evw_push")
     if e:
         print("      期待値ワイド 残る {}点 {}% {}".format(e["in"]["n"], e["in"]["roi"], e["in"]["yr"]))
+# ---------------------------------------------------------------- 足す相手だけ3つ足した式で選んだら(2026-12-08 に足した確かめ。結果を見てから)
+# x・2番人気との馬連とワイドは今の式のまま(x は同じ)。足す相手を選ぶ組の確率だけ、3つ足した式(その年を除いて作った)のものにする
+import keiba_logic as L
+h, p = D["H"], D["P"]; sizes = D["sizes"]; st0 = np.concatenate([[0], np.cumsum(sizes)[:-1]])
+pst = np.concatenate([[0], np.cumsum(D["psz"])[:-1]])
+w0, q0, cuts0 = res["今の式"][3], res["今の式"][4], res["今の式"][5]
+pps = {lab: res[lab][6] for lab in res}
+fcut, xcut = cuts0["win_top"][L.OSHI2["fav_q"]], cuts0["pair_top"][L.OSHI2["x_q"]]
+ys = sorted(set(D["year"]))
+agg = {lab: {y: [0, 0, 0.0] for y in ys} for lab in pps}
+diff = [0, 0, 0, 0.0, 0.0, 0]      # 相手が違う点数・今の式だけ当たり・3つ足した式だけ当たり・今の式の払戻・3つ足した式の払戻・両方当たり
+for g, (s0, n) in enumerate(zip(st0, sizes)):
+    us = h["u"][s0:s0 + n].astype(int); od = {int(u): float(o) for u, o in zip(us, h["odds"][s0:s0 + n])}
+    pw = {int(u): float(v) for u, v in zip(us, w0[s0:s0 + n])}; p2 = {int(u): float(v) for u, v in zip(us, q0[s0:s0 + n])}
+    if not L.oshi2_picks(pw, p2, od, fcut, xcut):
+        continue
+    pay = (D["info"][D["rid"][g]]["result"].get("payout") or {}).get("ワイド") or {}
+    got = {}
+    for lab, pp in pps.items():
+        rp = {}
+        for j in range(pst[g], pst[g] + D["psz"][g]):
+            a, b = int(h["u"][p["ia"][j]]), int(h["u"][p["ib"][j]])
+            rp["{}-{}".format(min(a, b), max(a, b))] = float(pp[j])
+        got[lab] = {pk["u"]: pk["mate2"] for pk in L.oshi2_picks(pw, p2, od, fcut, xcut, rp)}
+        for u, m2 in got[lab].items():
+            if m2 is None:
+                continue
+            v = pay.get("-".join(str(x) for x in sorted((u, m2))), 0)
+            t = agg[lab][D["year"][g]]; t[0] += 1; t[1] += v > 0; t[2] += v
+    for u, m0 in got["今の式"].items():
+        m1 = got["3つ足した式"].get(u)
+        if m0 is None or m1 is None or m0 == m1:
+            continue
+        v0 = pay.get("-".join(str(x) for x in sorted((u, m0))), 0); v1 = pay.get("-".join(str(x) for x in sorted((u, m1))), 0)
+        diff[0] += 1; diff[1] += v0 > 0 and not v1; diff[2] += v1 > 0 and not v0; diff[3] += v0; diff[4] += v1; diff[5] += v0 > 0 and v1 > 0
+print("\n■ 足す相手だけ3つ足した式で選んだら(x・2番人気との馬連とワイドは今の式のまま。その年を除いて作った式・確定オッズ)")
+for lab in pps:
+    a = agg[lab]; nn = sum(t[0] for t in a.values())
+    print("  足す相手を{}で: {}点 的中{:.1%} 回収率{:.1f}% 年ごと {}".format(
+        lab, nn, sum(t[1] for t in a.values()) / nn, sum(t[2] for t in a.values()) / nn,
+        [round(a[y][2] / max(a[y][0], 1), 1) for y in ys]))
+print("  相手が違う {}点: 今の式だけ当たり {}・3つ足した式だけ当たり {}・両方 {} / 回収率 今の式 {:.1f}% → 3つ足した式 {:.1f}%".format(
+    diff[0], diff[1], diff[2], diff[5], diff[3] / max(diff[0], 1), diff[4] / max(diff[0], 1)))
 print("\nかかった時間 {:.0f}分".format((time.time() - t0) / 60))
