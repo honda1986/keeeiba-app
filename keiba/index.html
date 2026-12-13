@@ -204,6 +204,8 @@ body.picking{padding-bottom:calc(140px + env(safe-area-inset-bottom))}
 .datenav .d small{font-weight:600;color:var(--muted);margin-left:4px}
 .oddsbar{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);margin:-4px 0 10px}
 .oddsbar .btn{margin-left:auto}
+/* アプリで今日・これからの日を見ているときは、下へ進んでも上に残す(2026-12-13。オッズ更新をいつでも押せるように) */
+.oddsbar.stick{position:sticky;top:0;z-index:15;background:var(--bg);margin:-4px -16px 10px;padding:6px 16px;box-shadow:0 1px 0 var(--line)}
 .srcnote{font-size:12px;color:var(--ink2);background:var(--accent-bg);border:1px solid var(--accent-line);border-radius:10px;padding:8px 12px;margin-bottom:10px}
 .card.flash,.skipd.flash,.waitr.flash{outline:2px solid var(--pos);outline-offset:2px}
 /* 場×レース番号の表(v24 と同じ考え方。押すとそのレースへ飛ぶ) */
@@ -2455,6 +2457,7 @@ function drawOddsBar() {
   if (!oddsState.busy && pcAt && d.date === jstDate()) t += ` · PC ${pcAt.slice(11, 16)}`;
   el.innerHTML = `<span>${esc(t)}</span>` +
     (canLive() ? `<button class="btn sm" id="oddsupd" ${oddsState.busy ? "disabled" : ""}>オッズ更新</button>` : "");
+  el.classList.toggle("stick", canLive() && d.date >= jstDate());      // 終わった日はオッズが変わらないので上に残さない
   if (canLive()) $("#oddsupd").onclick = () => refreshOdds(true);
 }
 // 表の人気・オッズだけ書き換える(開いている表を閉じないように、描き直さない)
