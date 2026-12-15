@@ -1,0 +1,930 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>戸開走行保護装置 検査ナビ</title>
+<meta name="claude:search" content="エレベーターの戸開走行保護装置（UCMP）の定期検査ナビ。型名を選ぶと検査項目と手順、付表の判定基準が表示され、積載量と昇降行程を入れると制動距離基準値を引ける。スマホ向けの点検チェックリスト・基準値早見表。">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#16243b">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="UCMP検査">
+<style>
+:root{--bg:#f4f5f7;--card:#fff;--ink:#1d2330;--sub:#5d6677;--line:#dde1e8;--acc:#1f5fbf;--ok:#1a7f45;--okbg:#e5f5ec;--ng:#c62828;--ngbg:#fdeaea;--warn:#a15c00;--warnbg:#fff4e0;--na:#8a93a3}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP","Yu Gothic UI",sans-serif;font-size:15px;line-height:1.6}
+header{position:sticky;top:0;z-index:10;background:#16243b;color:#fff;padding:10px 14px 0}
+header h1{font-size:16px;margin:0 0 2px;font-weight:700}
+header .unit{font-size:12px;opacity:.85;min-height:18px}
+nav{display:flex;gap:2px;margin-top:6px}
+nav button{flex:1;background:transparent;border:0;color:#c9d3e6;padding:9px 0;font-size:14px;border-bottom:3px solid transparent;font-weight:600}
+nav button.on{color:#fff;border-bottom-color:#5aa0ff}
+main{max-width:820px;margin:0 auto;padding:12px 12px 90px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin:0 0 12px}
+.card h2{font-size:15px;margin:0 0 8px}
+.card h3{font-size:14px;margin:12px 0 6px;color:var(--sub)}
+.muted{color:var(--sub);font-size:13px}
+.small{font-size:12px}
+label.f{display:block;margin:8px 0}
+label.f>span{display:block;font-size:12px;color:var(--sub);margin-bottom:2px}
+input[type=text],input[type=number],input[type=date],input[type=month],select,textarea{width:100%;font:inherit;padding:8px 10px;border:1px solid #c5ccd8;border-radius:8px;background:#fff;color:var(--ink)}
+input[type=number]{font-variant-numeric:tabular-nums}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:0 8px}
+.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:0 8px}
+@media(max-width:420px){.grid4{grid-template-columns:1fr 1fr}}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+button.b{font:inherit;padding:8px 14px;border-radius:8px;border:1px solid #c5ccd8;background:#fff;color:var(--ink);font-weight:600}
+button.p{background:var(--acc);border-color:var(--acc);color:#fff}
+button.d{color:var(--ng);border-color:#e7b3b3}
+button.sm{padding:4px 10px;font-size:13px}
+.chk{display:flex;align-items:center;gap:8px;margin:6px 0}
+.chk input{width:20px;height:20px}
+.item{border:1px solid var(--line);border-radius:10px;background:#fff;margin:0 0 10px;overflow:hidden}
+.item>summary{list-style:none;cursor:pointer;padding:10px 12px;display:flex;gap:8px;align-items:center}
+.item>summary::-webkit-details-marker{display:none}
+.item>summary .no{font-weight:700;color:var(--acc);min-width:38px;font-size:13px}
+.item>summary .tt{flex:1;font-weight:600}
+.item>summary .ref{font-size:11px;color:var(--sub)}
+.item .bd{padding:0 12px 12px;border-top:1px dashed var(--line)}
+.item.na{opacity:.6}
+.badge{font-size:12px;font-weight:700;padding:2px 8px;border-radius:99px;white-space:nowrap}
+.b-ok{background:var(--okbg);color:var(--ok)}
+.b-ng{background:var(--ngbg);color:var(--ng)}
+.b-na{background:#eef0f3;color:var(--na)}
+.b-pd{background:#eef3fb;color:var(--acc)}
+.res{margin-top:10px;padding:8px 10px;border-radius:8px;background:#f6f8fb;font-size:13px}
+.res.ok{background:var(--okbg)}
+.res.ng{background:var(--ngbg)}
+.res b.ok{color:var(--ok)}
+.res b.ng{color:var(--ng)}
+.warn{background:var(--warnbg);border-left:4px solid #e09a2b;padding:8px 10px;border-radius:6px;margin:8px 0;font-size:13px}
+.danger{background:var(--ngbg);border-left:4px solid var(--ng);padding:8px 10px;border-radius:6px;margin:8px 0;font-size:13px}
+.info{background:#eef3fb;border-left:4px solid var(--acc);padding:8px 10px;border-radius:6px;margin:8px 0;font-size:13px}
+details.proc{border:1px solid var(--line);border-radius:8px;margin:8px 0;background:#fbfcfe}
+details.proc>summary{cursor:pointer;padding:8px 10px;font-weight:600;font-size:14px}
+details.proc .pb{padding:0 10px 10px}
+ol.steps{padding:0;margin:6px 0;list-style:none;counter-reset:s}
+ol.steps li{position:relative;padding:6px 6px 6px 40px;border-bottom:1px solid #eef0f4;cursor:pointer;font-size:14px}
+ol.steps li::before{counter-increment:s;content:counter(s);position:absolute;left:4px;top:6px;width:24px;height:24px;border-radius:50%;background:#e3e9f4;color:var(--acc);font-weight:700;font-size:12px;display:flex;align-items:center;justify-content:center}
+ol.steps li.done{color:var(--na);text-decoration:line-through}
+ol.steps li.done::before{content:"✓";background:var(--ok);color:#fff}
+ol.steps li.sub{padding-left:52px;font-size:13px;color:var(--sub);cursor:default}
+ol.steps li.sub::before{display:none}
+code,.sw{font-family:ui-monospace,Menlo,Consolas,monospace;background:#eef1f6;border-radius:4px;padding:0 4px;font-size:.95em}
+table.t{border-collapse:collapse;width:100%;font-size:13px;margin:6px 0}
+table.t th,table.t td{border:1px solid var(--line);padding:4px 6px;text-align:left;vertical-align:top}
+table.t th{background:#f1f4f8;font-weight:600}
+.okng{display:inline-flex;border:1px solid #c5ccd8;border-radius:8px;overflow:hidden}
+.okng button{border:0;background:#fff;padding:6px 12px;font:inherit;font-size:13px;font-weight:600;color:var(--sub)}
+.okng button+button{border-left:1px solid #c5ccd8}
+.okng button.on.g{background:var(--ok);color:#fff}
+.okng button.on.n{background:var(--ng);color:#fff}
+.vrow{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid #f0f2f5}
+.vrow .q{flex:1;font-size:14px}
+.vrow .q small{display:block;color:var(--sub);font-size:12px}
+.sumbar{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);padding:8px 14px calc(8px + env(safe-area-inset-bottom));display:flex;gap:12px;justify-content:center;font-size:13px;z-index:9}
+.unitlist .u{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid #eef0f3}
+.unitlist .u .nm{flex:1}
+.unitlist .u.cur .nm{font-weight:700;color:var(--acc)}
+.search{margin-bottom:10px}
+.hl{background:#fff1a8}
+pre.out{white-space:pre-wrap;background:#f6f8fb;border:1px solid var(--line);border-radius:8px;padding:10px;font-size:12px;max-height:420px;overflow:auto}
+.tag{display:inline-block;font-size:11px;padding:1px 6px;border-radius:4px;background:#eef1f6;color:var(--sub);margin-right:4px}
+@media print{header nav,.sumbar,button,.noprint{display:none!important}header{position:static}.item{break-inside:avoid}details>*{display:block}}
+details.fref{border:1px solid var(--line);border-radius:8px;margin:8px 0;background:#fffdf5}
+details.fref>summary{cursor:pointer;padding:8px 10px;font-weight:600;font-size:14px}
+details.fref img,.card img{width:100%;height:auto;border:1px solid var(--line);border-radius:6px;margin:4px 0;background:#fff}
+table.fh th{white-space:nowrap;width:1%}
+ol.toc{margin:6px 0;padding-left:20px}ol.toc a{color:var(--acc);text-decoration:none}
+.chev{color:var(--sub)}.item[open] .chev{transform:rotate(180deg)}
+.item .bd ul{padding-left:20px;margin:6px 0}
+.sum{background:#fff8e6;border:1px solid #f0d9a0;border-radius:8px;padding:8px 10px;margin:8px 0;font-size:13px}
+.offbar{display:none;background:var(--okbg);color:var(--ok);font-size:12px;text-align:center;padding:4px}.offbar.ok{display:block}
+.kj{background:#eef6ff;border:1px solid #b9d6f5;border-radius:8px;padding:8px 10px;margin:8px 0;font-size:13px}
+.kj .sumh{color:#164a85}
+.kjin{display:flex;flex-wrap:wrap;gap:6px 12px;margin:4px 0}
+.kjin label{display:flex;white-space:nowrap;align-items:center;gap:4px;font-size:13px}
+.kjin input{width:6.5em;font-size:16px;padding:4px 6px;border:1px solid #9bb;border-radius:6px}
+.kjin select{font-size:14px;padding:4px;max-width:15em}
+.kjm{border-top:1px dashed #b9d6f5;padding-top:6px;margin-top:6px}
+.kjt td.kjv{font-weight:700;font-size:15px;color:#c0392b;white-space:nowrap}
+.okc{color:#1e7e34}.ngc{color:#c0392b}
+.sumh{font-weight:700;color:#8a5a00;margin-bottom:4px}
+</style>
+</head>
+<body>
+<header>
+  <h1>戸開走行保護装置（UCMP）検査ナビ</h1>
+  <nav>
+    <button data-tab="how">型名からやり方</button>
+    <button data-tab="kj">基準値</button>
+    <button data-tab="proc">手順書</button>
+  </nav>
+</header>
+<div id="offline" class="offbar"></div>
+<main id="main"></main>
+<script>
+"use strict";
+/* 出典: 三菱ロープ式エレベーター（機械室あり）「昇降機の検査基準及び注意事項」2026-02-05版 6-1、
+   「戸開走行保護装置の検査【付表】」2026-02-05版（別紙28・表29は2026-04-01版） */
+/* 6-1-5: リレベル仕様がない場合、特定距離感知装置が無い型名 */
+const NO_SDD = ["MPR-021A","MPR-021B","MPR-021C","MPR-022A","MPR-022AA","MPR-022AB","MPR-022AC","MPR-022B","MPR-022BA","MPR-022BB",
+"MPR-022BC","MPR-022C","MPR-022CA","MPR-022CB","MPR-022D","MPR-022DA","MPR-022DB","MPR-022DC","MPR-022E","MPR-022F","MPR-022G",
+"MPR-022H","MPR-023A","MPR-111A","MPR-111AA","MPR-111AC","MPR-111AE","MPR-111B","MPR-111BA","MPR-111BB","MPR-111BC","MPR-111BE",
+"MPR-111C","MPR-111CA","MPR-111CC","MPR-111CE","MPR-112A","MPR-112AA","MPR-112AC","MPR-112AE","MPR-112B","MPR-112BA","MPR-112BB",
+"MPR-112BC","MPR-112BE","MPR-114CA","MPR-114DA","MPR-115AA","MPR-115BA","MPR-115CA","MPR-115DA","MPR-115EA","MPR-116A","MPR-116B","MPR-116C"];
+
+/* 6-1-18 諸元適用表 MPR-116A/B/C
+   [番号, 定格速度, 積載量, 昇降行程, 傾斜角度, 転落防止板の水平長さ, エプロン垂直長さ, 既設オーダー]
+   かご出入口端からエプロン側端までの水平長さ は表の全行共通で「240以上」。 */
+const SPEC116 = {
+"MPR-116A":[[1,45,750,14.17,30,"測定不要",320,"M-U2-83701"],[2,45,600,89.211,22.93,"測定不要",400,"M-F9-19601"],[3,60,600,59.096,20.556,"測定不要",400,"M-E5-74301"],[4,60,600,59.096,20.556,"測定不要",400,"M-E5-74302"],[5,45,600,44.654,30.256,"240以上",400,"M-B8-09101"],[6,45,600,38.899,30.256,"240以上",400,"M-B8-09102"],[7,60,600,35.654,30.881,"240以上",400,"M-B8-96001"],[8,60,600,22.725,38.03,"240以上",400,"M-U5-77804"],[9,45,600,46.115,20.57,"240以上",400,"M-U6-27801"],[10,60,600,37.275,26.53,"240以上",320,"M-U6-34001"],[11,60,600,28.32,36.38,"240以上",320,"M-H1-08701"],[12,45,600,40.249,26.565,"測定不要",320,"M-C0-33901"],[13,60,600,38.806,25,"240以上",320,"M-H1-57101"],[14,45,600,55.801,30.256,"240以上",320,"M-C1-06001"],[15,60,600,43.212,29,"240以上",320,"M-V2-88302"],[16,45,600,21.022,34.38,"測定不要",320,"M-V3-63401"],[17,45,600,26.258,25.248,"測定不要",320,"M-V4-20601"],[18,45,600,26.258,25.248,"測定不要",320,"M-V4-20602"],[19,45,600,21.48,30,"240以上",320,"M-QA-29001"],[20,60,600,41.865,25.46,"240以上",320,"M-V6-53401"],[21,60,600,43.491,26.565,"240以上",320,"M-C5-42001"],[22,45,600,28.231,22.932,"測定不要",320,"M-M4-71705"],[23,45,600,28.675,34.277,"240以上",320,"M-QA-65201"],[24,60,600,18.81,35.042,"240以上",320,"M-QA-84001"],[25,60,600,32.75,26.965,"測定不要",320,"M-QA-94301"],[26,45,600,46.098,32.179,"240以上",320,"M-C6-74601"],[27,60,600,46.11,24.376,"240以上",320,"M-QB-08901"],[28,60,600,38.546,27,"240以上",320,"M-H5-60101"],[29,60,600,82.384,21.8,"測定不要",320,"M-RE-88201"],[30,60,600,82.384,21.8,"測定不要",320,"M-RE-88202"],[31,45,600,46.6,23,"測定不要",320,"M-C1-88101"],[32,45,600,39.727,25.017,"240以上",320,"M-F9-56001"],[33,45,600,39.727,25.017,"240以上",320,"M-F9-56002"],[34,60,600,41.958,30.51,"240以上",320,"M-QB-80906"],[35,60,600,40.248,26.565,"240以上",320,"M-QC-16001"],[36,60,600,46.956,26.565,"240以上",320,"M-QC-16002"],[37,60,600,33.54,26.565,"240以上",320,"M-QC-16003"],[38,60,600,59.88,20,"240以上",320,"M-K5-89101"],[39,60,600,58.944,20,"240以上",320,"M-K5-89102"],[40,60,600,59.88,20,"240以上",320,"M-K5-89103"]],
+"MPR-116B":[[1,90,1150,145.569,23.27,"測定不要",320,"M-C7-04701"],[2,90,1150,145.569,23.27,"測定不要",320,"M-C7-04702"],[3,90,1150,96.949,31.116,"測定不要",320,"M-GD-10401"]],
+"MPR-116C":[[1,60,1000,51.035,31.53,"測定不要",400,"M-B8-26601"],[2,60,1000,51.035,31.53,"測定不要",400,"M-B8-26602"],[3,45,600,22.217,31.22,"測定不要",400,"M-U4-81301"],[4,60,600,53.411,25.77,"測定不要",400,"M-B7-75901"],[5,60,600,28.302,57.995,"240以上",400,"M-U6-41701"],[6,60,1050,71.324,23.07,"測定不要",400,"M-B7-92701"],[7,60,1050,71.324,23.07,"測定不要",400,"M-B7-92702"],[8,60,600,23.178,41.274,"240以上",320,"M-C0-45501"],[9,60,600,97.578,27,"240以上",320,"M-V2-88301"],[10,60,750,43.766,30,"測定不要",320,"M-F2-96604"],[11,60,1000,115.054,30.4655,"測定不要",320,"M-L1-70201"],[12,60,750,32.892,25,"測定不要",320,"M-RA-33501"],[13,60,600,25.356,30.712,"測定不要",320,"M-C4-94602"],[14,60,600,22.594,38.92,"240以上",320,"M-M8-41301"],[15,60,750,15.344,45,"測定不要",320,"M-QA-51104"],[16,60,750,42.664,26.44,"測定不要",320,"M-RB-47001"],[17,30,750,48.366,45,"測定不要",320,"M-QA-51102"],[18,60,1000,52.632,31.5,"測定不要",320,"M-C5-78704"],[19,60,1000,52.632,31.5,"測定不要",320,"M-C5-78705"],[20,60,600,26.447,40,"測定不要",320,"M-C7-17601"],[21,45,750,17.116,31.331,"測定不要",320,"M-RI-00501"],[22,60,750,40.013,35.438,"測定不要",320,"M-RJ-45001"],[23,60,600,48.672,25.56,"240以上",320,"M-RK-38401"],[24,45,600,37.269,21.816,"測定不要",320,"M-H7-66403"],[25,45,600,20.82,34.624,"測定不要",320,"M-H7-95201"],[26,60,1100,31.428,40.068,"240以上",320,"M-ME-10405"],[27,60,750,56.687,29.6,"測定不要",320,"M-AE-42201"],[28,60,600,43.455,24.5,"240以上",320,"M-RL-53502"],[29,60,1150,52.248,40.89,"測定不要",320,"M-H8-30601"],[30,60,600,18.08,35.89,"測定不要",320,"M-H8-60701"],[31,60,1000,99.744,22,"測定不要",320,"M-QD-27001"],[32,60,750,68.491,22,"測定不要",320,"M-QD-27003"],[33,45,600,33.58,42.3,"240以上",320,"M-AG-57501"],[34,60,750,36.374,45,"測定不要",320,"M-I1-42801"],[35,60,750,37.714,20,"測定不要",320,"M-EB-88901"],[36,60,750,29.5,30,"測定不要",320,"M-AJ-47106"],[37,60,750,80.4,25,"測定不要",320,"M-RP-66801"],[38,60,600,42.527,25.11,"240以上",320,"M-MF-11001"],[39,60,600,63.5,25.99,"240以上",320,"M-QD-94201"],[40,60,600,63.5,25.99,"240以上",320,"M-QD-94201"],[41,60,750,37.138,27.5,"測定不要",320,"M-QE-03401"],[42,60,750,26.208,29.99,"測定不要",320,"M-GC-72401"],[43,60,1000,40.186,40.964,"測定不要",350,"M-ZG-73507"],[44,60,1000,209.882,25,"測定不要",320,"M-QA-56601"],[45,60,1000,209.882,25,"測定不要",320,"M-QA-56602"]]
+};
+
+const ROPE_PAD = {"10":6.0,"12":7.5,"14":9.0,"16":10.5}; /* 6-1-12-1(B) ロープブレーキパッド間 交換基準値 */
+
+/* ===================== 手順書 ===================== */
+const P = {
+brkA:{t:"制動力（トラクション）の測定 手順ア",ref:"6-1-2-1 / 付表C欄",
+ pre:["かご上・かご内には搭乗しないこと。","測定結果（3回平均）は次回定期検査の判断基準になるので必ず記録する。"],
+ steps:["かごを無負荷で最上階に停止させ、「自動-手動切換スイッチ」を手動側にする。",
+ "P1基板（型式は付表B欄）のロータリースイッチ <span class=sw>SET1=0</span> ・ <span class=sw>SET0=8</span>（通常時の設定）であることを確認し、トグルスイッチ <span class=sw>SW1</span> を▽(下)側に0.5秒以上倒す。",
+ "ロータリースイッチ <span class=sw>MON1=0</span> 、 <span class=sw>MON0=5</span> に設定する。",
+ "手動運転でかごを下降させ、最上階から下方500mm以上 〜 最上階-1階のドアゾーン手前 の範囲の任意の位置に停止させる。",
+ "「自動-手動切換スイッチ」を自動側にする（かご上・かご内には乗らない）。",
+ "かごは検査速度で自動的に上昇し、最上階ドアゾーン進入時（床前150mm ※MPR-011形・MPR-023形は160mm）に急停止する。",
+ "かご内「自動-手動切換スイッチ」を手動側にする。",
+ "最上階乗場床面（敷居）からかご床面（敷居）までの垂直距離を測り、制動距離を計算する。",
+ "④〜⑧を3回行い、3回の平均値を制動距離とする。",
+ "終了後、<span class=sw>MON1=0</span> 、 <span class=sw>MON0=8</span> に戻す。"]},
+brkB:{t:"制動力（トラクション）の測定 手順イ",ref:"6-1-2-1 / 付表C欄",
+ pre:["かご上・かご内には搭乗しないこと。","測定結果（3回平均）は次回定期検査の判断基準になるので必ず記録する。"],
+ steps:["かごを最上階に停止させ、「自動-手動切換スイッチ」を手動側にする。",
+ "P1基板（型式は付表B欄）のロータリースイッチ <span class=sw>MON1=0</span> 、 <span class=sw>MON0=3</span> に設定する。",
+ "手動運転でかごを下降させ、最上階から下方500mm以上 〜 最上階-1階のドアゾーン手前 の範囲の任意の位置に停止させる。",
+ "「自動-手動切換スイッチ」を自動側にする（かご上・かご内には乗らない）。",
+ "かごは検査速度で自動的に上昇し、最上階ドアゾーン進入時（床前150mm ※MPR-011形・MPR-023形は160mm）に急停止する。",
+ "かご内「自動-手動切換スイッチ」を手動側にする。",
+ "最上階乗場床面（敷居）からかご床面（敷居）までの垂直距離を測り、制動距離を計算する。",
+ "③〜⑦を3回行い、3回の平均値を制動距離とする。",
+ "終了後、<span class=sw>MON1=0</span> 、 <span class=sw>MON0=8</span> に戻す。"]},
+trqA:{t:"ブレーキトルクの測定 手順ア（片ブレーキ引きずり・%表示）",ref:"6-1-2-3 / 付表H欄",
+ pre:["ブレーキ1・ブレーキ2それぞれについて行う。","MPR-022E・MPR-022G はブレーキが4個：ブレーキ1→ブレーキ1,3／ブレーキ2→ブレーキ2,4 と読み替える。"],
+ steps:["かごを無負荷で最上階に停止させ、「自動-手動切換スイッチ」を手動側にする。",
+ "P1基板の <span class=sw>SET1=0</span> ・ <span class=sw>SET0=0</span> を確認し、<span class=sw>SW1</span> を▽側に0.5秒以上倒す。",
+ "測るブレーキを選ぶ：<br>ブレーキ1 … <span class=sw>SET1=5</span> ・ <span class=sw>SET0=E</span> を確認し <span class=sw>SW1</span> を▽側に0.5秒以上<br>ブレーキ2 … <span class=sw>SET1=5</span> ・ <span class=sw>SET0=F</span> を確認し <span class=sw>SW1</span> を▽側に0.5秒以上",
+ "「自動-手動切換スイッチ」を自動側にする。",
+ "かご呼びで最下階を登録し、乗場に出て戸閉する。",
+ "かごは自動で下降した後、片ブレーキを引きずりながら低速自動運転で上昇し、最上階に着床する。",
+ "乗場又はかご内インジケーターの表示を読む。「・」→「数値」の順に出て、測定完了後の数値がブレーキトルク。完了前の数値はモータ速度（ピーク値）。「F」は測定失敗 → 最初からやり直す。",
+ "測定値を記録する（次回の判断基準）。",
+ "終了後、<span class=sw>SET1=0</span> ・ <span class=sw>SET0=8</span> にして <span class=sw>SW1</span> を▽側に0.5秒以上倒す。"]},
+trqB:{t:"ブレーキトルクの測定 手順イ（片ブレーキ引きずり・%表示）",ref:"6-1-2-3 / 付表H欄",
+ pre:["ブレーキ1・ブレーキ2それぞれについて行う。","MPR-022E・MPR-022G はブレーキが4個：ブレーキ1→ブレーキ1,3／ブレーキ2→ブレーキ2,4 と読み替える。"],
+ steps:["かごを無負荷で最上階に停止させ、「自動-手動切換スイッチ」を手動側にする。",
+ "P1基板の <span class=sw>SET1=0</span> ・ <span class=sw>SET0=0</span> を確認し、<span class=sw>SW1</span> を▽側に0.5秒以上倒す。",
+ "測るブレーキを選ぶ：<br>ブレーキ1 … <span class=sw>SET1=5</span> ・ <span class=sw>SET0=E</span> を確認し <span class=sw>SW1</span> を▽側に0.5秒以上<br>ブレーキ2 … <span class=sw>SET1=5</span> ・ <span class=sw>SET0=F</span> を確認し <span class=sw>SW1</span> を▽側に0.5秒以上",
+ "「自動-手動切換スイッチ」を自動側にする。",
+ "かご呼びで最下階を登録し、乗場に出て戸閉する。<br>※操作方式がシングルオートマチックF方式（1BF）の場合は、乗場に出て乗場閉釦で戸を閉める（かご呼び登録は不要）。",
+ "かごは自動で下降 → 低速自動運転で上昇 → 再度自動で下降 → 片ブレーキを引きずりながら低速自動運転で上昇し、最上階に着床する。",
+ "乗場又はかご内インジケーターの表示を読む。「・」→「数値」の順に出て、測定完了後の数値がブレーキトルク。完了前の数値はモータ速度（ピーク値）。「F」は測定失敗 → 最初からやり直す。",
+ "測定値を記録する（次回の判断基準）。",
+ "終了後、<span class=sw>SET1=0</span> ・ <span class=sw>SET0=8</span> にして <span class=sw>SW1</span> を▽側に0.5秒以上倒す。"]},
+trqC:{t:"ブレーキトルクの測定 手順ウ（中間急停止・減速度）",ref:"6-1-2-3 / 付表H欄",
+ pre:["7SEGの右下の点：下位桁だけ点灯 → 表示値に+100、2桁とも点灯 → +200。"],
+ steps:["かごを無負荷で最上階に停止させ、「自動-手動切換スイッチ」を自動側にする。「DOOR-RSTスイッチ」をDOOR側にする。",
+ "P1基板の <span class=sw>MON1=0</span> 、 <span class=sw>MON0=B</span> に設定する。",
+ "トグルスイッチ <span class=sw>SW1</span> を▽側に倒すと最下階へ走行する。",
+ "走行を始めたら、すぐに「自動-手動切換スイッチ」を手動側に倒す。",
+ "かごは昇降路の中心位置で自動的に急停止する（この時は手動モード）。",
+ "P1基板の7SEGの値を読む（右下の点の加算に注意）。",
+ "①〜⑥を3回行い、3回の平均値を減速度とする。",
+ "終了後、<span class=sw>MON1=0</span> 、 <span class=sw>MON0=8</span> に戻す。"]},
+trqD:{t:"ブレーキトルクの測定 手順エ（中間急停止・減速度）",ref:"6-1-2-3 / 付表H欄",
+ pre:["7SEGの右下の点：下位桁だけ点灯 → 表示値に+100、2桁とも点灯 → +200。"],
+ steps:["かごを無負荷で最上階に停止させ、「自動-手動切換スイッチ」を自動側にする。「DOOR-RSTスイッチ」をDOOR側にする。",
+ "P1基板の <span class=sw>SET1=0</span> ・ <span class=sw>SET0=B</span> を確認し、<span class=sw>SW1</span> を▽側に倒す。",
+ "トグルスイッチ <span class=sw>SW2</span> を▽側に倒すと最下階へ走行する。",
+ "走行を始めたら、すぐに「自動-手動切換スイッチ」を手動側に倒す。",
+ "かごは昇降路の中心位置で自動的に急停止する（この時は手動モード）。",
+ "P1基板の7SEGの値を読む（右下の点の加算に注意）。",
+ "①〜⑥を3回行い、3回の平均値を減速度とする。",
+ "終了後、<span class=sw>SET1=0</span> 、 <span class=sw>SET0=8</span> に戻す。"]},
+trqE:{t:"ブレーキトルクの測定 手順オ（電動機印加トルク）",ref:"6-1-2-3 / 付表H欄",
+ pre:["事前測定（①〜⑦）はブレーキトルク測定（⑧〜㉒）より前、かつ同じ日に行う。","外したブレーキコイルの電線は必ず養生する。"],
+ steps:["【事前測定】かごを無負荷で最上階に停止させ、「自動-手動切換スイッチ」を手動側にする。",
+ "戸閉状態で、P1基板のトグルスイッチ <span class=sw>DOOR-RST</span> をDOOR側にする。",
+ "<span class=sw>SET1=D</span> ・ <span class=sw>SET0=E</span> を確認し、<span class=sw>SW1</span> を▽側に0.5秒以上倒す。",
+ "手動運転で、7SEGが “---” から “-r-” になるまでかごを下方へ走らせる。",
+ "<span class=sw>SW1</span> を▽側に0.5秒以上倒す（7SEGがモータ速度表示に変わる）。",
+ "手動運転で、かごが自動で止まるまで上方へ走らせる。",
+ "7SEGが “-S-” になったことを確認する（“-F-” は失敗 → ③からやり直す）。",
+ "【ブレーキ1】<span class=sw>SET1=D</span> ・ <span class=sw>SET0=F</span> を確認し、<span class=sw>SW1</span> を▽側に0.5秒以上倒す（“Err” は事前測定が正常でない → ③から）。",
+ "手動運転で、7SEGが “---” から “-r-” になるまでかごを下方へ走らせる。",
+ "制御盤の電源を遮断する。",
+ "ブレーキ1のコイル給電を外す（巻上機端子台又は制御盤ターミナルの “B1” と “B2”）。外した電線は養生する。",
+ "制御盤の電源を投入する。",
+ "<span class=sw>SW1</span> を▽側に0.5秒以上倒す（ブレーキ選択表示になる）。",
+ "<span class=sw>SW2</span> を△又は▽に倒して “bk1” を表示させ、<span class=sw>SW1</span> を▽側に0.5秒以上倒す（モータ速度表示になる）。",
+ "手動運転で、かごが自動で止まるまで上方へ走らせる（“-F-” は失敗 → ⑧から）。",
+ "7SEGの「ブレーキトルクの測定結果[%]」から計算する：<br><b>ブレーキトルク ＝ 付表I欄の判定基準 × 測定結果 ÷ 100</b>",
+ "制御盤の電源を遮断する。",
+ "外したブレーキ1のコイル給電を元に戻す。",
+ "制御盤の電源を投入する。",
+ "⑧〜⑲を3回行い、3回の平均値をブレーキ1のブレーキトルクとする（記録する）。",
+ "ブレーキ2も同様に⑧〜⑳を行う（ブレーキ1→2、“B1”“B2”→“B3”“B4”、“bk1”→“bk2” と読み替え）。",
+ "両方終わったら <span class=sw>SET1=0</span> ・ <span class=sw>SET0=8</span> にして <span class=sw>SW1</span> を▽側に0.5秒以上倒す。"],
+ post:["<table class=t><tr><th>7SEG表示</th><th>内容</th></tr><tr><td>---</td><td>試験開始条件 未成立</td></tr><tr><td>-r-</td><td>試験開始条件 成立</td></tr><tr><td>数値（モータ速度）</td><td>モータ速度（ピーク値）[m/min]</td></tr><tr><td>-S-</td><td>事前測定完了</td></tr><tr><td>bk1 / bk2</td><td>ブレーキ選択</td></tr><tr><td>数値（測定結果）</td><td>ブレーキトルクの測定結果[%]</td></tr><tr><td>Err</td><td>事前測定が（当日に）未実施／ブレーキトルク規定値が未設定</td></tr><tr><td>-F-</td><td>測定失敗</td></tr></table>"]},
+timeA:{t:"ブレーキ作動時間・動力遮断用コンタクタ作動時間 手順ア",ref:"6-1-2-4 / 付表K・N欄",
+ pre:["制動力の手順ア（6-1-2-1）と同時に実施できる。","かご上・かご内には搭乗しないこと。"],
+ steps:["かごを無負荷で最上階に停止させ、「自動-手動切換スイッチ」を手動側にする。",
+ "P1基板の <span class=sw>SET1=0</span> ・ <span class=sw>SET0=8</span>（通常時）を確認し、<span class=sw>SW1</span> を▽側に0.5秒以上倒す。",
+ "<span class=sw>MON1=0</span> 、 <span class=sw>MON0=5</span> に設定する。",
+ "手動運転でかごを下降させ、最上階の下方500mm 〜 最上階-1階のドアゾーン手前 の任意の位置に停止させる。",
+ "「自動-手動切換スイッチ」を自動側にする（かご上・かご内には乗らない）。",
+ "かごは自動的に上昇し、最上階ドアゾーン進入時（床前160mm）に急停止する。",
+ "「自動-手動切換スイッチ」を手動側にする。",
+ "7SEGの「#5コンタクタ」「#LB(#5B)コンタクタ」「ブレーキ1」「ブレーキ2」の作動時間を読む。",
+ "④〜⑧を3回行い、各値の3回平均を作動時間とする（記録する）。",
+ "終了後、<span class=sw>MON1=0</span> 、 <span class=sw>MON0=8</span> に戻す。"],
+ post:["<b>7SEG表示（測定結果）</b>：“Spd”→モータ速度 → “5--”→#5コンタクタ[ms] → “Lb-”→#LB(#5B)コンタクタ[ms] → “bk1”→ブレーキ1[ms] → “bk2”→ブレーキ2[ms] → “Spd”…（繰り返し）<br>SW1を△側に倒すと早送り。"]},
+timeM:{t:"停電時自動着床装置（MELD）適用時の #M5/#M5*A コンタクタ作動時間",ref:"6-1-2-4 手順ア ※",
+ pre:["7SEGでは「#5コンタクタの作動時間」として #M5/#M5*A の作動時間が表示される。"],
+ warn:["電源(MCB)を切るタイミングが遅いと通常運転で走行を始めてしまうので注意。"],
+ steps:["かごを無負荷で最上階に停止させ、「自動-手動切換スイッチ」を手動側にする。",
+ "P1基板の <span class=sw>SET1=0</span> ・ <span class=sw>SET0=8</span> を確認し、<span class=sw>SW1</span> を▽側に0.5秒以上倒す。",
+ "<span class=sw>MON1=0</span> 、 <span class=sw>MON0=5</span> に設定する。",
+ "手動運転でかごを下降させ、最上階の下方500mm 〜 最上階-1階のドアゾーン手前 の任意の位置に停止させる。",
+ "「自動-手動切換スイッチ」を自動側にする（かご上・かご内には乗らない）。",
+ "制御盤の電源（MCB）を遮断する。しばらくすると停電時自動着床運転に切り換わる。",
+ "かごは自動的に上昇し、最上階ドアゾーン進入時（床前160mm）に急停止する。",
+ "制御盤の電源（MCB）を投入する。",
+ "「自動-手動切換スイッチ」を手動側にする。",
+ "7SEGの「#5コンタクタの作動時間」を読む。",
+ "④〜⑩を3回行い、3回平均を作動時間とする（記録する）。",
+ "終了後、<span class=sw>MON1=0</span> 、 <span class=sw>MON0=8</span> に戻す。"]},
+timeB:{t:"ブレーキ作動時間・動力遮断用コンタクタ作動時間 手順イ",ref:"6-1-2-4 / 付表K・N欄",
+ pre:["制動力の手順ア（6-1-2-1）と同時に実施できる。","かご上・かご内には搭乗しないこと。"],
+ steps:["かごを無負荷で最上階に停止させ、「自動-手動切換スイッチ」を手動側にする。",
+ "P1基板の <span class=sw>SET1=0</span> ・ <span class=sw>SET0=8</span>（通常時）を確認し、<span class=sw>SW1</span> を▽側に0.5秒以上倒す。",
+ "<span class=sw>MON1=0</span> 、 <span class=sw>MON0=5</span> に設定する。",
+ "手動運転でかごを下降させ、最上階の下方500mm 〜 最上階-1階のドアゾーン手前 の任意の位置に停止させる。",
+ "「自動-手動切換スイッチ」を自動側にする（かご上・かご内には乗らない）。",
+ "かごは自動的に上昇し、最上階ドアゾーン進入時（床前150mm）に急停止する。",
+ "「自動-手動切換スイッチ」を手動側にする。",
+ "7SEGの「#LBコンタクタ」「ブレーキ1」「ブレーキ2」の作動時間を読む（MPR-022G はブレーキ3・4も）。",
+ "④〜⑧を3回行い、各値の3回平均を作動時間とする（記録する）。",
+ "終了後、<span class=sw>MON1=0</span> 、 <span class=sw>MON0=8</span> に戻す。"],
+ post:["<b>MPR-022G</b>：“Spd”→ “Lb-”(#LB) → “bL1”(ブレーキ1) → “br1”(ブレーキ2) → “bL2”(ブレーキ3) → “br2”(ブレーキ4) → “Spd”…",
+ "<b>MPR-022H</b>：“Spd”→ “Lb-”(#LB) → “bk1”(ブレーキ1) → “bk2”(ブレーキ2) → “Spd”…<br>SW1を△側に倒すと早送り。"]},
+dispA:{t:"特定距離感知装置 表示モード 手順ア",ref:"6-1-5 / 付表F欄",
+ steps:["P1基板の <span class=sw>SET1=7</span> 、 <span class=sw>SET0=9</span> にして <span class=sw>SW1</span> を▽側に0.5秒以上倒す。",
+ "P1基板の7SEGが「d9」になることを確認する。",
+ "任意の階の呼びを登録してかごを走行・停止させる。",
+ "乗場（かご）インジケーター又はP1基板の7SEG（右端：フロント側、左端：リア側）が規定の順に表示されることを確認する。",
+ "終了後、<span class=sw>SET1=0</span> 、 <span class=sw>SET0=8</span> にして <span class=sw>SW1</span> を▽側に0.5秒以上倒す。",
+ "7SEGが「A8」になり、通常の階床表示に戻ることを確認する。"]},
+dispB:{t:"特定距離感知装置 表示モード 手順イ",ref:"6-1-5 / 付表F欄",
+ steps:["P1基板の <span class=sw>SET1=0</span> ・ <span class=sw>SET0=8</span>（通常時）を確認する。",
+ "<span class=sw>MON1=3</span> 、 <span class=sw>MON0=2</span> に設定する。",
+ "P1基板の右端の7SEGが検査表示モードになる。",
+ "任意の階の呼びを登録してかごを走行・停止させる。",
+ "右端の7SEGが規定の順に表示されることを確認する。",
+ "終了後、<span class=sw>MON1=0</span> 、 <span class=sw>MON0=8</span> に戻す。"]},
+dispC:{t:"特定距離感知装置 表示モード 手順ウ",ref:"6-1-5 / 付表F欄",
+ steps:["P1基板の <span class=sw>MON1=3</span> 、 <span class=sw>MON0=2</span> に設定する。",
+ "P1基板の右端の7SEGが検査表示モードになる。",
+ "任意の階の呼びを登録してかごを走行・停止させる。",
+ "右端の7SEGが規定の順に表示されることを確認する。",
+ "終了後、<span class=sw>MON1=0</span> 、 <span class=sw>MON0=8</span> に戻す。"]},
+interlock:{t:"安全プログラムの作動確認（インターロック外し）",ref:"6-1-4",
+ steps:["かご上で手動走行させる。","走行中に、任意の乗場インターロックスイッチを手動で外す。","外した瞬間にかごが急停止すること、外している間かご上ブザーが鳴ることを確認する。","インターロックを元に戻す。"]},
+rbOpen:{t:"ロープブレーキの手動開放（MPS-211A,B,C,E）",ref:"1-1-7 開放方法",
+ pre:["ロープブレーキは通常のブレーキとは別の待機型ブレーキ。ブレーキ開放でかごを動かすときは、ロープブレーキと巻上機ブレーキの両方を開放する必要がある。","まずロープブレーキを完全に開放し、その後で巻上機ブレーキを少しずつ開放してかごを動かす。終わったら復帰方法で元に戻す。"],
+ steps:["プラスドライバーで『ギヤ・カバー』から『手動開放用ハンドル』を外し、次に本体から『ギヤ・カバー』を外す。",
+ "『開放用ピン』に『手動開放用ハンドル』を差し込む。",
+ "『固定軸』から『ねじ1』を外し、『外れ防止用金具』をはめてから再びねじを締める。",
+ "『手動開放用ハンドル』を時計回りにゆっくり回し、『ラベル1』が『ラベル2』の位置に来るまで回す。",
+ "開放用穴に『ねじ2』を入れ、『開放維持ラッチ』がギヤとかみ合うまでドライバーで回す（かみ合わない時は手動ハンドルでギヤを回して微調整）。"]},
+rbClose:{t:"ロープブレーキの復帰（MPS-211A,B,C,E）",ref:"1-1-7 復帰方法",
+ warn:["手元注意：ロープブレーキが急に作動し、可動部に挟まれるおそれ。","六角レンチは、反対の手で『手動ハンドル』の取手部分を持った状態で回す（ハンドルが急に空転し手に当たるおそれ）。"],
+ steps:["『ねじ2』を『制動用穴』へ入れ、『開放維持ラッチ』がギヤから離れるまでドライバーで回す。",
+ "『固定軸』から『ねじ1』と『外れ防止用金具』を外し、再びねじを締める。",
+ "『手動開放用ハンドル』の『六角穴付ボルト(M6)』を六角レンチで時計回りにゆっくり回し、『開放用ピン』からハンドルを外す。",
+ "『ギヤ・カバー』に『手動開放用ハンドル』を取り付け、『ギヤ・カバー』をロープブレーキに取り付ける。"]},
+rbLube:{t:"(A) ギヤ・カム部の潤滑油（塗布）",ref:"6-1-12-1(A)",
+ pre:["検査は (A)→(B)→(C)→(D) の順に行う。","作業前に電源を遮断し、ロープブレーキが制動状態（主ロープをつかんでいる）であることを確認する。","枯渇の判定は難しいため、定期点検時に必ず塗布し、検査表は「良」にチェックする。"],
+ steps:["1-1-7の開放方法①〜⑤と同じ作業でロープブレーキを開放する（パッドと主ロープが離れた状態）。",
+ "六角レンチで『シャフト』固定用の『六角穴付ボルト1』を外し、ヒンジ部の『六角穴付ボルト2』を2mmほど緩め、『シャフト』→『スライドプレート』の順に外す。",
+ "ヒンジ部・スライドプレート・リンク部に『エレベーターオイル No.5』を塗る。",
+ "『スライドプレート』『シャフト』を付け、ヒンジ部の『六角穴付ボルト2』→『シャフト』取付用の『六角穴付ボルト1』の順に締める。",
+ "1-1-7の復帰方法①〜③と同じ作業でロープブレーキを制動させる（⑥の妨げになるのでカバーはまだ付けない）。",
+ "ギヤ部Bに『エレベーターオイル No.11』、ギヤ部A・ギヤ部Cに『エレベーターオイル No.5』を塗る（油の種類を間違えない）。",
+ "『ギヤ・カバー』に『手動開放用ハンドル』を付け、『ギヤ・カバー』をロープブレーキに付ける。",
+ "固定ボルトの合いマークが薄い／消えている場合は、(C)でパッドと主索が擦っていないことを確認後、増し締めして油性ペンで合いマークを付ける（左右両側）。併せて ア)取付台と取付脚・取付台と機械台の接合部、イ)ロープブレーキ本体と取付脚の接合部 にもマーキングする。"]},
+rbRun:{t:"(C) 作動状況・走行時のパッドと主ロープの擦れ",ref:"6-1-12-1(C)",
+ warn:["ロープブレーキ・主ロープ・巻上機から距離をおく。電源を入れた状態の作業のため、エレベーターやロープブレーキが急に動き、可動部に挟まれるおそれ。"],
+ steps:["エレベーター制御盤の電源（MCB）を投入する。",
+ "UCMP制御盤の電源（UCB）を投入する。",
+ "ロープブレーキが自動的に開放される。開放作動中に次を確認：ア)リンク部と本体プレートがせっていない（音がしない） イ)スライドピンとスライドプレートがせっていない ウ)ギヤ駆動部が空回りしていない・噛み合いが不完全（異音・歯車の傾き）でない。",
+ "制御盤の「自動-手動切換スイッチ」を手動側に倒す。",
+ "手動走行させ、主ロープとパッド部が擦っていない（音がしない）ことを確認する。"]},
+rbBolt:{t:"(D) ボルトの緩み",ref:"6-1-12-1(D)",
+ pre:["作業前に電源を遮断し、ロープブレーキが制動状態であることを確認する。"],
+ steps:["(A)⑧で確認・施工した合いマークがずれていないことを確認する。","ア)・イ)のマーキングもずれていないことを確認する。"]},
+rbSense:{t:"ブレーキパッドの動作感知装置の確認",ref:"6-1-12-2",
+ warn:["確認中はUCMP制御盤の電源（UCB）を切らない（ロープブレーキが制動し挟まれるおそれ）。","ロープブレーキに手を触れない。"],
+ steps:["電源遮断状態から、UCMP制御盤の電源（UCB）だけを投入する（エレベーター制御盤のMCBは切ったまま）。",
+ "ロープブレーキが自動的に開放し始める。",
+ "おおよそ20〜30秒後、開放作動が止まることを確認する（＝動作感知装置が接点開になったことの確認）。",
+ "目視確認：パッド（溝無・溝有）と主ロープが接触していないこと、パッドと主ロープがおおよそ水平であること。",
+ "確認後、UCBを遮断し、ロープブレーキを制動状態にする。"]},
+rbSpeed:{t:"速度監視装置の確認",ref:"6-1-12-4",
+ pre:["MST・SLVはそれぞれ独立して表示するため、値やタイミングがずれることがある。","全桁の表示に5秒ほどかかる。加減速中に表示が追いつかない時は手動モードで行う。"],
+ steps:["UCMP制御盤の電源（UCB）を投入する。","エレベーター制御盤の電源（MCB）を投入する。","自動モードで走行させる。","調速機に回転計を当て、走行速度を測る。",
+ "SFP1基板の7SEG（MST, SLV）のかご速度を読み、④と比べる。誤差±0.8m/min以内なら一致。<br>例：59.8m/min → V→0→5→9.→8→V…"]},
+rbBrake:{t:"待機型ブレーキ（ロープブレーキ）の制動力",ref:"6-1-12-5",
+ pre:["①〜⑯を3回繰り返し、「D」制動距離の3回平均を出す（記録する）。","巻上機ブレーキの開放方法は1-1を参照。開放レバーは確実に奥まで差し込み、擦らせずに一息で開放する。擦らせた場合は最初からやり直す。","ロープブレーキ制動時は衝撃音と振動がある。"],
+ warn:["開放中は巻上機のシーブが回転していることを目視で確認する。","3秒以上開放してもロープブレーキが制動しない場合は手順を誤っている可能性がある → 直ちに開放を中断し、最初からやり直す。"],
+ steps:["【事前準備】かごを無負荷で最下階に停止させる。",
+ "戸閉状態であることを確認する。",
+ "エレベーター制御盤の電源（MCB）を遮断する（UCMP制御盤のUCBは入れたまま）。",
+ "制御盤の「自動-手動切換スイッチ」を手動側に倒す。",
+ "SFP1基板のロータリースイッチ <span class=sw>MON=9</span> にする。7SEG（MST, SLV）が「U」表示になることを確認。",
+ "【巻上機ブレーキ開放】開放レバーを奥までしっかり差し込み、体勢を整える。",
+ "巻上機ブレーキを擦らせずに一息に開放する。",
+ "かごが85mm走行するか16m/minを超えるとロープブレーキが制動する。かごが完全に止まったことを確認してから巻上機ブレーキを戻し、レバーを抜く。",
+ "【制動距離確認】7SEGの「D」の後の数値を読む（制動距離）。MSTとSLVで違う時は大きい方。<br>表示：D→数値→P→…→V→…→T→…→D（P・V・Tの数値は使わない）<br>例：123mm → D→1→2→3.",
+ "【かご制止確認】<span class=sw>MON=8</span>（標準値）に戻す。",
+ "UCBを遮断し、再びUCBを入れても ロープブレーキが開放されない（かご制止）ことを目視確認する。",
+ "【かご制止解除】UCBを遮断する。",
+ "SFP1基板の <span class=sw>EGOV=F</span> 、 <span class=sw>ESPD=F</span> に設定する。",
+ "UCBを投入し、7SEG（MST, SLV）が「F点滅」→「F点灯」になることを確認する。",
+ "UCBをOFFし、EGOVとESPDを元の値に戻す（元の値はUCMP制御盤ふた裏の設定銘板に記載）。",
+ "UCBをONし、ロープブレーキが開放されることを確認する。"],
+ post:["最後に (D) の手順で、もう一度ボルトの緩みを確認する。"]},
+gov13:{t:"調速機の確認（MPS-311A）",ref:"6-1-13",
+ steps:["ソレノイドコイルへの電流を遮断した状態で、振子のピン（2か所）とカムの係り代を測る。→ いずれか一つでも2mm以下なら要是正。",
+ "かご上（又は機械室）のソレノイド点検スイッチ（黄緑色）の ON-OFFスイッチを ON 側に倒し、ソレノイドONボタンを押す。",
+ "調速機ソレノイドに電流が流れ、ソレノイドプランジャーとカムが吸引される。円滑に作動することを確認する。"]},
+govA:{t:"調速機・非常止め装置 (A) UCMP定期検査モードを使う",ref:"6-1-14(A)",
+ pre:["かご内は無負荷。","非常止めの解除に手動運転での上昇が要るので最上階付近では行わない。かごを下降させるので最下階床面でも行わない（例：最下階床面から1m程度上方）。","(A)か(B)のどちらか一方を行う。"],
+ steps:["「自動-手動切換スイッチ」を手動側にする。",
+ "無負荷のかごを最下階より1m程度上方に停止させる。",
+ "電源（MCB、BTP）を遮断し、安全回路 70-75間 と 77-78間 を短絡する（70-78間の全短絡でも可）。",
+ "電源（MCB、BTP）を投入する。",
+ "P1基板（KCH-70XX）の <span class=sw>SET1=5</span> 、 <span class=sw>SET0=3</span> にし、<span class=sw>SW1</span> を▽側に0.5秒以上倒す → UCMP定期検査モード（7SEGに数秒「53」点滅）。",
+ "かご停止中、制御盤内のソレノイド作動確認用LED（SDCL）が消灯していることを確認する。",
+ "かごをDOWN運転する。走行中SDCLが消灯し続けることを確認する（点灯したら⑤からやり直し。それでも点灯する時は(B)で行い、検査後にP1基板やソレノイドの異常を確認）。",
+ "非常止めが作動することを確認する。確認後は速やかにDOWN運転を止める（続けると主ロープが緩み復帰が面倒になる）。"],
+ post:["作動後は「非常止め作動後の復帰手順」へ。"]},
+govB:{t:"調速機・非常止め装置 (B) ブレーキ開放で行う",ref:"6-1-14(B)",
+ warn:["勢いよくかごを動かすと、非常止め作動で昇降レールを傷つける可能性がある。ブレーキ開放はゆっくり断続的に。"],
+ steps:["「自動-手動切換スイッチ」を手動側にする。",
+ "無負荷のかごを最下階より1m程度上方に停止させる。",
+ "停止中、ソレノイド作動確認用LEDが消灯していることを確認する。",
+ "電源（MCB、BTP）を遮断する。",
+ "巻上機ブレーキを開放する。かごは自重で下に動く。",
+ "非常止めが作動することを確認する。効いたらブレーキ開放レバーを戻して抜く。"],
+ post:["作動後は「非常止め作動後の復帰手順」へ。"]},
+govReset:{t:"非常止め作動後の復帰手順（MPS-311A）",ref:"6-1-14",
+ steps:["電源（MCB、BTP）を遮断する。",
+ "安全回路 70-75間 と 77-78間 を短絡する（70-78間の全短絡でも可）。",
+ "「自動-手動切換スイッチ」が手動側であることを確認し、電源を投入する。",
+ "P1基板（KCH-70XX）の <span class=sw>SET1=0</span> 、 <span class=sw>SET0=8</span> にし、<span class=sw>SW1</span> を▽側に0.5秒以上倒す。",
+ "手動でUP運転して非常止めを解除する。走行中はSDCLが点灯することを確認する。UP運転はON/OFFを繰り返しゆっくり。ロープが緩んでいる時は絡まり等が無いか見ながら巻き取る。",
+ "解除後、電源（MCB、BTP）を遮断し、安全回路の短絡を 77-78間 のみにする。",
+ "かごを任意の階のレベル下に移動させ、かご上に乗れる状態にする。",
+ "かご上に乗り、昇降路頂部の調速機の過速検出スイッチを復帰する。",
+ "昇降路から出て電源（MCB、BTP）を遮断し、安全回路の短絡を解除する。",
+ "電源（MCB、BTP）を投入し、エレベーターが正常に作動することを確認する。"]}
+};
+
+
+/* ===================== 付表（2026-02-05版 / 別紙28・表29は 2026-04-01版）=====================
+   1行 = 付表の1行。空欄は付表で斜線（その型名では対象外）。 */
+const R = (models, o) => models.map(m => Object.assign({A:m}, o));
+const KCD1106 = "KCD-1106■ / 1107■ / 1108■ / 1109■";
+const FH = [].concat(
+ R(["MPR-001A"],{hoist:"PMF3P7S■ / PMF6P5S■",B:KCD1106,C:"ア",D:"表①",E:"表①",F:"ア",G:"490mm以上",P:"別紙28"}),
+ R(["MPR-001B"],{hoist:"PMF011S■",B:KCD1106,C:"ア",D:"表①",E:"表①",F:"ア",G:"490mm以上",P:"別紙28"}),
+ R(["MPR-001C","MPR-001CA"],{hoist:"PMF020MSB■",B:KCD1106,C:"ア",D:"表②",E:"表②",F:"ア",G:"490mm以上",P:"別紙28"}),
+ R(["MPR-002A"],{hoist:"PMF011S-J■",B:"KCD-918■ / 919■",C:"ア",D:"表③",E:"表③",F:"ア",G:"490mm以上",P:"別紙28"}),
+ R(["MPR-003A","MPR-003AB"],{hoist:"PML-0071D■ / 0099D■ / 0130D■ / 0180D■",B:"KCD-918■ / 919■",C:"ア",D:"表④",E:"表④",F:"ア",G:"690mm以上",P:"別紙28"}),
+ R(["MPR-003AC"],{hoist:"PML-0071D■ / 0099D■ / 0130D■ / 0180D■",B:"KCD-918■ / 919■",C:"ア",D:"別紙⑱",E:"別紙⑱",F:"ア",G:"690mm以上",P:"別紙28"}),
+ R(["MPR-004A"],{hoist:"PMF3P7S-J■ / PMF6P5S-J■",B:"KCD-1106■ / 1107■ / 1108■ / 1109■ / 1117■ / 1118■ / 1119■",C:"ア",D:"表⑫",E:"表⑫",F:"ア",G:"690mm以上",P:"別紙28"}),
+ R(["MPR-004AB"],{hoist:"PMF3P7S-J■ / PMF6P5S-J■",B:"KCD-1106■ / 1107■ / 1108■ / 1109■ / 1117■ / 1118■ / 1119■",C:"ア/ウ",D:"表⑫",E:"表⑫",F:"ア",G:"690mm以上",P:"別紙28"}),
+ R(["MPR-004AC"],{hoist:"PMF3P7S-J■ / PMF6P5S-J■",B:"KCD-1106■ / 1107■ / 1108■ / 1109■ / 1117■ / 1118■ / 1119■",C:"ア/ウ",D:"表22",H:"イ",I:"表22",J:"表22",F:"ア",G:"690mm以上",P:"別紙28"}),
+ R(["MPR-004B"],{hoist:"PMF011S-J■",B:"KCD-1106■ / 1107■ / 1108■ / 1109■ / 1117■ / 1118■ / 1119■",C:"ア",D:"表⑫",E:"表⑫",F:"ア",G:"690mm以上",P:"別紙28"}),
+ R(["MPR-004BB"],{hoist:"PMF011S-J■",B:"KCD-1106■ / 1107■ / 1108■ / 1109■ / 1117■ / 1118■ / 1119■",C:"ア/ウ",D:"表⑫",E:"表⑫",F:"ア",G:"690mm以上",P:"別紙28"}),
+ R(["MPR-004BC"],{hoist:"PMF011S-J■",B:"KCD-1106■ / 1107■ / 1108■ / 1109■ / 1117■ / 1118■ / 1119■",C:"ア/ウ",D:"表22",H:"イ",I:"表22",J:"表22",F:"ア",G:"690mm以上",P:"別紙28"}),
+ R(["MPR-004C"],{hoist:"PMF011S-J■",B:"KCD-1106■ / 1107■ / 1108■ / 1109■ / 1117■ / 1118■ / 1119■",C:"ア",D:"別紙⑰",E:"別紙⑰",F:"ア",G:"490mm以上",P:"別紙28"}),
+ R(["MPR-004D","MPR-004DA"],{hoist:"PMF019SS■ / PMF022SS■",B:"KCD-1106■ / 1107■ / 1108■ / 1109■ / 1117■ / 1118■ / 1119■",C:"ア",D:"別紙⑰",E:"別紙⑰",F:"ア",G:"490mm以上",P:"別紙28"}),
+ R(["MPR-004E"],{hoist:"PMF019SS■ / PMF022SS■",B:"KCD-1106■ / 1107■ / 1108■ / 1109■ / 1117■ / 1118■ / 1119■",C:"ア",D:"別紙23",H:"イ",I:"別紙23",J:"別紙23",F:"ア",G:"490mm以上",P:"別紙28"}),
+ R(["MPR-005A"],{hoist:"PMF3P7S-J■ / PMF6P5S-J■",B:"KCD-936■ / 937■ / 938■ / 939■",C:"ア",D:"表⑬",E:"表⑬",F:"ア",G:"690mm以上",P:"別紙28"}),
+ R(["MPR-005B"],{hoist:"PMF011S-J■",B:"KCD-936■ / 937■ / 938■ / 939■",C:"ア",D:"表⑬",E:"表⑬",F:"ア",G:"690mm以上",P:"別紙28"}),
+ R(["MPR-006A"],{hoist:"PML-0028A■ / 0037A/B/C■ / 0065A/B■",B:"KCD-806■ / 807■",C:"ア",D:"表⑭",E:"表⑭",F:"ア",G:"690mm以上",P:"別紙28"}),
+ R(["MPR-006B"],{hoist:"PML-0046A■ / 0062A/B■ / 0110A/B■",B:"KCD-806■ / 807■",C:"ア",D:"表⑭",E:"表⑭",F:"ア",G:"690mm以上",P:"別紙28"}),
+ R(["MPR-007A"],{hoist:"MA3P7G2■ / MA6P5G2■",B:"KCD-1160F / 1164F",C:"ア",D:"表⑳",E:"表⑳",H:"ア",I:"表⑳",F:"ア",G:"690mm以上"}),
+ R(["MPR-007B"],{hoist:"MA011G2■",B:"KCD-1160F / 1164F",C:"ア",D:"表⑳",E:"表⑳",H:"ア",I:"表⑳",F:"ア",G:"690mm以上"}),
+ R(["MPR-007AA"],{hoist:"MA3P7G2■ / MA6P5G2■",B:"KCD-1160◆ / 1164◆（管理番号◆が“G”以降のアルファベットの基板）",C:"ア/ウ",D:"表21",H:"イ",I:"表21",J:"表21",F:"ア",G:"690mm以上"}),
+ R(["MPR-007BA"],{hoist:"MA011G2■",B:"KCD-1160◆ / 1164◆（管理番号◆が“G”以降のアルファベットの基板）",C:"ア/ウ",D:"表21",H:"イ",I:"表21",J:"表21",F:"ア",G:"690mm以上"}),
+ R(["MPR-007C"],{hoist:"PML-0028A■ / 0037A/B/C■ / 0065A/B■",B:"KCD-1160■ / 1164■",C:"ア/ウ",D:"表29",E:"表29",H:"イ",I:"表29",J:"表29",K:"ア",L:"表29",M:"表29",N:"ア",O:"表29",Q:"表29",F:"ア",G:"690mm以上",P:"別紙28"}),
+ R(["MPR-007D"],{hoist:"PML-0046A■ / 0062A/B■ / 0110A/B■",B:"KCD-1160■ / 1164■",C:"ア/ウ",D:"表29",E:"表29",H:"イ",I:"表29",J:"表29",K:"ア",L:"表29",M:"表29",N:"ア",O:"表29",Q:"表29",F:"ア",G:"690mm以上",P:"別紙28"}),
+ R(["MPR-021A"],{hoist:"PMF011MB■ / PMF016MB■",B:"KCD-916■ / 917■",C:"ア",D:"表⑤",E:"表⑤",F:"ア",G:"700mm以上",P:"別紙28"}),
+ R(["MPR-021B"],{hoist:"PMF020MB■ / PMF027MB■",B:"KCD-916■ / 917■",C:"ア",D:"表⑤",E:"表⑤",F:"ア",G:"700mm以上",P:"別紙28"}),
+ R(["MPR-021C"],{hoist:"PMF027M■",B:"KCD-916■ / 917■",C:"ア",D:"表⑤",E:"表⑤",F:"ア",G:"700mm以上",P:"別紙28"}),
+ R(["MPR-022A","MPR-022AA","MPR-022AB"],{hoist:"PMF011MB■ / PMF016MB■",B:KCD1106,C:"ア",D:"表⑩",E:"表⑩",F:"ア",G:"700mm以上",P:"別紙28"}),
+ R(["MPR-022B","MPR-022BA","MPR-022BB"],{hoist:"PMF020MB■ / PMF027MB■",B:KCD1106,C:"ア",D:"表⑩",E:"表⑩",F:"ア",G:"700mm以上",P:"別紙28"}),
+ R(["MPR-022C","MPR-022CA","MPR-022CB"],{hoist:"PMF027M■",B:KCD1106,C:"ア",D:"表⑩",E:"表⑩",F:"ア",G:"700mm以上",P:"別紙28"}),
+ R(["MPR-022D","MPR-022DA","MPR-022DB"],{hoist:"PMF015SR■",B:KCD1106,C:"ア",D:"表⑩",E:"表⑩",F:"ア",G:"700mm以上",P:"別紙28"}),
+ R(["MPR-023A"],{hoist:"PMF-021MM■",B:KCD1106,C:"ア",D:"表⑮",E:"表⑮",F:"ア",G:"690mm以上",P:"別紙28"}),
+ R(["MPR-022AC"],{hoist:"PMF011MB■ / PMF016MB■",B:KCD1106,C:"ア",D:"表24",H:"イ",I:"表24",J:"表24",F:"ア",G:"690mm以上",P:"別紙28"}),
+ R(["MPR-022BC"],{hoist:"PMF020MB■ / PMF027MB■",B:KCD1106,C:"ア",D:"表24",H:"イ",I:"表24",J:"表24",F:"ア",G:"690mm以上",P:"別紙28"}),
+ R(["MPR-022DC"],{hoist:"PMF015SR■",B:KCD1106,C:"ア",D:"表24",H:"イ",I:"表24",J:"表24",F:"ア",G:"690mm以上",P:"別紙28"}),
+ R(["MPR-022E"],{hoist:"PMLF27QA■",B:KCD1106,C:"ア",D:"表24",H:"イ",I:"表24",J:"表24",F:"ア",G:"690mm以上",P:"別紙28"}),
+ R(["MPR-022F"],{hoist:"PMLF27DA■",B:KCD1106,C:"ア",D:"表24",H:"イ",I:"表24",J:"表24",F:"ア",G:"690mm以上",P:"別紙28"}),
+ R(["MPR-022G"],{hoist:"PMLF27QA■",B:KCD1106,C:"ア",D:"別紙27",E:"別紙27",H:"イ",I:"別紙27",J:"別紙27",K:"イ",L:"別紙27",M:"別紙27",N:"イ",O:"別紙27",F:"ア",G:"690mm以上",P:"別紙28"}),
+ R(["MPR-022H"],{hoist:"PMLF27DA■",B:KCD1106,C:"ア",D:"別紙27",E:"別紙27",H:"イ",I:"別紙27",J:"別紙27",K:"イ",L:"別紙27",M:"別紙27",N:"イ",O:"別紙27",F:"ア",G:"690mm以上",P:"別紙28"}),
+ R(["MPR-011A"],{hoist:"PML-F25■",B:"KCD-1016■ / 1017■ / 1018■ / 1019■",C:"ア",D:"表⑥",E:"ROPE",F:"イ",G:"728mm以上",P:"別紙28"}),
+ R(["MPR-011AA"],{hoist:"PML-F40■",B:"KCD-1016■ / 1017■ / 1018■ / 1019■",C:"ア",D:"表⑥",E:"ROPE",F:"イ",G:"728mm以上",P:"別紙28"}),
+ R(["MPR-011B"],{hoist:"PML-34■"}), R(["MPR-011BA"],{hoist:"PML-50■"}), R(["MPR-011C"],{hoist:"PML-63■"}), R(["MPR-011D"],{hoist:"PML-94B■"}),
+ R(["MPR-011DA"],{hoist:"PML-94B■",D:"別紙26",E:"別紙26",H:"オ",I:"別紙26",J:"別紙26",K:"ア",L:"別紙26",M:"別紙26",N:"ア",O:"別紙26",Q:"別紙26"}),
+ R(["MPR-011E"],{hoist:"PML-115B■ / PML-170B■"}), R(["MPR-011F"],{hoist:"PML-160C■ / PML-210C■"}), R(["MPR-011H"],{hoist:"PML-310A■"}), R(["MPR-011K"],{hoist:"PML-F34■ / PML-F50■"}),
+ R(["MPR-011KA"],{hoist:"PML-F34■",D:"別紙26",E:"別紙26",H:"オ",I:"別紙26",J:"別紙26",K:"ア",L:"別紙26",M:"別紙26",N:"ア",O:"別紙26",Q:"別紙26"}),
+ R(["MPR-011LA"],{hoist:"PM025MR■ / PM040MR■"}), R(["MPR-011M"],{hoist:"PML-F81■"}),
+ R(["MPR-011H2A"],{hoist:"PML-120■",B:"かご：KCD-101■ / 副かご：KCD-110■",C:"ア",D:"別紙26",E:"別紙26",H:"オ",I:"別紙26",J:"別紙26",K:"ア",L:"別紙26",M:"別紙26",N:"ア",O:"別紙26",F:"イ",G:"530mm以上",P:"別紙28",note:"C・H・K・N欄は備考付き。副かご側は特殊のため別途指定。"}),
+ R(["MPR-012A","MPR-012AA","MPR-012AB"],{hoist:"PML-F25■ / PML-F40■",B:"KCD-766■ / 767■",C:"イ",D:"表⑦",E:"ROPE",F:"ウ",G:"728mm以上",P:"別紙28"}),
+ R(["MPR-012J","MPR-012JA"],{hoist:"PML-25■ / PML-40■",B:"KCD-766■ / 767■",C:"イ",D:"表⑦",E:"ROPE",F:"ウ",G:"728mm以上",P:"別紙28"}),
+ R(["MPR-012B","MPR-012BA","MPR-012BB"],{hoist:"PML-34■ / PML-50■"}), R(["MPR-012C"],{hoist:"PML-63■"}), R(["MPR-012D"],{hoist:"PML-94B■"}),
+ R(["MPR-012E"],{hoist:"PML-115B■ / PML-170B■"}), R(["MPR-012F"],{hoist:"PML-160C■ / PML-210C■"}), R(["MPR-012LB"],{hoist:"PM025MR■ / PM040MR■"}),
+ R(["MPR-111A"],{hoist:"EM-16■■",B:"KCD-706■ / 707■",G:"690mm以上"}), R(["MPR-111B"],{hoist:"EM-24■■",B:"KCD-706■ / 707■",G:"690mm以上"}),
+ R(["MPR-111C"],{hoist:"EM-36■■",B:"KCD-706■ / 707■ / 766■ / 767■",G:"690mm以上"}),
+ R(["MPR-112A"],{hoist:"EMJ-5■■",B:"KCD-766■ / 767■",G:"700mm以上"}), R(["MPR-112B"],{hoist:"EMB-6■■",B:"KCD-766■ / 767■",G:"700mm以上"}),
+ R(["MPR-111AA","MPR-111AC"],{hoist:"EM-16■■",B:"KCD-706■ / 707■",G:"別紙⑪"}), R(["MPR-111BA","MPR-111BB","MPR-111BC"],{hoist:"EM-24■■",B:"KCD-706■ / 707■",G:"別紙⑪"}),
+ R(["MPR-111CA","MPR-111CC","MPR-114C"],{hoist:"EM-36■■",B:"KCD-706■ / 707■ / 766■ / 767■",G:"別紙⑪"}),
+ R(["MPR-112AA","MPR-112AC","MPR-114D"],{hoist:"EMJ-5■■",B:"KCD-766■ / 767■",G:"別紙⑪"}), R(["MPR-112BA","MPR-112BB","MPR-112BC"],{hoist:"EMB-6■■",B:"KCD-766■ / 767■",G:"別紙⑪"}),
+ R(["MPR-111AE"],{hoist:"EM-16■■",B:"KCD-706■ / 707■",T25:"ウ"}), R(["MPR-111BE"],{hoist:"EM-24■■",B:"KCD-706■ / 707■",T25:"ウ"}),
+ R(["MPR-111CE","MPR-114CA"],{hoist:"EM-36■■",B:"KCD-706■ / 707■ / 766■ / 767■",T25:"ウ"}),
+ R(["MPR-112AE","MPR-114DA"],{hoist:"EMJ-5■■",B:"KCD-766■ / 767■",T25:"ウ"}), R(["MPR-112BE"],{hoist:"EMB-6■■",B:"KCD-766■ / 767■",T25:"ウ"}),
+ R(["MPR-113A","MPR-115A"],{hoist:"EM-16■■",K8:1}), R(["MPR-113B","MPR-115B"],{hoist:"EM-24■■",K8:1}), R(["MPR-113C","MPR-115C"],{hoist:"EM-36■■",K8:1}),
+ R(["MPR-113D","MPR-115D"],{hoist:"EMJ-5■■",K8:1}), R(["MPR-113E","MPR-115E"],{hoist:"EMB-6■■",K8:1}),
+ R(["MPR-115AA"],{hoist:"EM-16■■",T25:"エ"}), R(["MPR-115BA"],{hoist:"EM-24■■",T25:"エ"}), R(["MPR-115CA"],{hoist:"EM-36■■",T25:"エ"}),
+ R(["MPR-115DA"],{hoist:"EMJ-5■■",T25:"エ"}), R(["MPR-115EA"],{hoist:"EMB-6■■",T25:"エ"}),
+ R(["MPR-101A","MPR-101AA"],{hoist:"EM-11■■",B:"KCH-706■ / 707■",C:"ア",D:"表⑲",E:"表⑲",G:"490mm以上"}),
+ R(["MPS-211A","MPS-211B","MPS-211C","MPS-211E"],{hoist:"－",B:"KCA-125■ / 126■（UCMP制御盤のSFP1基板）",D:"別紙⑯",E:"別紙⑯",G:"別紙⑪"}),
+ R(["MPS-311A"],{hoist:"－",B:"KCH-706■ / 707■"}),
+ R(["MPR-116A"],{hoist:"EM-16■■",B:"KCD-706■ / 707■",C:"イ",D:"別紙⑱",E:"別紙⑱",F:"ウ",G:"116",P:"別紙28"}),
+ R(["MPR-116B"],{hoist:"EM-24■■",B:"KCD-706■ / 707■",C:"イ",D:"別紙⑱",E:"別紙⑱",F:"ウ",G:"116",P:"別紙28"}),
+ R(["MPR-116C"],{hoist:"EM-36■■",B:"KCD-706■ / 707■",C:"イ",D:"別紙⑱",E:"別紙⑱",F:"ウ",G:"116",P:"別紙28"})
+);
+/* 同じ枠でまとめて書かれている行の共通値を埋める */
+FH.forEach(r=>{
+  const m=r.A;
+  if(/^MPR-011(B|BA|C|D|E|F|H|K|LA|M)$/.test(m)) Object.assign(r,{B:"KCD-1016■ / 1017■ / 1018■ / 1019■",C:"ア",D:"別紙⑨",E:"別紙⑨",F:"イ",G:"728mm以上",P:"別紙28"});
+  if(/^MPR-011(DA|KA)$/.test(m)) Object.assign(r,{B:"KCD-1016■ / 1017■ / 1018■ / 1019■",C:"ア",F:"イ",G:"728mm以上",P:"別紙28"});
+  if(/^MPR-012(B|BA|BB|C|D|E|F|LB)$/.test(m)) Object.assign(r,{B:"KCD-766■ / 767■",C:"イ",D:"別紙⑨",E:"別紙⑨",F:"ウ",G:"728mm以上",P:"別紙28"});
+  if(/^MPR-11[124]/.test(m) && !r.T25 && !r.K8) Object.assign(r,{C:"イ",D:"別紙⑧",E:"別紙⑧",F:"ウ",P:"別紙28"});
+  if(r.T25==="ウ") Object.assign(r,{C:"イ",D:"表25",E:"表25",H:"ウ",I:"表25",F:"ウ",G:"690mm以上",P:"別紙28"});
+  if(r.T25==="エ") Object.assign(r,{B:KCD1106,C:"ア",D:"表25",E:"表25",H:"エ",I:"表25",F:"ア",G:"690mm以上",P:"別紙28"});
+  if(r.K8) Object.assign(r,{B:KCD1106,C:"ア",D:"別紙⑧",E:"別紙⑧",F:"ア",G:"690mm以上",P:"別紙28"});
+});
+const FHMAP = Object.fromEntries(FH.map(r=>[r.A,r]));
+
+/* 参照先 → 付表のページ */
+const REF = {"表①":[3],"表②":[4],"表③":[5],"表④":[6,7],"表⑤":[8],"表⑥":[9],"表⑦":[10],"別紙⑧":[11,12],"別紙⑨":[13],
+"表⑩":[14,15,16,17,18,19],"別紙⑪":[20],"表⑫":[21,22],"表⑬":[23,24],"表⑭":[25,26],"表⑮":[27,28],"別紙⑯":[29],"別紙⑰":[30],
+"別紙⑱":[31],"表⑲":[32],"表⑳":[33],"表21":[34,35],"表22":[36,37],"別紙23":[38],"表24":[39,40,41,42,43,44],"表25":[45,46],
+"別紙26":[47,48],"別紙27":[49,50],"別紙28":[51,52],"表29":[53,54]};
+
+const NP=(x,where)=>`<b>(1) 制御盤${where||""}に「ブレーキ確認判定基準名板」がある場合</b>：名板の<b>制動距離基準値以下</b>。1年前からの増加値が「名板の許容増加量以下」又は「(名板の基準値 − 今回値)以下」の少なくとも一方。<br><b>(2) 名板が無い場合</b>：付表の表の<b>制動距離基準値以下</b>。増加値が「<b>${x}以下</b>」又は「(表の値 − 今回値)以下」の少なくとも一方。`;
+const TBL=(x,kind)=>`付表の表（${kind}）の<b>制動距離基準値以下</b>。1年前からの増加値が「<b>${x}以下</b>」又は「(表の値 − 今回値)以下」の少なくとも一方。`;
+const VAR=`変化量の扱い：制動距離は「今回 − 前回」、ブレーキトルクは「前回 − 今回」。マイナスなら0（変化なし）。`;
+const TRQ8020=`ブレーキトルク：ブレーキ1・2それぞれ <b>測定値[%] ≧ 80% ＋ 1年前からの変化量</b>、かつ <b>変化量 ≦ 20%</b>。`;
+const DIST_MINUS=`制動距離：<b>測定値 ≦ 基準値 − 1年前からの変化量</b>。`;
+const R26={ "MPR-011DA":{t:"5520",tv:"828",b:"61",c:"#5 80ms ／ #M5・#M5*A 80ms ／ #LB(#5B) 75ms（変化量基準は設定無）"},
+            "MPR-011KA":{t:"2059",tv:"515",b:"101",c:"#5 140ms ／ #M5・#M5*A 140ms ／ #LB(#5B) 75ms、変化量基準 各30ms"},
+            "MPR-011H2A":{t:"6922（かご）",tv:"1038（かご）",b:"95（かご）",c:"かご：#5 80ms ／ #LB(#5B) 75ms（変化量基準は設定無）。副かごは画像で確認"} };
+const REF_SUM={
+ "表①":m=>TBL("15mm","規格形AXIEZ：積載量・コンペン有無・TR別"),
+ "表②":m=>TBL("15mm","特注形KM-LC・荷物用KF-ETB/MTB：積載量・TR別"),
+ "表③":m=>TBL("15mm","駅舎エレベーターVFGL：積載量・コンペン・TR別"),
+ "表④":m=>NP("15mm"),
+ "表⑤":m=>TBL("20mm","積載量・巻上機・ロープ本数・コンペン・TR別"),
+ "表⑥":m=>`付表の表（巻上機・ローピング・積載量・昇降行程別）の<b>制動距離基準値以下</b>。変化量は付表E欄：1年前からの増加値が <b>1:1ローピング 15mm以下／2:1ローピング 20mm以下</b>。`,
+ "表⑦":m=>`付表の表（巻上機・ローピング・積載量・昇降行程別）の<b>制動距離基準値以下</b>。変化量は付表E欄：1年前からの増加値が <b>1:1ローピング 15mm以下／2:1ローピング 20mm以下</b>。`,
+ "別紙⑧":m=>`<b>(1) 名板がある場合</b>：名板の<b>制動距離基準値以下</b>、1年前からの増加値が<b>名板の許容増加量以下</b>。<br><b>(2) 名板が無い場合</b>：表（巻上機・シーブ径・ローピング・CWT率・積載量別）の<b>制動距離基準値以下</b>、増加値が<b>許容増加値以下</b>。`,
+ "別紙⑨":m=>`制御盤の「ブレーキ確認判定基準名板」の<b>制動距離基準値</b>と<b>許容増加量</b>に従う（貼付場所は画像）。`,
+ "表⑩":m=>NP("20mm")+"<br>表はオーバーバランス率・ローピング別（その3〜6）。",
+ "別紙⑪":m=>`かごエプロン長さが「<b>かごエプロン確認判定基準名板</b>」の基準値<b>以上</b>。二方向出入口は両側とも確認。`,
+ "表⑫":m=>NP("15mm"), "表⑬":m=>NP("15mm"), "表⑭":m=>NP("15mm"), "表⑮":m=>NP("20mm"),
+ "別紙⑯":m=>`UCMP制御盤カバー裏の設定名板「戸開走行保護装置のブレーキ確認判定基準」の<b>制動距離基準値以下</b>。1年前からの増加量が「許容増加量以下」又は「(基準値 − 制動距離)以下」の少なくとも一方（2つのうち大きい方を基準にする）。`,
+ "別紙⑰":m=>`「戸開走行保護装置のブレーキ確認判定基準」の<b>制動距離基準値以下</b>。1年前からの増加量が「許容増加量以下」又は「(基準値 − 制動距離)以下」の少なくとも一方（大きい方を基準にする）。`,
+ "別紙⑱":m=>`「ブレーキ確認判定基準名板」の<b>制動距離基準値以下</b>。前回（1年前又は据付時）からの増加値が「許容増加量以下」又は「(基準値 − 今回値)以下」の少なくとも一方。`,
+ "表⑲":m=>NP("9mm","カバー表面"),
+ "表⑳":m=>`「ブレーキ確認判定基準」の<b>制動距離基準値以下</b>。前回からの増加値が「許容増加量以下」又は「(基準値 − 今回値)以下」の少なくとも一方（大きい方を基準）。<br>ブレーキトルク：ブレーキ1・2それぞれ <b>80%以上</b>。`,
+ "表21":m=>VAR+`<br>(1) 制御盤の「ブレーキ確認判定基準値」に値がある場合：`+DIST_MINUS+`（基準値＝名板の値）<br>(2) 値が無い場合：基準値＝付表の表の値。<br>`+TRQ8020,
+ "表22":m=>VAR+`<br>(1) 名板に値がある場合：`+DIST_MINUS+`（基準値＝名板の値）<br>(2) 名板が無い場合：基準値＝付表の表の値（オーバーバランス率別）。<br>`+TRQ8020,
+ "別紙23":m=>VAR+`<br>`+DIST_MINUS+`（基準値＝「ブレーキ確認判定基準値」）<br>`+TRQ8020,
+ "表24":m=>VAR+`<br>(1) 名板に値がある場合：`+DIST_MINUS+`（基準値＝名板の値）<br>(2) 名板が無い場合：基準値＝付表の表の値（オーバーバランス率・ローピング別、その3〜6）。<br>`+TRQ8020,
+ "表25":m=>`<b>(1) 名板がある場合</b>：名板の<b>制動距離基準値以下</b>、増加値が<b>許容増加量以下</b>、減速度が<b>名板のブレーキトルク基準値（減速度）以上</b>。<br><b>(2) 名板が無い場合</b>：表（巻上機・シーブ径・ローピング・オーバーバランス率・積載量別）の制動距離基準値以下、増加値が許容増加値以下、減速度が表の値以上。`,
+ "別紙26":m=>{ const v=R26[m]; return `<b>トラクション</b>：`+DIST_MINUS+`（基準値＝名板の値。変化量の判定は不要。変化量がマイナス、又は今回・前回にロープ滑りがあれば0）<br><b>ブレーキトルク</b>：測定値 ≧ 基準値 ＋ 前回からの減少量、かつ 減少量 ≦ 変化量基準値。`+(v?`<b>${m}：基準値 ${v.t}Nm、変化量基準値 ${v.tv}Nm</b>（両ブレーキ共通）`:"")+`<br><b>ブレーキ作動時間</b>：測定値 ≦ 基準値 − 増加量、かつ 増加量 ≦ 変化量基準値。`+(v?`<b>${m}：基準値 ${v.b}ms、変化量基準値 20ms</b>`:"")+`。作動が円滑で異常音・異常振動が無いこと。<br><b>コンタクタ作動時間</b>：測定値 ≦ 基準値 − 増加量（コンタクタごと）。`+(v?`<b>${v.c}</b>`:"")+(m==="MPR-011H2A"?`<br>副かご：7SEGに“-L-”が出た場合はブレーキトルクの算出・判定不要。`:""); },
+ "別紙27":m=>VAR+`<br><b>トラクション</b>：`+DIST_MINUS+`（基準値＝制御盤の「ブレーキ確認判定基準値」、無ければ表の値）<br>`+TRQ8020+`（MPR-022Gはブレーキ1→1,3、2→2,4）<br><b>ブレーキ作動時間</b>：測定値 ≦ <b>85ms</b> − 増加量、かつ 増加量 ≦ <b>10ms</b>（各ブレーキ共通）<br><b>#LBコンタクタ作動時間</b>：測定値 ≦ <b>60ms</b> − 増加量`,
+ "別紙28":m=>`<table class="t"><tr><th>油が過剰に流出している</th><td><b>要是正</b></td></tr><tr><th>流出しているが、制動面に付着するような過剰な流出は無い</th><td>指摘なし。特記事項に「油漏れの重点点検が必要」と書き、次年度に流出が増えていないことを確認</td></tr><tr><th>流出が無い</th><td>指摘なし</td></tr></table>油が流出していたら、次回も確認できるよう清掃する。`,
+ "表29":m=>VAR+`<br><b>トラクション</b>：`+DIST_MINUS+`（基準値＝名板の値、無ければ表の値）<br>`+TRQ8020+`<br><b>ブレーキ作動時間</b>：測定値 ≦ <b>100ms</b> − 増加量、かつ 増加量 ≦ <b>10ms</b><br><b>コンタクタ作動時間</b>：測定値 ≦ <b>60ms</b> − 増加量、かつ 増加量 ≦ <b>30ms</b>`
+};
+const OIL=[
+ [/^MPR-(001(A|B|C|CA)|002A|004(A|B|C|D|E|AB|DA|BB|AC|BC)|005(A|B)|021(A|B)|022(A|B|D|AA|BA|DA|AB|BB|DB|AC|BC|DC)|023A|011H2A)$/,"下側ドレーンチューブ",true],
+ [/^MPR-(021C|022(C|E|F|G|H|CA|CB)|011(A|B|C|D|E|F|H|K|M|AA|BA|DA|KA)|012(A|B|C|D|E|F|J|AA|BA|AB|BB|JA))$/,"グリースガイド（オモテ・ウラ両面）"],
+ [/^MPR-(011LA|012LB)$/,"点検口"],
+ [/^MPR-(003(A|AB|AC)|006(A|B)|007(C|D))$/,"グリースガイド"],
+ [/^MPR-(11[1-6])/,"油ガイド、油受け"]];
+function oilPlace(m){ for(const [re,pl,strict] of OIL) if(re.test(m)) return {pl,strict}; return null; }
+
+const REF_TITLE = {"別紙⑪":"かごエプロン確認判定基準名板","別紙28":"巻上機の油排出場所の油流出の基準"};
+
+const TB=[{"ref":"表①","p":3,"cap":"規格形（AXIEZ）","keys":["コンペン"],"tr":[[0,10],[10,20],[20,30],[30,40],[40,50],[50,60],[60,70],[70,80],[80,90],[90,100]],"rows":[{"k":["無"],"load":[0,450],"v":[77,80,84,88,92,null,null,null,null,null]},{"k":["有"],"load":[0,450],"v":[null,null,null,null,82,84,85,87,89,90]},{"k":["無"],"load":[450,600],"v":[84,87,91,95,99,null,null,null,null,null]},{"k":["有"],"load":[450,600],"v":[null,null,null,null,89,91,92,94,95,97]},{"k":["無"],"load":[600,750],"v":[82,85,87,90,93,null,null,null,null,null]},{"k":["有"],"load":[600,750],"v":[null,null,null,null,83,83,83,83,83,84]},{"k":["無"],"load":[750,850],"v":[84,87,90,93,97,null,null,null,null,null]},{"k":["有"],"load":[750,850],"v":[null,null,null,84,85,85,85,85,85,85]},{"k":["無"],"load":[850,900],"v":[84,87,90,93,97,null,null,null,null,null]},{"k":["有"],"load":[850,900],"v":[null,null,null,84,85,85,85,85,85,85]},{"k":["無"],"load":[900,1000],"v":[86,89,92,95,99,null,null,null,null,null]},{"k":["有"],"load":[900,1000],"v":[null,null,null,86,86,87,87,87,87,87]}]},{"ref":"表②","p":4,"cap":"特注形（KM-LC） 及び 荷物用（KF-ETB/MTB）","keys":[],"tr":[[0,10],[10,20],[20,30],[30,40],[40,50],[50,60],[60,70],[70,80]],"rows":[{"k":[],"load":[0,750],"v":[61,63,66,68,70,73,76,78]},{"k":[],"load":[750,1000],"v":[66,68,70,72,75,77,80,83]},{"k":[],"load":[1000,1150],"v":[67,69,71,73,76,78,81,83]},{"k":[],"load":[1150,1350],"v":[69,71,73,75,78,80,82,85]},{"k":[],"load":[1350,1500],"v":[69,71,73,75,78,80,82,85]},{"k":[],"load":[1500,1600],"v":[70,72,74,76,78,80,82,85]},{"k":[],"load":[1600,1750],"v":[77,79,81,83,86,null,null,null]},{"k":[],"load":[1750,1800],"v":[77,79,81,83,86,null,null,null]},{"k":[],"load":[1800,2000],"v":[79,80,83,85,87,null,null,null]}]},{"ref":"表③","p":5,"cap":"駅舎エレベーター（VFGL）","keys":["コンペン"],"tr":[[0,10],[10,20],[20,30],[30,40],[40,50],[50,60],[60,70],[70,80],[80,90],[90,100]],"rows":[{"k":["無"],"load":[0,750],"v":[82,85,87,90,93,null,null,null,null,null]},{"k":["有"],"load":[0,750],"v":[null,null,null,null,83,83,83,83,83,84]},{"k":["無"],"load":[750,900],"v":[84,87,90,93,97,null,null,null,null,null]},{"k":["有"],"load":[750,900],"v":[null,null,null,84,85,85,85,85,85,85]},{"k":["無"],"load":[900,1000],"v":[86,89,92,95,99,null,null,null,null,null]},{"k":["有"],"load":[900,1000],"v":[null,null,null,86,86,87,87,87,87,87]}]},{"ref":"表④","p":7,"cap":"","keys":[],"tr":[[0,10],[10,20],[20,30],[30,40],[40,50],[50,60],[60,70],[70,80]],"rows":[{"k":[],"load":[0,750],"v":[69,72,75,79,83,87,92,96]},{"k":[],"load":[750,900],"v":[72,75,78,82,86,90,94,98]},{"k":[],"load":[900,1000],"v":[75,77,80,84,87,91,95,99]},{"k":[],"load":[1000,1150],"v":[74,77,81,85,88,92,97,101]},{"k":[],"load":[1150,1350],"v":[76,79,82,85,89,92,96,100]},{"k":[],"load":[1350,1600],"v":[78,81,85,89,93,97,101,null]},{"k":[],"load":[1600,1800],"v":[85,89,93,97,101,null,null,null]}]},{"ref":"表⑤","p":8,"cap":"","keys":["巻上機","ロープ本数","コンペン"],"tr":[[0,10],[10,20],[20,30],[30,40],[40,50],[50,60],[60,70],[70,80],[80,90],[90,100]],"rows":[{"k":["PMF011MB","5","無"],"load":[0,750],"v":[105,108,112,116,120,null,null,null,null,null]},{"k":["PMF011MB","5","有"],"load":[0,750],"v":[105,104,104,104,104,104,104,104,103,103]},{"k":["PMF011MB","5","無"],"load":[750,900],"v":[112,116,120,124,128,null,null,null,null,null]},{"k":["PMF011MB","5","有"],"load":[750,900],"v":[112,112,112,112,112,112,112,112,null,null]},{"k":["PMF011MB","6","無"],"load":[750,900],"v":[113,117,122,127,132,null,null,null,null,null]},{"k":["PMF011MB","6","有"],"load":[750,900],"v":[112,113,114,114,115,116,117,118,118,119]},{"k":["PMF011MB","5","無"],"load":[900,1000],"v":[112,115,119,122,126,null,null,null,null,null]},{"k":["PMF011MB","5","有"],"load":[900,1000],"v":[112,112,112,112,112,112,112,112,null,null]},{"k":["PMF011MB","6","無"],"load":[900,1000],"v":[112,116,120,125,130,null,null,null,null,null]},{"k":["PMF011MB","6","有"],"load":[900,1000],"v":[112,112,113,114,115,116,117,117,117,118]},{"k":["PMF020MB","6","無"],"load":[1000,1150],"v":[109,112,115,119,122,null,null,null,null,null]},{"k":["PMF020MB","6","有"],"load":[1000,1150],"v":[108,109,109,110,111,111,112,113,113,113]},{"k":["PMF020MB","7","無"],"load":[1000,1150],"v":[109,112,116,121,125,130,null,null,null,null]},{"k":["PMF020MB","7","有"],"load":[1000,1150],"v":[108,109,111,112,113,114,116,117,118,119]},{"k":["PMF020MB","6","無"],"load":[1150,1350],"v":[121,124,128,132,136,null,null,null,null,null]},{"k":["PMF020MB","6","有"],"load":[1150,1350],"v":[120,121,122,122,123,124,125,125,125,126]},{"k":["PMF020MB","7","無"],"load":[1150,1350],"v":[121,125,129,134,140,null,null,null,null,null]},{"k":["PMF020MB","7","有"],"load":[1150,1350],"v":[120,122,123,125,126,128,129,131,131,133]},{"k":["PMF011MB (45,60m/min)","5","無"],"load":[1350,1600],"v":[106,110,114,118,123,null,null,null,null,null]},{"k":["PMF011MB (45,60m/min)","5","有"],"load":[1350,1600],"v":[106,106,106,106,106,106,107,107,null,null]},{"k":["PMF027MB (90,105m/min)","6","無"],"load":[1350,1600],"v":[100,104,108,112,117,null,null,null,null,null]},{"k":["PMF027MB (90,105m/min)","6","有"],"load":[1350,1600],"v":[100,100,100,100,100,101,101,101,101,101]},{"k":["PMF011MB (45,60m/min)","5","無"],"load":[1600,1800],"v":[112,116,120,125,130,null,null,null,null,null]},{"k":["PMF011MB (45,60m/min)","5","有"],"load":[1600,1800],"v":[112,112,112,112,112,113,113,113,null,null]},{"k":["PMF027MB (90,105m/min)","6","無"],"load":[1600,1800],"v":[107,111,115,120,125,null,null,null,null,null]},{"k":["PMF027MB (90,105m/min)","6","有"],"load":[1600,1800],"v":[106,107,107,107,107,107,107,107,107,107]},{"k":["PMF020MB (45,60m/min)","6","無"],"load":[1800,2000],"v":[110,113,118,123,127,null,null,null,null,null]},{"k":["PMF020MB (45,60m/min)","6","有"],"load":[1800,2000],"v":[109,110,110,110,110,110,110,110,null,null]},{"k":["PMF027M (90,105m/min)","6","無"],"load":[1800,2000],"v":[114,118,122,126,131,null,null,null,null,null]},{"k":["PMF027M (90,105m/min)","6","有"],"load":[1800,2000],"v":[114,114,114,114,114,114,114,114,114,114]},{"k":["PMF020MB (45,60m/min)","6","無"],"load":[2000,2200],"v":[112,116,120,125,130,null,null,null,null,null]},{"k":["PMF020MB (45,60m/min)","6","有"],"load":[2000,2200],"v":[112,112,113,113,113,113,113,113,null,null]},{"k":["PMF027M (90,105m/min)","6","無"],"load":[2000,2200],"v":[116,119,123,128,132,null,null,null,null,null]},{"k":["PMF027M (90,105m/min)","6","有"],"load":[2000,2200],"v":[116,116,116,116,116,116,116,116,116,116]},{"k":["PMF027M","6","無"],"load":[2200,2450],"v":[118,122,126,130,134,null,null,null,null,null]},{"k":["PMF027M","6","有"],"load":[2200,2450],"v":[118,118,118,118,118,119,119,119,119,119]},{"k":["PMF027M","7","無"],"load":[2200,2450],"v":[118,122,127,132,137,null,null,null,null,null]},{"k":["PMF027M","7","有"],"load":[2200,2450],"v":[118,119,119,120,121,122,123,123,124,125]}]},{"ref":"表⑥","p":9,"cap":"●PML-F25A/F40A，2:1ローピング（コンペン有り）","keys":[],"tr":[[0,10],[10,20],[20,30],[30,40],[40,50],[50,60],[60,70],[70,80],[80,90],[90,100],[100,110],[110,120],[120,130],[130,140],[140,150],[150,160],[160,170],[170,180],[180,190],[190,200],[200,210],[210,220],[220,230]],"rows":[{"k":[],"load":[600,700],"v":[151,151,153,155,157,159,161,163,164,164,165,167,168,170,172,174,174,168,169,170,172,173,174]},{"k":[],"load":[700,800],"v":[158,159,161,163,165,167,169,171,171,172,174,175,177,179,181,181,175,176,177,179,180,182,183]},{"k":[],"load":[800,900],"v":[164,166,168,170,172,174,176,178,178,179,181,183,185,186,188,188,182,183,185,186,188,189,191]},{"k":[],"load":[900,1000],"v":[171,173,175,177,179,182,184,186,186,187,189,191,192,194,196,196,190,191,193,194,196,198,199]},{"k":[],"load":[1000,1100],"v":[178,180,183,185,187,189,190,192,192,192,193,195,196,197,198,198,194,195,196,197,198,198,199]},{"k":[],"load":[1100,1200],"v":[182,184,185,186,188,189,190,190,190,191,191,192,192,193,193,193,191,192,192,192,193,193,194]},{"k":[],"load":[1200,1300],"v":[180,181,182,182,183,183,184,184,184,185,185,186,187,187,188,167,168,168,168,169,169,169,170]},{"k":[],"load":[1300,1400],"v":[175,176,177,177,178,178,178,179,179,178,179,179,180,180,181,163,163,163,163,164,164,164,164]},{"k":[],"load":[1400,1500],"v":[170,171,171,172,172,173,173,174,174,173,173,174,174,174,175,157,157,158,158,158,null,null,null]},{"k":[],"load":[1500,1600],"v":[165,165,166,166,167,167,168,168,168,167,168,168,168,169,169,152,153,153,153,153,null,null,null]},{"k":[],"load":[1600,1700],"v":[160,158,156,154,153,151,149,147,147,146,146,146,146,147,147,147,null,null,null,null,null,null,null]}]},{"ref":"表⑥","p":9,"cap":"●PML-F25A/F40A，2:1ローピング（コンペン無し）","keys":[],"tr":[[0,10],[10,20],[20,30],[30,40],[40,50],[50,60],[60,70],[70,80]],"rows":[{"k":[],"load":[600,700],"v":[162,162,170,178,186,195,205,215]},{"k":[],"load":[700,800],"v":[170,178,186,196,205,216,224,230]},{"k":[],"load":[800,900],"v":[178,187,196,206,212,218,222,225]},{"k":[],"load":[900,1000],"v":[187,197,202,207,210,213,215,218]},{"k":[],"load":[1000,1100],"v":[192,197,200,202,204,206,209,211]},{"k":[],"load":[1100,1200],"v":[190,192,194,196,198,200,202,204]},{"k":[],"load":[1200,1300],"v":[184,186,188,190,192,194,196,198]},{"k":[],"load":[1300,1400],"v":[179,181,182,184,186,188,190,191]},{"k":[],"load":[1400,1500],"v":[174,176,177,178,180,182,183,185]},{"k":[],"load":[1500,1600],"v":[177,170,172,173,175,176,null,null]},{"k":[],"load":[1600,1700],"v":[176,169,161,154,146,null,null,null]}]},{"ref":"表⑥","p":9,"cap":"●PML-F25A，1:1ローピング（コンペン有り）","keys":[],"tr":[[0,10],[10,20],[20,30],[30,40],[40,50],[50,60],[60,70],[70,80],[80,90],[90,100],[100,110],[110,120],[120,130],[130,140],[140,150]],"rows":[{"k":[],"load":[600,700],"v":[181,181,176,176,176,176,176,176,176,180,180,181,181,182,182]},{"k":[],"load":[700,800],"v":[170,167,167,167,168,168,168,168,169,170,170,171,171,172,172]},{"k":[],"load":[800,900],"v":[159,156,156,156,157,157,157,157,158,158,159,159,160,160,160]}]},{"ref":"表⑦","p":10,"cap":"●PML-F25A/F40A，2:1ローピング（コンペン有り）","keys":[],"tr":[[0,10],[10,20],[20,30],[30,40],[40,50],[50,60],[60,70],[70,80],[80,90],[90,100],[100,110],[110,120],[120,130],[130,140],[140,150],[150,160],[160,170],[170,180],[180,190],[190,200],[200,210],[210,220],[220,230]],"rows":[{"k":[],"load":[600,700],"v":[151,151,153,155,157,159,161,163,164,164,165,167,168,170,172,174,174,168,169,170,172,173,174]},{"k":[],"load":[700,800],"v":[158,159,161,163,165,167,169,171,171,172,174,175,177,179,181,181,175,176,177,179,180,182,183]},{"k":[],"load":[800,900],"v":[164,166,168,170,172,174,176,178,178,179,181,183,185,186,188,188,182,183,185,186,188,189,191]},{"k":[],"load":[900,1000],"v":[171,173,175,177,179,182,184,186,186,187,189,191,192,194,196,196,190,191,193,194,196,198,199]},{"k":[],"load":[1000,1100],"v":[178,180,183,185,187,189,190,192,192,192,193,195,196,197,198,198,194,195,196,197,198,198,199]},{"k":[],"load":[1100,1200],"v":[182,184,185,186,188,189,190,190,190,191,191,192,192,193,193,193,191,192,192,192,193,193,194]},{"k":[],"load":[1200,1300],"v":[180,181,182,182,183,183,184,184,184,185,185,186,187,187,188,167,168,168,168,169,169,169,170]},{"k":[],"load":[1300,1400],"v":[175,176,177,177,178,178,178,179,179,178,179,179,180,180,181,163,163,163,163,164,164,164,164]},{"k":[],"load":[1400,1500],"v":[170,171,171,172,172,173,173,174,174,173,173,174,174,174,175,157,157,158,158,158,null,null,null]},{"k":[],"load":[1500,1600],"v":[165,165,166,166,167,167,168,168,168,167,168,168,168,169,169,152,153,153,153,153,null,null,null]},{"k":[],"load":[1600,1700],"v":[160,158,156,154,153,151,149,147,147,146,146,146,146,147,147,147,null,null,null,null,null,null,null]}]},{"ref":"表⑦","p":10,"cap":"●PML-F25A/F40A，2:1ローピング（コンペン無し）","keys":[],"tr":[[0,10],[10,20],[20,30],[30,40],[40,50],[50,60],[60,70],[70,80]],"rows":[{"k":[],"load":[600,700],"v":[162,162,170,178,186,195,205,215]},{"k":[],"load":[700,800],"v":[170,178,186,196,205,216,224,230]},{"k":[],"load":[800,900],"v":[178,187,196,206,212,218,222,225]},{"k":[],"load":[900,1000],"v":[187,197,202,207,210,213,215,218]},{"k":[],"load":[1000,1100],"v":[192,197,200,202,204,206,209,211]},{"k":[],"load":[1100,1200],"v":[190,192,194,196,198,200,202,204]},{"k":[],"load":[1200,1300],"v":[184,186,188,190,192,194,196,198]},{"k":[],"load":[1300,1400],"v":[179,181,182,184,186,188,190,191]},{"k":[],"load":[1400,1500],"v":[174,176,177,178,180,182,183,185]},{"k":[],"load":[1500,1600],"v":[177,170,172,173,175,176,null,null]},{"k":[],"load":[1600,1700],"v":[176,169,161,154,146,null,null,null]}]},{"ref":"表⑦","p":10,"cap":"●PML-F25A，1:1ローピング（コンペン有り）","keys":[],"tr":[[0,10],[10,20],[20,30],[30,40],[40,50],[50,60],[60,70],[70,80],[80,90],[90,100],[100,110],[110,120],[120,130],[130,140],[140,150]],"rows":[{"k":[],"load":[600,700],"v":[181,181,176,176,176,176,176,176,176,180,180,181,181,182,182]},{"k":[],"load":[700,800],"v":[170,167,167,167,168,168,168,168,169,170,170,171,171,172,172]},{"k":[],"load":[800,900],"v":[159,156,156,156,157,157,157,157,158,158,159,159,160,160,160]}]},{"ref":"別紙⑧","p":12,"cap":"","keys":["巻上機","シーブ径","ローピング","CWT率"],"cols":["制動距離基準値","許容増加値"],"rows":[{"k":["EM-1650","560","2:1","50"],"load":null,"v":[207,31]},{"k":["EM-1660","560","1:1","45"],"load":null,"v":[234,33]},{"k":["EM-1660","560","1:1","50"],"load":null,"v":[258,41]},{"k":["EM-1660","560","2:1","50"],"load":null,"v":[300,76]},{"k":["EM-2430","620","1:1","45"],"load":null,"v":[201,34]},{"k":["EM-2430","620","1:1","50"],"load":null,"v":[220,42]},{"k":["EM-2430","620","2:1","50"],"load":null,"v":[300,78]},{"k":["EM-2430","650","2:1","50"],"load":null,"v":[300,72]},{"k":["EM-2430","680","2:1","50"],"load":null,"v":[300,82]},{"k":["EM-2471","620","1:1","45"],"load":[0,550],"v":[144,21]},{"k":["EM-2471","620","1:1","45"],"load":[550,600],"v":[142,21]},{"k":["EM-2471","620","1:1","45"],"load":[600,750],"v":[138,20]},{"k":["EM-2471","620","1:1","45"],"load":[750,900],"v":[135,20]},{"k":["EM-2471","620","1:1","45"],"load":[900,1000],"v":[133,20]},{"k":["EM-2471","620","1:1","50"],"load":[0,550],"v":[156,25]},{"k":["EM-2471","620","1:1","50"],"load":[550,600],"v":[154,25]},{"k":["EM-2471","620","1:1","50"],"load":[600,750],"v":[152,23]},{"k":["EM-2471","620","1:1","50"],"load":[750,900],"v":[151,21]},{"k":["EM-2471","620","1:1","50"],"load":[900,1000],"v":[149,20]},{"k":["EM-2480","620","2:1","50"],"load":null,"v":[158,26]},{"k":["EM-2480","650","2:1","50"],"load":null,"v":[151,22]},{"k":["EM-2480","680","2:1","50"],"load":null,"v":[156,21]},{"k":["EM-3615","710","1:1","45"],"load":null,"v":[247,47]},{"k":["EM-3615","710","1:1","50"],"load":null,"v":[271,57]},{"k":["EM-3640","710","1:1","45"],"load":null,"v":[144,20]},{"k":["EM-3640","710","1:1","50"],"load":null,"v":[157,22]},{"k":["EM-3640","710","2:1","50"],"load":null,"v":[193,34]},{"k":["EM-3640","760","2:1","50"],"load":null,"v":[184,31]},{"k":["EM-3645","710","2:1","50"],"load":null,"v":[179,32]},{"k":["EM-3645","760","2:1","50"],"load":null,"v":[165,26]},{"k":["EMJ-565","880","1:1","45"],"load":null,"v":[300,47]},{"k":["EMJ-565","880","1:1","50"],"load":null,"v":[300,57]},{"k":["EMJ-575","760","2:1","50"],"load":null,"v":[236,44]},{"k":["EMJ-575","880","1:1","45"],"load":null,"v":[153,20]},{"k":["EMJ-575","880","1:1","50"],"load":null,"v":[169,24]},{"k":["EMJ-575","880","2:1","50"],"load":null,"v":[206,37]},{"k":["EMJ-580","880","1:1","45"],"load":null,"v":[138,20]},{"k":["EMJ-580","880","1:1","50"],"load":null,"v":[153,20]},{"k":["EMJ-580","880","2:1","50"],"load":null,"v":[170,28]},{"k":["EMJ-585","810","2:1","50"],"load":null,"v":[170,29]},{"k":["EMJ-585","880","1:1","45"],"load":null,"v":[133,20]},{"k":["EMJ-585","880","1:1","50"],"load":null,"v":[149,20]},{"k":["EMB-651","1050","1:1","50"],"load":null,"v":[169,27]}]},{"ref":"表⑩","p":15,"cap":"オーバーバランス率50%、１：１ローピング","keys":["巻上機","ロープ本数","コンペン"],"tr":[[0,10],[10,20],[20,30],[30,40],[40,50],[50,60],[60,70],[70,80],[80,90],[90,100],[100,110],[110,120],[120,130],[130,140],[140,150]],"rows":[{"k":["PMF011MB PMF011MB2 PMF016MB","4","無"],"load":[200,750],"v":[122,125,127,130,133,136,139,142,null,null,null,null,null,null,null]},{"k":["PMF011MB PMF011MB2 PMF016MB","4","有"],"load":[200,750],"v":[121,121,120,119,119,118,117,116,114,113,112,111,110,109,108]},{"k":["PMF011MB PMF011MB2 PMF016MB","5","無"],"load":[200,750],"v":[122,125,129,132,136,140,144,148,null,null,null,null,null,null,null]},{"k":["PMF011MB PMF011MB2 PMF016MB","5","有"],"load":[200,750],"v":[122,122,122,122,122,122,122,123,122,122,121,121,121,121,120]},{"k":["PMF020MB PMF027MB","6","無"],"load":[200,750],"v":[111,114,117,120,123,126,129,133,null,null,null,null,null,null,null]},{"k":["PMF020MB PMF027MB","6","有"],"load":[200,750],"v":[111,112,112,113,113,114,115,115,116,116,117,117,118,119,119]},{"k":["PMF011MB PMF011MB2 PMF016MB","5","無"],"load":[750,900],"v":[133,137,141,145,149,153,158,163,null,null,null,null,null,null,null]},{"k":["PMF011MB PMF011MB2 PMF016MB","5","有"],"load":[750,900],"v":[133,133,133,133,133,133,133,133,133,133,133,133,132,132,132]},{"k":["PMF011MB PMF011MB2 PMF016MB","6","無"],"load":[750,900],"v":[133,138,142,148,153,159,165,null,null,null,null,null,null,null,null]},{"k":["PMF011MB PMF011MB2 PMF016MB","6","有"],"load":[750,900],"v":[133,134,135,135,136,137,138,139,140,141,141,142,143,144,145]},{"k":["PMF020MB PMF027MB","6","無"],"load":[750,900],"v":[119,121,125,128,131,135,138,142,null,null,null,null,null,null,null]},{"k":["PMF020MB PMF027MB","6","有"],"load":[750,900],"v":[118,119,120,120,121,122,122,123,124,124,124,125,126,126,127]},{"k":["PMF020MB PMF027MB","7","無"],"load":[750,900],"v":[119,122,126,130,134,138,142,147,null,null,null,null,null,null,null]},{"k":["PMF020MB PMF027MB","7","有"],"load":[750,900],"v":[119,120,121,122,123,124,126,127,128,129,131,132,133,134,136]},{"k":["PMF011MB PMF011MB2 PMF016MB","5","無"],"load":[900,1000],"v":[141,145,149,154,159,null,null,null,null,null,null,null,null,null,null]},{"k":["PMF011MB PMF011MB2 PMF016MB","5","有"],"load":[900,1000],"v":[141,141,141,141,141,141,141,141,140,140,140,140,140,140,140]},{"k":["PMF011MB PMF011MB2 PMF016MB","6","無"],"load":[900,1000],"v":[141,146,151,157,null,null,null,null,null,null,null,null,null,null,null]},{"k":["PMF011MB PMF011MB2 PMF016MB","6","有"],"load":[900,1000],"v":[141,142,143,144,145,146,147,148,149,149,150,151,152,153,154]},{"k":["PMF011MB PMF011MB2 PMF016MB","5","無"],"load":[1000,1050],"v":[146,150,154,159,164,null,null,null,null,null,null,null,null,null,null]},{"k":["PMF011MB PMF011MB2 PMF016MB","5","有"],"load":[1000,1050],"v":[145,145,145,145,145,145,145,145,145,145,145,145,145,145,145]},{"k":["PMF011MB PMF011MB2 PMF016MB","6","無"],"load":[1000,1050],"v":[146,151,156,162,null,null,null,null,null,null,null,null,null,null,null]},{"k":["PMF011MB PMF011MB2 PMF016MB","6","有"],"load":[1000,1050],"v":[145,146,147,148,149,150,151,152,153,154,155,156,157,158,159]},{"k":["PMF020MB PMF027MB","6","無"],"load":[900,1050],"v":[127,130,133,137,140,144,148,152,null,null,null,null,null,null,null]},{"k":["PMF020MB PMF027MB","6","有"],"load":[900,1050],"v":[126,127,128,128,129,130,130,131,132,132,133,133,134,135,136]},{"k":["PMF020MB PMF027MB","7","無"],"load":[900,1050],"v":[127,130,134,139,143,148,153,null,null,null,null,null,null,null,null]},{"k":["PMF020MB PMF027MB","7","有"],"load":[900,1050],"v":[127,128,129,130,132,133,134,136,137,138,139,141,142,144,145]},{"k":["PMF020MB PMF027MB","6","無"],"load":[1050,1150],"v":[132,136,139,143,147,151,155,160,null,null,null,null,null,null,null]},{"k":["PMF020MB PMF027MB","6","有"],"load":[1050,1150],"v":[132,133,133,134,135,136,136,137,138,138,139,139,140,141,142]},{"k":["PMF020MB PMF027MB","7","無"],"load":[1050,1150],"v":[133,136,141,145,150,155,160,166,null,null,null,null,null,null,null]},{"k":["PMF020MB PMF027MB","7","有"],"load":[1050,1150],"v":[132,133,135,136,138,139,140,142,143,144,146,147,149,150,152]},{"k":["PMF020MB PMF027MB","8","無"],"load":[1050,1150],"v":[133,137,142,147,153,159,165,null,null,null,null,null,null,null,null]},{"k":["PMF020MB PMF027MB","8","有"],"load":[1050,1150],"v":[132,133,134,135,136,138,139,140,141,142,143,144,145,146,148]},{"k":["PMF027M","6","無"],"load":[1050,1150],"v":[126,129,132,136,139,143,147,151,null,null,null,null,null,null,null]},{"k":["PMF027M","6","有"],"load":[1050,1150],"v":[126,126,127,127,128,129,130,130,131,131,132,133,133,134,135]},{"k":["PMF020MB PMF027MB","6","無"],"load":[1150,1350],"v":[145,148,153,157,161,166,null,null,null,null,null,null,null,null,null]},{"k":["PMF020MB PMF027MB","6","有"],"load":[1150,1350],"v":[144,145,146,147,147,148,149,150,150,151,152,152,153,154,155]},{"k":["PMF020MB PMF027MB","7","無"],"load":[1150,1350],"v":[145,149,154,159,165,null,null,null,null,null,null,null,null,null,null]},{"k":["PMF020MB PMF027MB","7","有"],"load":[1150,1350],"v":[145,146,147,149,150,152,154,157,158,160,161,163,165,166,null]},{"k":["PMF020MB PMF027MB","8","無"],"load":[1150,1350],"v":[145,150,156,162,null,null,null,null,null,null,null,null,null,null,null]},{"k":["PMF020MB PMF027MB","8","有"],"load":[1150,1350],"v":[145,146,147,148,149,150,152,153,154,155,156,158,159,160,161]},{"k":["PMF027M","6","無"],"load":[1150,1350],"v":[137,141,144,148,153,157,null,null,null,null,null,null,null,null,null]},{"k":["PMF027M","6","有"],"load":[1150,1350],"v":[137,138,138,139,140,140,141,142,143,143,144,145,145,146,147]},{"k":["PMF027M","7","無"],"load":[1150,1350],"v":[137,141,146,151,156,null,null,null,null,null,null,null,null,null,null]},{"k":["PMF027M","7","有"],"load":[1150,1350],"v":[137,138,140,141,143,144,146,147,149,150,151,153,154,156,null]}]},{"ref":"表⑩","p":16,"cap":"オーバーバランス率50%、２：１ローピング","keys":["巻上機","ロープ本数","コンペン"],"tr":[[0,10],[10,20],[20,30],[30,40],[40,50],[50,60],[60,70],[70,80],[80,90],[90,100],[100,110],[110,120],[120,130],[130,140],[140,150]],"rows":[{"k":["PMF011MB PMF011MB2 PMF016MB","3","無"],"load":[200,750],"v":[97,98,100,103,105,107,null,null,null,null,null,null,null,null,null]},{"k":["PMF011MB PMF011MB2 PMF016MB","3","有"],"load":[200,750],"v":[96,97,97,97,97,98,98,98,99,99,null,null,null,null,null]},{"k":["PMF011MB PMF011MB2 PMF016MB","4","無"],"load":[200,750],"v":[97,99,102,105,null,null,null,null,null,null,null,null,null,null,null]},{"k":["PMF011MB PMF011MB2 PMF016MB","4","有"],"load":[200,750],"v":[96,97,98,99,100,101,103,104,105,105,null,null,null,null,null]},{"k":["PMF011MB PMF011MB2 PMF016MB","3","無"],"load":[750,1000],"v":[105,107,109,111,113,null,null,null,null,null,null,null,null,null,null]},{"k":["PMF011MB PMF011MB2 PMF016MB","3","有"],"load":[750,1000],"v":[105,105,105,105,106,106,106,106,107,107,null,null,null,null,null]},{"k":["PMF011MB PMF011MB2 PMF016MB","4","無"],"load":[750,1000],"v":[105,107,110,113,null,null,null,null,null,null,null,null,null,null,null]},{"k":["PMF011MB PMF011MB2 PMF016MB","4","有"],"load":[750,1000],"v":[105,106,107,108,109,110,111,112,113,114,null,null,null,null,null]},{"k":["PMF011MB PMF011MB2 PMF016MB","5","無"],"load":[1000,1600],"v":[126,130,134,138,142,147,null,null,null,null,null,null,null,null,null]},{"k":["PMF011MB PMF011MB2 PMF016MB","5","有"],"load":[1000,1600],"v":[126,126,127,127,127,127,126,126,126,126,null,null,null,null,null]},{"k":["PMF011MB PMF011MB2 PMF016MB","6","無"],"load":[1000,1600],"v":[127,131,136,141,146,152,null,null,null,null,null,null,null,null,null]},{"k":["PMF011MB PMF011MB2 PMF016MB","6","有"],"load":[1000,1600],"v":[126,126,127,127,127,127,127,127,126,126,null,null,null,null,null]},{"k":["PMF020MB PMF027MB","6","無"],"load":[1000,1600],"v":[114,118,121,124,128,131,135,139,null,null,null,null,null,null,null]},{"k":["PMF020MB PMF027MB","6","有"],"load":[1000,1600],"v":[115,115,114,114,114,114,114,113,113,113,113,113,113,113,113]},{"k":["PMF011MB PMF011MB2 PMF016MB","5","無"],"load":[1600,1800],"v":[134,137,142,146,151,null,null,null,null,null,null,null,null,null,null]},{"k":["PMF011MB PMF011MB2 PMF016MB","5","有"],"load":[1600,1800],"v":[133,133,134,134,134,134,134,134,134,134,null,null,null,null,null]},{"k":["PMF011MB PMF011MB2 PMF016MB","6","無"],"load":[1600,1800],"v":[134,138,144,149,null,null,null,null,null,null,null,null,null,null,null]},{"k":["PMF011MB PMF011MB2 PMF016MB","6","有"],"load":[1600,1800],"v":[133,134,134,134,135,135,135,134,134,134,null,null,null,null,null]},{"k":["PMF020MB PMF027MB","6","無"],"load":[1600,1800],"v":[120,123,126,130,133,137,141,null,null,null,null,null,null,null,null]},{"k":["PMF020MB PMF027MB","6","有"],"load":[1600,1800],"v":[120,120,120,120,120,119,119,119,119,119,119,118,118,118,118]},{"k":["PMF020MB PMF027MB","7","無"],"load":[1600,1800],"v":[120,124,128,132,136,141,null,null,null,null,null,null,null,null,null]},{"k":["PMF020MB PMF027MB","7","有"],"load":[1600,1800],"v":[120,121,122,122,122,123,123,124,124,125,125,126,126,127,128]},{"k":["PMF020MB PMF027MB","6","無"],"load":[1800,2000],"v":[125,128,132,136,139,143,147,152,null,null,null,null,null,null,null]},{"k":["PMF020MB PMF027MB","6","有"],"load":[1800,2000],"v":[125,125,126,125,125,125,125,125,124,124,124,124,124,124,124]},{"k":["PMF027M","6","無"],"load":[1800,2000],"v":[118,121,125,129,132,null,null,null,null,null,null,null,null,null,null]},{"k":["PMF027M","6","有"],"load":[1800,2000],"v":[119,118,118,118,118,118,118,117,117,117,117,117,117,117,117]},{"k":["PMF027M","7","無"],"load":[1800,2000],"v":[118,122,126,131,135,null,null,null,null,null,null,null,null,null,null]},{"k":["PMF027M","7","有"],"load":[1800,2000],"v":[119,119,120,120,121,121,121,122,123,123,124,124,125,125,126]},{"k":["PMF020MB PMF027MB","6","無"],"load":[2000,2200],"v":[130,134,137,141,145,150,null,null,null,null,null,null,null,null,null]},{"k":["PMF020MB PMF027MB","6","有"],"load":[2000,2200],"v":[130,130,131,131,131,131,131,131,130,130,130,130,130,130,130]},{"k":["PMF027M","6","無"],"load":[2000,2200],"v":[131,134,138,142,146,150,154,159,null,null,null,null,null,null,null]},{"k":["PMF027M","6","有"],"load":[2000,2200],"v":[124,124,124,123,123,123,123,123,123,123,123,123,123,123,123]},{"k":["PMF027M","7","無"],"load":[2000,2200],"v":[123,127,132,137,141,146,151,157,null,null,null,null,null,null,null]},{"k":["PMF027M","7","有"],"load":[2000,2200],"v":[124,125,125,126,126,127,127,128,128,129,129,130,131,131,132]},{"k":["PMF020MB PMF027MB","6","無"],"load":[2200,2500],"v":[139,143,147,151,156,null,null,null,null,null,null,null,null,null,null]},{"k":["PMF020MB PMF027MB","6","有"],"load":[2200,2500],"v":[139,139,139,139,140,140,140,140,140,140,140,140,140,140,140]},{"k":["PMF020MB PMF027MB","7","無"],"load":[2200,2500],"v":[139,143,148,153,159,null,null,null,null,null,null,null,null,null,null]},{"k":["PMF020MB PMF027MB","7","有"],"load":[2200,2500],"v":[139,140,141,142,142,143,144,145,146,147,147,148,149,150,150]},{"k":["PMF027M","6","無"],"load":[2200,2500],"v":[132,136,140,144,148,152,157,162,null,null,null,null,null,null,null]},{"k":["PMF027M","6","有"],"load":[2200,2500],"v":[132,133,132,132,132,132,132,132,132,132,132,132,132,132,132]},{"k":["PMF027M","7","無"],"load":[2200,2500],"v":[132,137,141,146,151,156,null,null,null,null,null,null,null,null,null]},{"k":["PMF027M","7","有"],"load":[2200,2500],"v":[132,133,134,134,135,136,136,137,138,138,139,139,140,141,142]}]},{"ref":"表⑩","p":17,"cap":"オーバーバランス率45%、１：１ローピング","keys":["巻上機","ロープ本数","コンペン"],"tr":[[0,10],[10,20],[20,30],[30,40],[40,50],[50,60],[60,70],[70,80],[80,90],[90,100],[100,110],[110,120],[120,130],[130,140],[140,150]],"rows":[{"k":["PMF011MB PMF011MB2 PMF016MB","4","無"],"load":[200,750],"v":[117,119,121,124,126,129,132,135,null,null,null,null,null,null,null]},{"k":["PMF011MB PMF011MB2 PMF016MB","4","有"],"load":[200,750],"v":[116,115,114,114,113,112,111,110,108,107,106,105,104,103,103]},{"k":["PMF011MB PMF011MB2 PMF016MB","5","無"],"load":[200,750],"v":[117,120,123,126,130,133,137,141,null,null,null,null,null,null,null]},{"k":["PMF011MB PMF011MB2 PMF016MB","5","有"],"load":[200,750],"v":[116,116,117,117,117,117,117,117,116,116,115,115,115,114,114]},{"k":["PMF011MB PMF011MB2 PMF016MB","5","無"],"load":[750,900],"v":[126,129,132,136,140,144,null,null,null,null,null,null,null,null,null]},{"k":["PMF011MB PMF011MB2 PMF016MB","5","有"],"load":[750,900],"v":[125,125,125,125,125,125,126,126,125,125,125,125,125,124,124]},{"k":["PMF011MB PMF011MB2 PMF016MB","6","無"],"load":[750,900],"v":[126,130,134,139,144,null,null,null,null,null,null,null,null,null,null]},{"k":["PMF011MB PMF011MB2 PMF016MB","6","有"],"load":[750,900],"v":[125,126,127,128,129,130,130,131,132,133,133,134,135,136,137]},{"k":["PMF011MB PMF011MB2 PMF016MB","5","無"],"load":[900,1000],"v":[132,136,139,null,null,null,null,null,null,null,null,null,null,null,null]},{"k":["PMF011MB PMF011MB2 PMF016MB","5","有"],"load":[900,1000],"v":[132,132,132,132,132,132,132,132,132,132,132,132,131,131,131]},{"k":["PMF011MB PMF011MB2 PMF016MB","6","無"],"load":[900,1000],"v":[132,136,141,null,null,null,null,null,null,null,null,null,null,null,null]},{"k":["PMF011MB PMF011MB2 PMF016MB","6","有"],"load":[900,1000],"v":[132,133,134,134,135,136,137,138,139,139,null,null,null,null,null]},{"k":["PMF011MB PMF011MB2 PMF016MB","5","無"],"load":[1000,1050],"v":[136,139,143,null,null,null,null,null,null,null,null,null,null,null,null]},{"k":["PMF011MB PMF011MB2 PMF016MB","5","有"],"load":[1000,1050],"v":[135,135,135,135,135,135,135,135,135,135,135,135,135,135,135]},{"k":["PMF011MB PMF011MB2 PMF016MB","6","無"],"load":[1000,1050],"v":[136,140,145,null,null,null,null,null,null,null,null,null,null,null,null]},{"k":["PMF011MB PMF011MB2 PMF016MB","6","有"],"load":[1000,1050],"v":[135,136,137,138,139,140,141,142,143,null,null,null,null,null,null]}]},{"ref":"表⑩","p":17,"cap":"オーバーバランス率45%、２：１ローピング","keys":["巻上機","ロープ本数","コンペン"],"tr":[[0,10],[10,20],[20,30],[30,40],[40,50],[50,60],[60,70],[70,80],[80,90],[90,100],[100,110],[110,120],[120,130],[130,140],[140,150]],"rows":[{"k":["PMF011MB PMF011MB2 PMF016MB","3","無"],"load":[200,750],"v":[93,95,97,99,102,104,null,null,null,null,null,null,null,null,null]},{"k":["PMF011MB PMF011MB2 PMF016MB","3","有"],"load":[200,750],"v":[93,94,94,94,94,95,95,95,96,96,null,null,null,null,null]},{"k":["PMF011MB PMF011MB2 PMF016MB","4","無"],"load":[200,750],"v":[94,96,99,102,105,108,null,null,null,null,null,null,null,null,null]},{"k":["PMF011MB PMF011MB2 PMF016MB","4","有"],"load":[200,750],"v":[93,94,95,96,97,98,100,101,102,102,null,null,null,null,null]},{"k":["PMF011MB PMF011MB2 PMF016MB","3","無"],"load":[750,1000],"v":[101,103,105,107,109,111,null,null,null,null,null,null,null,null,null]},{"k":["PMF011MB PMF011MB2 PMF016MB","3","有"],"load":[750,1000],"v":[101,101,101,101,102,102,102,103,103,103,null,null,null,null,null]},{"k":["PMF011MB PMF011MB2 PMF016MB","4","無"],"load":[750,1000],"v":[101,103,106,109,112,null,null,null,null,null,null,null,null,null,null]},{"k":["PMF011MB PMF011MB2 PMF016MB","4","有"],"load":[750,1000],"v":[101,102,103,104,105,106,107,108,109,110,null,null,null,null,null]},{"k":["PMF011MB PMF011MB2 PMF016MB","5","無"],"load":[1000,1600],"v":[120,123,127,131,135,139,null,null,null,null,null,null,null,null,null]},{"k":["PMF011MB PMF011MB2 PMF016MB","5","有"],"load":[1000,1600],"v":[120,120,120,120,120,120,120,120,119,119,null,null,null,null,null]},{"k":["PMF011MB PMF011MB2 PMF016MB","6","無"],"load":[1000,1600],"v":[120,124,129,134,138,144,null,null,null,null,null,null,null,null,null]},{"k":["PMF011MB PMF011MB2 PMF016MB","6","有"],"load":[1000,1600],"v":[120,120,120,120,120,120,120,120,120,120,null,null,null,null,null]},{"k":["PMF011MB PMF011MB2 PMF016MB","5","無"],"load":[1600,1800],"v":[126,130,134,138,142,146,null,null,null,null,null,null,null,null,null]},{"k":["PMF011MB PMF011MB2 PMF016MB","5","有"],"load":[1600,1800],"v":[126,126,126,127,127,127,126,126,126,126,null,null,null,null,null]},{"k":["PMF011MB PMF011MB2 PMF016MB","6","無"],"load":[1600,1800],"v":[126,130,135,140,146,151,null,null,null,null,null,null,null,null,null]},{"k":["PMF011MB PMF011MB2 PMF016MB","6","有"],"load":[1600,1800],"v":[126,126,126,127,127,127,127,127,126,126,null,null,null,null,null]}]},{"ref":"表⑩","p":18,"cap":"オーバーバランス率50%、１：１ローピング","keys":["巻上機","ロープ本数","コンペン"],"tr":[[0,10],[10,20],[20,30],[30,40],[40,50],[50,60],[60,70],[70,80],[80,90],[90,100]],"rows":[{"k":["PMF015SR","3","無"],"load":[0,400],"v":[107,109,111,113,115,null,null,null,null,null]},{"k":["PMF015SR","3","有"],"load":[0,400],"v":[107,107,108,108,108,108,109,109,108,108]},{"k":["PMF015SR","4","無"],"load":[0,400],"v":[108,110,113,115,118,null,null,null,null,null]},{"k":["PMF015SR","4","有"],"load":[0,400],"v":[107,107,107,107,107,106,105,104,102,102]},{"k":["PMF015SR","3","無"],"load":[400,450],"v":[111,113,115,117,119,null,null,null,null,null]},{"k":["PMF015SR","3","有"],"load":[400,450],"v":[111,111,111,112,112,112,112,113,113,112]},{"k":["PMF015SR","4","無"],"load":[400,450],"v":[111,114,117,119,122,null,null,null,null,null]},{"k":["PMF015SR","4","有"],"load":[400,450],"v":[111,111,111,111,110,110,109,108,107,106]},{"k":["PMF015SR","3","無"],"load":[450,500],"v":[114,116,118,120,122,null,null,null,null,null]},{"k":["PMF015SR","3","有"],"load":[450,500],"v":[114,114,114,115,115,115,115,116,116,116]},{"k":["PMF015SR","4","無"],"load":[450,500],"v":[114,117,120,123,126,null,null,null,null,null]},{"k":["PMF015SR","4","有"],"load":[450,500],"v":[114,114,114,114,113,113,113,113,111,110]},{"k":["PMF015SR","3","無"],"load":[500,550],"v":[118,120,122,124,126,null,null,null,null,null]},{"k":["PMF015SR","3","有"],"load":[500,550],"v":[117,118,118,118,118,119,119,119,119,119]},{"k":["PMF015SR","4","無"],"load":[500,550],"v":[118,121,124,127,131,null,null,null,null,null]},{"k":["PMF015SR","4","有"],"load":[500,550],"v":[118,118,118,117,117,117,117,117,115,114]},{"k":["PMF015SR","3","無"],"load":[550,600],"v":[122,124,126,128,131,null,null,null,null,null]},{"k":["PMF015SR","3","有"],"load":[550,600],"v":[122,122,122,122,122,123,123,123,123,123]},{"k":["PMF015SR","4","無"],"load":[550,600],"v":[122,125,128,131,135,null,null,null,null,null]},{"k":["PMF015SR","4","有"],"load":[550,600],"v":[121,121,121,121,121,121,120,120,120,119]}]},{"ref":"表⑩","p":18,"cap":"オーバーバランス率50%、2：１ローピング","keys":["巻上機","ロープ本数","コンペン"],"tr":[[0,10],[10,20],[20,30],[30,40],[40,50],[50,60],[60,70],[70,80],[80,90],[90,100]],"rows":[{"k":["PMF015SR","3","無"],"load":[0,750],"v":[104,106,108,111,113,null,null,null,null,null]},{"k":["PMF015SR","3","有"],"load":[0,750],"v":[104,104,104,104,104,104,103,103,102,102]},{"k":["PMF015SR","4","無"],"load":[0,750],"v":[104,107,110,113,117,null,null,null,null,null]},{"k":["PMF015SR","4","有"],"load":[0,750],"v":[104,104,104,104,103,102,102,101,101,100]},{"k":["PMF015SR","3","無"],"load":[750,1000],"v":[114,116,118,121,123,null,null,null,null,null]},{"k":["PMF015SR","3","有"],"load":[750,1000],"v":[113,113,114,114,114,114,114,114,113,112]},{"k":["PMF015SR","4","無"],"load":[750,1000],"v":[114,117,120,124,127,null,null,null,null,null]},{"k":["PMF015SR","4","有"],"load":[750,1000],"v":[113,113,114,114,114,113,113,112,111,111]}]},{"ref":"表⑩","p":18,"cap":"オーバーバランス率45%、１：１ローピング","keys":["巻上機","ロープ本数","コンペン"],"tr":[[0,10],[10,20],[20,30],[30,40],[40,50],[50,60],[60,70],[70,80],[80,90],[90,100]],"rows":[{"k":["PMF015SR","3","無"],"load":[0,400],"v":[102,103,105,107,109,null,null,null,null,null]},{"k":["PMF015SR","3","有"],"load":[0,400],"v":[102,102,102,102,102,103,103,103,103,103]},{"k":["PMF015SR","4","無"],"load":[0,400],"v":[102,104,107,110,113,null,null,null,null,null]},{"k":["PMF015SR","4","有"],"load":[0,400],"v":[101,101,101,101,101,101,101,100,98,98]},{"k":["PMF015SR","3","無"],"load":[400,450],"v":[104,106,108,110,112,null,null,null,null,null]},{"k":["PMF015SR","3","有"],"load":[400,450],"v":[104,104,104,105,105,105,105,105,105,105]},{"k":["PMF015SR","4","無"],"load":[400,450],"v":[104,107,110,113,116,null,null,null,null,null]},{"k":["PMF015SR","4","有"],"load":[400,450],"v":[104,104,104,103,103,103,103,103,102,102]},{"k":["PMF015SR","3","無"],"load":[450,500],"v":[108,109,111,114,116,null,null,null,null,null]},{"k":["PMF015SR","3","有"],"load":[450,500],"v":[107,107,108,108,108,108,108,109,108,108]},{"k":["PMF015SR","4","無"],"load":[450,500],"v":[108,110,113,116,120,null,null,null,null,null]},{"k":["PMF015SR","4","有"],"load":[450,500],"v":[107,107,107,107,106,106,106,106,105,105]},{"k":["PMF015SR","3","無"],"load":[500,550],"v":[111,113,115,117,120,null,null,null,null,null]},{"k":["PMF015SR","3","有"],"load":[500,550],"v":[111,111,111,111,112,112,112,112,112,112]},{"k":["PMF015SR","4","無"],"load":[500,550],"v":[111,114,117,120,124,null,null,null,null,null]},{"k":["PMF015SR","4","有"],"load":[500,550],"v":[110,110,110,110,109,109,109,109,108,108]},{"k":["PMF015SR","3","無"],"load":[550,600],"v":[115,117,119,121,124,null,null,null,null,null]},{"k":["PMF015SR","3","有"],"load":[550,600],"v":[115,115,115,115,115,115,115,116,115,115]},{"k":["PMF015SR","4","無"],"load":[550,600],"v":[115,118,121,124,128,null,null,null,null,null]},{"k":["PMF015SR","4","有"],"load":[550,600],"v":[114,114,114,113,113,113,113,112,112,111]}]},{"ref":"表⑩","p":19,"cap":"オーバーバランス率45%、１：１ローピング","keys":["巻上機","ロープ本数","コンペン"],"tr":[[0,10],[10,20],[20,30],[30,40],[40,50],[50,60],[60,70],[70,80],[80,90],[90,100]],"rows":[{"k":["PMF020MB PMF027MB","6","無"],"load":[0,1150],"v":[125,128,131,135,139,142,146,150,null,null]},{"k":["PMF020MB PMF027MB","6","有"],"load":[0,1150],"v":[125,126,126,127,127,128,129,130,130,131]},{"k":["PMF020MB PMF027MB","7","無"],"load":[0,1150],"v":[125,129,133,137,141,146,151,null,null,null]},{"k":["PMF020MB PMF027MB","7","有"],"load":[0,1150],"v":[125,126,127,129,130,131,133,134,135,136]},{"k":["PMF020MB PMF027MB","8","無"],"load":[0,1150],"v":[125,129,134,139,144,150,null,null,null,null]},{"k":["PMF020MB PMF027MB","8","有"],"load":[0,1150],"v":[125,126,127,128,129,130,131,132,133,134]},{"k":["PMF020MB PMF027MB","6","無"],"load":[1150,1350],"v":[135,138,142,146,150,null,null,null,null,null]},{"k":["PMF020MB PMF027MB","6","有"],"load":[1150,1350],"v":[135,135,136,137,138,138,139,140,140,141]},{"k":["PMF020MB PMF027MB","7","無"],"load":[1150,1350],"v":[135,139,144,147,null,null,null,null,null,null]},{"k":["PMF020MB PMF027MB","7","有"],"load":[1150,1350],"v":[135,136,138,139,140,142,143,145,146,147]},{"k":["PMF020MB PMF027MB","8","無"],"load":[1150,1350],"v":[135,140,145,null,null,null,null,null,null,null]},{"k":["PMF020MB PMF027MB","8","有"],"load":[1150,1350],"v":[135,136,137,138,139,140,142,143,144,145]}]},{"ref":"表⑫","p":22,"cap":"規格形（AXIEZ） オーバーバランス率45%","keys":["コンペン"],"tr":[[0,10],[10,20],[20,30],[30,40],[40,50],[50,60],[60,70],[70,80]],"rows":[{"k":["無"],"load":[0,450],"v":[85,87,90,93,96,null,null,null]},{"k":["有"],"load":[0,450],"v":[84,85,87,88,89,90,91,93]},{"k":["無"],"load":[450,600],"v":[95,98,101,104,108,null,null,null]},{"k":["有"],"load":[450,600],"v":[95,96,97,98,100,101,102,103]},{"k":["無"],"load":[600,750],"v":[86,88,90,91,93,null,null,null]},{"k":["有"],"load":[600,750],"v":[86,87,87,88,88,89,90,90]},{"k":["無"],"load":[750,900],"v":[94,96,99,102,104,null,null,null]},{"k":["有"],"load":[750,900],"v":[93,93,93,93,93,93,93,93]},{"k":["無"],"load":[900,1000],"v":[100,102,105,105,110,null,null,null]},{"k":["有"],"load":[900,1000],"v":[99,99,98,98,98,98,98,98]}]},{"ref":"表⑬","p":24,"cap":"規格形（ELEPAQ-i）","keys":["巻上機","ロープ本数","コンペン"],"tr":[[0,10],[10,20],[20,30],[30,40],[40,50],[50,60],[60,70],[70,80]],"rows":[{"k":["PMF3P7S PMF6P5S","3","無"],"load":[0,450],"v":[88,91,94,97,100,null,null,null]},{"k":["PMF3P7S PMF6P5S","3","有"],"load":[0,450],"v":[88,89,90,92,93,94,95,97]},{"k":["PMF3P7S PMF6P5S","3","無"],"load":[450,600],"v":[101,104,107,111,114,null,null,null]},{"k":["PMF3P7S PMF6P5S","3","有"],"load":[450,600],"v":[101,102,103,104,105,107,108,109]},{"k":["PMF011S","3","無"],"load":[600,750],"v":[91,92,94,96,98,null,null,null]},{"k":["PMF011S","3","有"],"load":[600,750],"v":[90,91,91,92,93,93,94,95]},{"k":["PMF011S","4","無"],"load":[600,750],"v":[90,93,95,98,101,null,null,null]},{"k":["PMF011S","4","有"],"load":[600,750],"v":[90,90,90,90,90,90,90,90]},{"k":["PMF011S","3","無"],"load":[750,900],"v":[100,101,103,105,107,null,null,null]},{"k":["PMF011S","3","有"],"load":[750,900],"v":[100,100,100,101,101,102,103,103]},{"k":["PMF011S","4","無"],"load":[750,900],"v":[100,102,105,108,110,null,null,null]},{"k":["PMF011S","4","有"],"load":[750,900],"v":[99,99,98,98,98,98,98,98]},{"k":["PMF011S","3","無"],"load":[900,1000],"v":[107,109,110,112,114,null,null,null]},{"k":["PMF011S","3","有"],"load":[900,1000],"v":[107,107,107,108,108,109,109,110]},{"k":["PMF011S","4","無"],"load":[900,1000],"v":[107,109,112,115,118,null,null,null]},{"k":["PMF011S","4","有"],"load":[900,1000],"v":[106,105,105,104,104,104,104,104]}]},{"ref":"表⑭","p":26,"cap":"規格形（ELEPAQ）","keys":["巻上機","ロープ本数","コンペン"],"tr":[[0,10],[10,20],[20,30],[30,40]],"rows":[{"k":["PML-0028A PML-0037A,B,C PML-0065A,B","3","無"],"load":[0,450],"v":[103,107,112,118]},{"k":["PML-0028A PML-0037A,B,C PML-0065A,B","3","無"],"load":[450,600],"v":[123,128,135,142]},{"k":["PML-0046A PML-0062A,B PML-0110A,B","3","無"],"load":[600,750],"v":[103,106,109,112]},{"k":["PML-0046A PML-0062A,B PML-0110A,B","4","無"],"load":[750,900],"v":[116,120,124,129]},{"k":["PML-0046A PML-0062A,B PML-0110A,B","4","無"],"load":[900,1000],"v":[123,127,132,138]}]},{"ref":"表⑮","p":28,"cap":"オーバーバランス率50%、２：１ローピング","keys":["巻上機","ロープ本数","コンペン"],"tr":[[0,10],[10,20],[20,30],[30,40],[40,50],[50,60],[60,70],[70,80],[80,90],[90,100],[100,110],[110,120],[120,130],[130,140],[140,150]],"rows":[{"k":["PMF021MM","4","有"],"load":[0,750],"v":[109,110,110,111,112,112,113,114,114,115,115,116,117,118,119]},{"k":["PMF021MM","5","有"],"load":[0,750],"v":[108,110,110,111,111,112,113,114,114,115,116,117,117,118,119]},{"k":["PMF021MM","6","有"],"load":[0,750],"v":[108,110,110,111,111,112,113,114,115,115,116,117,118,119,120]},{"k":["PMF021MM","4","有"],"load":[750,900],"v":[116,116,117,118,118,119,120,121,122,122,123,124,124,125,126]},{"k":["PMF021MM","5","有"],"load":[750,900],"v":[116,116,117,118,118,119,120,121,122,122,123,124,125,126,127]},{"k":["PMF021MM","6","有"],"load":[750,900],"v":[116,116,117,118,118,119,120,121,122,123,124,125,126,127,128]},{"k":["PMF021MM","4","有"],"load":[900,1000],"v":[121,121,122,122,123,123,124,125,125,126,126,127,128,129,129]},{"k":["PMF021MM","5","有"],"load":[900,1000],"v":[121,121,122,123,123,124,125,126,127,127,128,129,130,132,133]},{"k":["PMF021MM","6","有"],"load":[900,1000],"v":[120,121,122,123,123,124,125,126,127,128,129,130,131,133,134]},{"k":["PMF021MM","5","有"],"load":[1000,1150],"v":[128,128,129,130,131,132,133,134,135,136,137,138,139,140,141]},{"k":["PMF021MM","6","有"],"load":[1000,1150],"v":[128,128,129,130,131,133,134,135,136,137,138,140,141,142,144]},{"k":["PMF021MM","6","有"],"load":[1150,1350],"v":[138,139,140,141,142,144,145,146,147,148,150,151,153,154,156]}]},{"ref":"表⑲","p":32,"cap":"","keys":[],"cols":["制動距離基準値"],"rows":[{"k":[],"load":[0,300],"v":[108],"ex":1},{"k":[],"load":[300,320],"v":[117],"ex":1}]},{"ref":"表21","p":35,"cap":"","keys":["巻上機","ロープ本数","コンペン"],"tr":[[0,10],[10,20],[20,30],[30,40],[40,50],[50,60],[60,70],[70,80]],"rows":[{"k":["MA3P7G2 MA6P5G2","3","無"],"load":[0,450],"v":[105,107,109,112,null,null,null,null],"ex":1},{"k":["MA3P7G2 MA6P5G2","3","有"],"load":[0,450],"v":[104,104,104,103,103,103,null,null],"ex":1},{"k":["MA3P7G2 MA6P5G2","4","無"],"load":[0,450],"v":[105,108,112,115,null,null,null,null],"ex":1},{"k":["MA3P7G2 MA6P5G2","4","有"],"load":[0,450],"v":[105,105,106,107,108,108,109,110],"ex":1},{"k":["MA3P7G2 MA6P5G2","3","無"],"load":[450,500],"v":[109,111,114,116,null,null,null,null],"ex":1},{"k":["MA3P7G2 MA6P5G2","3","有"],"load":[450,500],"v":[108,108,108,108,107,107,null,null],"ex":1},{"k":["MA3P7G2 MA6P5G2","4","無"],"load":[450,500],"v":[109,112,116,120,null,null,null,null],"ex":1},{"k":["MA3P7G2 MA6P5G2","4","有"],"load":[450,500],"v":[109,109,110,111,112,112,113,114],"ex":1},{"k":["MA3P7G2 MA6P5G2","3","無"],"load":[500,600],"v":[118,120,123,null,null,null,null,null],"ex":1},{"k":["MA3P7G2 MA6P5G2","3","有"],"load":[500,600],"v":[117,117,116,116,116,null,null,null],"ex":1},{"k":["MA3P7G2 MA6P5G2","4","無"],"load":[500,600],"v":[118,121,null,null,null,null,null,null],"ex":1},{"k":["MA3P7G2 MA6P5G2","4","有"],"load":[500,600],"v":[118,118,119,120,120,121,122,123],"ex":1},{"k":["MA011G2","3","無"],"load":[500,600],"v":[115,117,120,122,null,null,null,null],"ex":1},{"k":["MA011G2","3","有"],"load":[500,600],"v":[115,115,114,114,114,null,null,null],"ex":1},{"k":["MA011G2","4","無"],"load":[500,600],"v":[115,118,122,126,null,null,null,null],"ex":1},{"k":["MA011G2","4","有"],"load":[500,600],"v":[115,116,117,117,118,119,120,121],"ex":1},{"k":["MA011G2","4","無"],"load":[600,750],"v":[128,132,136,140,null,null,null,null],"ex":1},{"k":["MA011G2","4","有"],"load":[600,750],"v":[128,129,130,130,131,132,null,null],"ex":1},{"k":["MA011G2","5","無"],"load":[600,750],"v":[128,133,138,144,null,null,null,null],"ex":1},{"k":["MA011G2","5","有"],"load":[600,750],"v":[128,130,132,134,136,138,140,142],"ex":1},{"k":["MA011G2","6","無"],"load":[600,750],"v":[128,134,141,147,null,null,null,null],"ex":1},{"k":["MA011G2","6","有"],"load":[600,750],"v":[128,129,131,132,133,135,136,138],"ex":1},{"k":["MA011G2","4","無"],"load":[750,850],"v":[138,142,146,150,null,null,null,null],"ex":1},{"k":["MA011G2","4","有"],"load":[750,850],"v":[137,138,139,140,null,null,null,null],"ex":1},{"k":["MA011G2","5","無"],"load":[750,850],"v":[138,143,148,154,null,null,null,null],"ex":1},{"k":["MA011G2","5","有"],"load":[750,850],"v":[137,139,142,144,146,148,null,null],"ex":1},{"k":["MA011G2","6","無"],"load":[750,850],"v":[138,144,151,159,null,null,null,null],"ex":1},{"k":["MA011G2","6","有"],"load":[750,850],"v":[137,139,140,142,143,145,146,148],"ex":1},{"k":["MA011G2","4","無"],"load":[850,900],"v":[143,147,151,156,null,null,null,null],"ex":1},{"k":["MA011G2","5","無"],"load":[850,900],"v":[143,148,154,160,null,null,null,null],"ex":1},{"k":["MA011G2","5","有"],"load":[850,900],"v":[143,144,147,149,151,154,null,null],"ex":1},{"k":["MA011G2","6","無"],"load":[850,900],"v":[143,149,157,null,null,null,null,null],"ex":1},{"k":["MA011G2","6","有"],"load":[850,900],"v":[142,144,145,147,148,150,152,153],"ex":1},{"k":["MA011G2","5","無"],"load":[900,1000],"v":[154,159,null,null,null,null,null,null],"ex":1},{"k":["MA011G2","5","有"],"load":[900,1000],"v":[153,155,158,160,163,165,null,null],"ex":1},{"k":["MA011G2","6","無"],"load":[900,1000],"v":[154,161,null,null,null,null,null,null],"ex":1},{"k":["MA011G2","6","有"],"load":[900,1000],"v":[153,155,156,158,159,161,163,165],"ex":1}]},{"ref":"表22","p":37,"cap":"オーバーバランス率45%","keys":["巻上機","ロープ本数","コンペン"],"tr":[[0,10],[10,20],[20,30],[30,40],[40,50],[50,60],[60,70],[70,80]],"rows":[{"k":["PMF3P7S PMF6P5S","3","無"],"load":[0,450],"v":[92,95,99,103,108,null,null,null]},{"k":["PMF3P7S PMF6P5S","3","有"],"load":[0,450],"v":[92,93,95,97,98,100,102,104]},{"k":["PMF011S","3","無"],"load":[0,450],"v":[78,80,82,84,86,null,null,null]},{"k":["PMF011S","3","有"],"load":[0,450],"v":[78,78,79,80,81,82,83,84]},{"k":["PMF011S","4","無"],"load":[0,450],"v":[78,80,83,86,89,null,null,null]},{"k":["PMF011S","4","有"],"load":[0,450],"v":[78,79,81,83,84,86,88,90]},{"k":["PMF3P7S PMF6P5S","3","無"],"load":[450,600],"v":[105,109,114,119,124,null,null,null]},{"k":["PMF3P7S PMF6P5S","3","有"],"load":[450,600],"v":[105,107,109,110,112,114,116,119]},{"k":["PMF011S","3","無"],"load":[450,600],"v":[85,87,89,91,93,null,null,null]},{"k":["PMF011S","3","有"],"load":[450,600],"v":[85,85,86,87,88,89,90,91]},{"k":["PMF011S","4","無"],"load":[450,600],"v":[85,88,91,94,97,null,null,null]},{"k":["PMF011S","4","有"],"load":[450,600],"v":[85,86,88,90,92,94,96,97]},{"k":["PMF011S","3","無"],"load":[600,750],"v":[92,95,97,99,102,null,null,null]},{"k":["PMF011S","3","有"],"load":[600,750],"v":[92,93,94,95,96,97,98,99]},{"k":["PMF011S","4","無"],"load":[600,750],"v":[93,95,99,102,106,null,null,null]},{"k":["PMF011S","4","有"],"load":[600,750],"v":[92,94,96,98,100,102,104,106]},{"k":["PMF011S","3","無"],"load":[750,900],"v":[101,103,106,108,111,null,null,null]},{"k":["PMF011S","3","有"],"load":[750,900],"v":[100,99,98,98,97,96,96,95]},{"k":["PMF011S","4","無"],"load":[750,900],"v":[101,104,108,112,116,null,null,null]},{"k":["PMF011S","4","有"],"load":[750,900],"v":[101,101,101,101,101,102,102,102]},{"k":["PMF011S","3","無"],"load":[900,1000],"v":[107,110,112,115,118,null,null,null]},{"k":["PMF011S","3","有"],"load":[900,1000],"v":[106,105,104,103,103,102,101,101]},{"k":["PMF011S","4","無"],"load":[900,1000],"v":[107,111,114,119,123,null,null,null]},{"k":["PMF011S","4","有"],"load":[900,1000],"v":[107,107,107,107,107,108,108,108]}]},{"ref":"表24","p":40,"cap":"オーバーバランス率50%、１：１ローピング","keys":["巻上機","ロープ本数","コンペン"],"tr":[[0,10],[10,20],[20,30],[30,40],[40,50],[50,60],[60,70],[70,80],[80,90],[90,100],[100,110],[110,120],[120,130],[130,140],[140,150]],"rows":[{"k":["PMF011MB PMF011MB2 PMF016MB","4","無"],"load":[200,750],"v":[130,133,136,139,143,146,150,154,null,null,null,null,null,null,null]},{"k":["PMF011MB PMF011MB2 PMF016MB","4","有"],"load":[200,750],"v":[129,128,127,127,126,125,124,123,121,119,118,117,116,114,113]},{"k":["PMF011MB PMF011MB2 PMF016MB","5","無"],"load":[200,750],"v":[130,134,138,142,147,152,157,162,null,null,null,null,null,null,null]},{"k":["PMF011MB PMF011MB2 PMF016MB","5","有"],"load":[200,750],"v":[130,130,130,130,130,130,130,131,130,130,129,129,128,128,128]},{"k":["PMF020MB PMF027MB","6","無"],"load":[200,750],"v":[117,120,124,127,131,135,139,143,null,null,null,null,null,null,null]},{"k":["PMF020MB PMF027MB","6","有"],"load":[200,750],"v":[117,118,118,119,120,121,121,122,123,123,124,125,125,126,126]},{"k":["PMF011MB PMF011MB2 PMF016MB","5","無"],"load":[750,900],"v":[143,147,152,157,162,168,174,180,null,null,null,null,null,null,null]},{"k":["PMF011MB PMF011MB2 PMF016MB","5","有"],"load":[750,900],"v":[143,143,143,143,143,143,143,143,143,143,143,142,142,142,141]},{"k":["PMF011MB PMF011MB2 PMF016MB","6","無"],"load":[750,900],"v":[143,148,154,161,168,175,182,null,null,null,null,null,null,null,null]},{"k":["PMF011MB PMF011MB2 PMF016MB","6","有"],"load":[750,900],"v":[143,144,145,146,147,148,149,151,152,152,154,155,156,157,158]},{"k":["PMF020MB PMF027MB","6","無"],"load":[750,900],"v":[126,129,133,137,141,145,149,154,null,null,null,null,null,null,null]},{"k":["PMF020MB PMF027MB","6","有"],"load":[750,900],"v":[126,126,127,128,129,129,130,131,132,132,133,134,135,135,136]},{"k":["PMF020MB PMF027MB","7","無"],"load":[750,900],"v":[126,130,134,139,144,149,155,160,null,null,null,null,null,null,null]},{"k":["PMF020MB PMF027MB","7","有"],"load":[750,900],"v":[126,127,128,130,131,133,134,136,137,139,140,142,143,145,147]},{"k":["PMF011MB PMF011MB2 PMF016MB","5","無"],"load":[900,1000],"v":[153,157,163,168,174,null,null,null,null,null,null,null,null,null,null]},{"k":["PMF011MB PMF011MB2 PMF016MB","5","有"],"load":[900,1000],"v":[152,152,152,152,152,152,152,153,152,152,152,152,152,152,151]},{"k":["PMF011MB PMF011MB2 PMF016MB","6","無"],"load":[900,1000],"v":[153,159,165,173,null,null,null,null,null,null,null,null,null,null,null]},{"k":["PMF011MB PMF011MB2 PMF016MB","6","有"],"load":[900,1000],"v":[152,154,155,156,157,158,160,161,162,163,164,165,166,168,169]},{"k":["PMF011MB PMF011MB2 PMF016MB","5","無"],"load":[1000,1050],"v":[158,163,169,175,181,null,null,null,null,null,null,null,null,null,null]},{"k":["PMF011MB PMF011MB2 PMF016MB","5","有"],"load":[1000,1050],"v":[158,158,158,158,158,158,158,158,157,157,157,157,157,157,157]},{"k":["PMF011MB PMF011MB2 PMF016MB","6","無"],"load":[1000,1050],"v":[158,164,172,179,null,null,null,null,null,null,null,null,null,null,null]},{"k":["PMF011MB PMF011MB2 PMF016MB","6","有"],"load":[1000,1050],"v":[158,159,160,161,163,164,165,167,168,169,170,171,172,174,175]},{"k":["PMF020MB PMF027MB","6","無"],"load":[900,1050],"v":[135,139,143,147,152,157,162,167,null,null,null,null,null,null,null]},{"k":["PMF020MB PMF027MB","6","有"],"load":[900,1050],"v":[135,136,137,138,138,139,140,141,142,142,143,144,145,146,146]},{"k":["PMF020MB PMF027MB","7","無"],"load":[900,1050],"v":[136,140,145,150,156,161,167,null,null,null,null,null,null,null,null]},{"k":["PMF020MB PMF027MB","7","有"],"load":[900,1050],"v":[135,137,138,140,141,143,145,146,148,149,151,153,155,156,158]},{"k":["PMF020MB PMF027MB","6","無"],"load":[1050,1150],"v":[142,146,151,155,160,165,171,176,null,null,null,null,null,null,null]},{"k":["PMF020MB PMF027MB","6","有"],"load":[1050,1150],"v":[142,143,144,145,145,146,147,148,149,149,150,151,152,153,154]},{"k":["PMF020MB PMF027MB","7","無"],"load":[1050,1150],"v":[142,147,152,158,164,170,177,184,null,null,null,null,null,null,null]},{"k":["PMF020MB PMF027MB","7","有"],"load":[1050,1150],"v":[142,144,145,147,149,150,152,154,156,157,159,161,163,165,167]},{"k":["PMF020MB PMF027MB","8","無"],"load":[1050,1150],"v":[143,148,154,161,168,175,184,null,null,null,null,null,null,null,null]},{"k":["PMF020MB PMF027MB","8","有"],"load":[1050,1150],"v":[142,143,145,146,147,149,150,152,153,154,156,157,158,160,161]},{"k":["PMF020MB PMF027MB","6","無"],"load":[1150,1350],"v":[157,162,167,173,178,184,null,null,null,null,null,null,null,null,null]},{"k":["PMF020MB PMF027MB","6","有"],"load":[1150,1350],"v":[157,158,159,160,161,162,163,164,165,165,166,167,168,169,170]},{"k":["PMF020MB PMF027MB","7","無"],"load":[1150,1350],"v":[157,163,169,176,183,null,null,null,null,null,null,null,null,null,null]},{"k":["PMF020MB PMF027MB","7","有"],"load":[1150,1350],"v":[157,159,161,163,165,167,169,171,173,174,176,179,181,183,null]},{"k":["PMF020MB PMF027MB","8","無"],"load":[1150,1350],"v":[158,164,171,179,null,null,null,null,null,null,null,null,null,null,null]},{"k":["PMF020MB PMF027MB","8","有"],"load":[1150,1350],"v":[157,158,160,161,163,164,166,167,169,170,171,173,174,176,177]}]},{"ref":"表24","p":41,"cap":"オーバーバランス率50%、２：１ローピング","keys":["巻上機","ロープ本数","コンペン"],"tr":[[0,10],[10,20],[20,30],[30,40],[40,50],[50,60],[60,70],[70,80],[80,90],[90,100],[100,110],[110,120],[120,130],[130,140],[140,150]],"rows":[{"k":["PMF011MB PMF011MB2 PMF016MB","3","無"],"load":[200,750],"v":[99,101,104,106,108,111,null,null,null,null,null,null,null,null,null]},{"k":["PMF011MB PMF011MB2 PMF016MB","3","有"],"load":[200,750],"v":[99,99,100,100,100,101,101,101,102,102,null,null,null,null,null]},{"k":["PMF011MB PMF011MB2 PMF016MB","4","無"],"load":[200,750],"v":[99,102,105,109,null,null,null,null,null,null,null,null,null,null,null]},{"k":["PMF011MB PMF011MB2 PMF016MB","4","有"],"load":[200,750],"v":[99,100,101,103,104,105,106,107,109,110,null,null,null,null,null]},{"k":["PMF011MB PMF011MB2 PMF016MB","3","無"],"load":[750,1000],"v":[109,111,113,116,118,null,null,null,null,null,null,null,null,null,null]},{"k":["PMF011MB PMF011MB2 PMF016MB","3","有"],"load":[750,1000],"v":[108,109,109,109,110,110,110,111,111,111,null,null,null,null,null]},{"k":["PMF011MB PMF011MB2 PMF016MB","4","無"],"load":[750,1000],"v":[109,112,115,118,null,null,null,null,null,null,null,null,null,null,null]},{"k":["PMF011MB PMF011MB2 PMF016MB","4","有"],"load":[750,1000],"v":[108,110,111,112,113,115,116,117,118,119,null,null,null,null,null]},{"k":["PMF011MB PMF011MB2 PMF016MB","5","無"],"load":[1000,1600],"v":[135,139,144,149,154,160,null,null,null,null,null,null,null,null,null]},{"k":["PMF011MB PMF011MB2 PMF016MB","5","有"],"load":[1000,1600],"v":[135,135,135,136,136,135,135,135,134,134,null,null,null,null,null]},{"k":["PMF011MB PMF011MB2 PMF016MB","6","無"],"load":[1000,1600],"v":[135,140,146,152,159,166,null,null,null,null,null,null,null,null,null]},{"k":["PMF011MB PMF011MB2 PMF016MB","6","有"],"load":[1000,1600],"v":[135,135,136,136,136,135,135,135,135,135,null,null,null,null,null]},{"k":["PMF020MB PMF027MB","6","無"],"load":[1000,1600],"v":[121,124,129,133,136,141,146,150,null,null,null,null,null,null,null]},{"k":["PMF020MB PMF027MB","6","有"],"load":[1000,1600],"v":[121,121,120,120,120,120,119,119,119,119,119,119,119,118,118]},{"k":["PMF011MB PMF011MB2 PMF016MB","5","無"],"load":[1600,1800],"v":[144,148,154,159,165,null,null,null,null,null,null,null,null,null,null]},{"k":["PMF011MB PMF011MB2 PMF016MB","5","有"],"load":[1600,1800],"v":[143,144,144,144,145,145,144,144,144,144,null,null,null,null,null]},{"k":["PMF011MB PMF011MB2 PMF016MB","6","無"],"load":[1600,1800],"v":[144,150,156,163,null,null,null,null,null,null,null,null,null,null,null]},{"k":["PMF011MB PMF011MB2 PMF016MB","6","有"],"load":[1600,1800],"v":[143,144,144,145,145,145,145,145,144,144,null,null,null,null,null]},{"k":["PMF020MB PMF027MB","6","無"],"load":[1600,1800],"v":[127,131,135,139,144,148,153,null,null,null,null,null,null,null,null]},{"k":["PMF020MB PMF027MB","6","有"],"load":[1600,1800],"v":[127,127,127,126,126,126,126,126,125,125,125,125,125,125,125]},{"k":["PMF020MB PMF027MB","7","無"],"load":[1600,1800],"v":[127,131,137,142,147,153,null,null,null,null,null,null,null,null,null]},{"k":["PMF020MB PMF027MB","7","有"],"load":[1600,1800],"v":[128,128,129,129,130,130,131,131,132,132,133,134,134,135,136]},{"k":["PMF020MB PMF027MB","6","無"],"load":[1800,2000],"v":[134,138,142,146,151,156,161,166,null,null,null,null,null,null,null]},{"k":["PMF020MB PMF027MB","6","有"],"load":[1800,2000],"v":[134,134,133,133,133,133,132,132,132,132,132,132,132,132,132]},{"k":["PMF020MB PMF027MB","6","無"],"load":[2000,2200],"v":[140,144,149,153,159,164,null,null,null,null,null,null,null,null,null]},{"k":["PMF020MB PMF027MB","6","有"],"load":[2000,2200],"v":[140,140,140,140,140,140,140,139,139,139,139,139,139,139,139]},{"k":["PMF020MB PMF027MB","6","無"],"load":[2200,2500],"v":[151,155,160,165,171,null,null,null,null,null,null,null,null,null,null]},{"k":["PMF020MB PMF027MB","6","有"],"load":[2200,2500],"v":[150,150,151,151,151,151,151,151,150,150,150,150,150,150,150]},{"k":["PMF020MB PMF027MB","7","無"],"load":[2200,2500],"v":[151,156,162,168,175,null,null,null,null,null,null,null,null,null,null]},{"k":["PMF020MB PMF027MB","7","有"],"load":[2200,2500],"v":[148,149,150,151,152,154,155,156,157,158,159,160,161,163,164]}]},{"ref":"表24","p":42,"cap":"オーバーバランス率45%、１：１ローピング","keys":["巻上機","ロープ本数","コンペン"],"tr":[[0,10],[10,20],[20,30],[30,40],[40,50],[50,60],[60,70],[70,80],[80,90],[90,100],[100,110],[110,120],[120,130],[130,140],[140,150]],"rows":[{"k":["PMF011MB PMF011MB2 PMF016MB","4","無"],"load":[200,750],"v":[123,126,129,132,135,138,142,145,null,null,null,null,null,null,null]},{"k":["PMF011MB PMF011MB2 PMF016MB","4","有"],"load":[200,750],"v":[122,122,121,120,120,118,117,115,113,112,111,110,109,108,107]},{"k":["PMF011MB PMF011MB2 PMF016MB","5","無"],"load":[200,750],"v":[124,127,131,135,139,143,148,153,null,null,null,null,null,null,null]},{"k":["PMF011MB PMF011MB2 PMF016MB","5","有"],"load":[200,750],"v":[123,123,123,124,124,124,124,123,122,122,121,121,121,120,120]},{"k":["PMF011MB PMF011MB2 PMF016MB","5","無"],"load":[750,900],"v":[134,138,142,147,152,157,null,null,null,null,null,null,null,null,null]},{"k":["PMF011MB PMF011MB2 PMF016MB","5","有"],"load":[750,900],"v":[134,134,134,134,134,134,134,134,134,133,133,132,132,132,132]},{"k":["PMF011MB PMF011MB2 PMF016MB","6","無"],"load":[750,900],"v":[134,139,144,150,156,null,null,null,null,null,null,null,null,null,null]},{"k":["PMF011MB PMF011MB2 PMF016MB","6","有"],"load":[750,900],"v":[134,135,136,137,138,139,140,141,142,143,144,145,146,147,147]},{"k":["PMF011MB PMF011MB2 PMF016MB","5","無"],"load":[900,1000],"v":[142,146,151,null,null,null,null,null,null,null,null,null,null,null,null]},{"k":["PMF011MB PMF011MB2 PMF016MB","5","有"],"load":[900,1000],"v":[141,141,141,141,141,142,142,142,141,141,141,141,140,140,140]},{"k":["PMF011MB PMF011MB2 PMF016MB","6","無"],"load":[900,1000],"v":[142,147,153,null,null,null,null,null,null,null,null,null,null,null,null]},{"k":["PMF011MB PMF011MB2 PMF016MB","6","有"],"load":[900,1000],"v":[141,142,143,145,146,147,148,149,150,151,null,null,null,null,null]},{"k":["PMF011MB PMF011MB2 PMF016MB","5","無"],"load":[1000,1050],"v":[146,150,155,null,null,null,null,null,null,null,null,null,null,null,null]},{"k":["PMF011MB PMF011MB2 PMF016MB","5","有"],"load":[1000,1050],"v":[146,146,146,146,146,146,146,146,145,145,145,145,145,144,144]},{"k":["PMF011MB PMF011MB2 PMF016MB","6","無"],"load":[1000,1050],"v":[146,152,158,null,null,null,null,null,null,null,null,null,null,null,null]},{"k":["PMF011MB PMF011MB2 PMF016MB","6","有"],"load":[1000,1050],"v":[146,147,148,149,150,151,152,154,155,null,null,null,null,null,null]}]},{"ref":"表24","p":42,"cap":"オーバーバランス率45%、２：１ローピング","keys":["巻上機","ロープ本数","コンペン"],"tr":[[0,10],[10,20],[20,30],[30,40],[40,50],[50,60],[60,70],[70,80],[80,90],[90,100],[100,110],[110,120],[120,130],[130,140],[140,150]],"rows":[{"k":["PMF011MB PMF011MB2 PMF016MB","3","無"],"load":[200,750],"v":[96,98,100,103,105,107,null,null,null,null,null,null,null,null,null]},{"k":["PMF011MB PMF011MB2 PMF016MB","3","有"],"load":[200,750],"v":[96,96,96,97,97,97,98,98,99,99,null,null,null,null,null]},{"k":["PMF011MB PMF011MB2 PMF016MB","4","無"],"load":[200,750],"v":[96,99,102,105,108,112,null,null,null,null,null,null,null,null,null]},{"k":["PMF011MB PMF011MB2 PMF016MB","4","有"],"load":[200,750],"v":[96,97,98,99,100,102,103,104,105,106,null,null,null,null,null]},{"k":["PMF011MB PMF011MB2 PMF016MB","3","無"],"load":[750,1000],"v":[104,106,109,111,113,116,null,null,null,null,null,null,null,null,null]},{"k":["PMF011MB PMF011MB2 PMF016MB","3","有"],"load":[750,1000],"v":[104,104,105,105,105,106,106,106,107,107,null,null,null,null,null]},{"k":["PMF011MB PMF011MB2 PMF016MB","4","無"],"load":[750,1000],"v":[104,107,110,114,117,null,null,null,null,null,null,null,null,null,null]},{"k":["PMF011MB PMF011MB2 PMF016MB","4","有"],"load":[750,1000],"v":[104,105,106,108,109,110,111,112,114,115,null,null,null,null,null]},{"k":["PMF011MB PMF011MB2 PMF016MB","5","無"],"load":[1000,1600],"v":[128,132,136,141,146,151,null,null,null,null,null,null,null,null,null]},{"k":["PMF011MB PMF011MB2 PMF016MB","5","有"],"load":[1000,1600],"v":[128,128,128,127,127,127,127,126,126,126,null,null,null,null,null]},{"k":["PMF011MB PMF011MB2 PMF016MB","6","無"],"load":[1000,1600],"v":[128,133,138,144,150,156,null,null,null,null,null,null,null,null,null]},{"k":["PMF011MB PMF011MB2 PMF016MB","6","有"],"load":[1000,1600],"v":[128,128,127,127,127,127,127,127,126,126,null,null,null,null,null]},{"k":["PMF011MB PMF011MB2 PMF016MB","5","無"],"load":[1600,1800],"v":[135,139,144,149,154,159,null,null,null,null,null,null,null,null,null]},{"k":["PMF011MB PMF011MB2 PMF016MB","5","有"],"load":[1600,1800],"v":[134,135,135,135,135,135,134,134,134,134,null,null,null,null,null]},{"k":["PMF011MB PMF011MB2 PMF016MB","6","無"],"load":[1600,1800],"v":[135,140,146,152,158,165,null,null,null,null,null,null,null,null,null]},{"k":["PMF011MB PMF011MB2 PMF016MB","6","有"],"load":[1600,1800],"v":[134,135,135,135,135,135,135,135,134,134,null,null,null,null,null]}]},{"ref":"表24","p":43,"cap":"オーバーバランス率50%、１：１ローピング","keys":["巻上機","ロープ本数","コンペン"],"tr":[[0,10],[10,20],[20,30],[30,40],[40,50],[50,60],[60,70],[70,80],[80,90],[90,100]],"rows":[{"k":["PMF015SR","3","無"],"load":[0,400],"v":[110,112,114,116,119,null,null,null,null,null]},{"k":["PMF015SR","3","有"],"load":[0,400],"v":[110,110,110,110,111,111,111,111,111,111]},{"k":["PMF015SR","4","無"],"load":[0,400],"v":[110,113,116,119,123,null,null,null,null,null]},{"k":["PMF015SR","4","有"],"load":[0,400],"v":[110,109,109,109,109,109,109,108,106,105]},{"k":["PMF015SR","3","無"],"load":[400,450],"v":[113,115,118,120,123,null,null,null,null,null]},{"k":["PMF015SR","3","有"],"load":[400,450],"v":[113,113,114,114,114,114,114,115,115,115]},{"k":["PMF015SR","4","無"],"load":[400,450],"v":[113,116,120,124,127,null,null,null,null,null]},{"k":["PMF015SR","4","有"],"load":[400,450],"v":[113,113,113,112,112,112,112,112,111,110]},{"k":["PMF015SR","3","無"],"load":[450,500],"v":[118,120,123,125,128,null,null,null,null,null]},{"k":["PMF015SR","3","有"],"load":[450,500],"v":[118,118,118,118,118,119,119,119,119,119]},{"k":["PMF015SR","4","無"],"load":[450,500],"v":[118,121,125,129,133,null,null,null,null,null]},{"k":["PMF015SR","4","有"],"load":[450,500],"v":[117,117,117,117,116,116,116,116,115,115]},{"k":["PMF015SR","3","無"],"load":[500,550],"v":[123,125,128,130,133,null,null,null,null,null]},{"k":["PMF015SR","3","有"],"load":[500,550],"v":[122,123,123,123,123,123,124,124,124,124]},{"k":["PMF015SR","4","無"],"load":[500,550],"v":[123,126,130,134,138,null,null,null,null,null]},{"k":["PMF015SR","4","有"],"load":[500,550],"v":[122,122,122,121,121,121,121,120,120,119]},{"k":["PMF015SR","3","無"],"load":[550,600],"v":[128,130,133,136,139,null,null,null,null,null]},{"k":["PMF015SR","3","有"],"load":[550,600],"v":[127,128,128,128,128,128,128,129,128,128]},{"k":["PMF015SR","4","無"],"load":[550,600],"v":[128,131,136,140,144,null,null,null,null,null]},{"k":["PMF015SR","4","有"],"load":[550,600],"v":[127,127,126,126,126,125,125,125,124,124]}]},{"ref":"表24","p":43,"cap":"オーバーバランス率50%、2：１ローピング","keys":["巻上機","ロープ本数","コンペン"],"tr":[[0,10],[10,20],[20,30],[30,40],[40,50],[50,60],[60,70],[70,80],[80,90],[90,100]],"rows":[{"k":["PMF015SR","3","無"],"load":[0,750],"v":[108,111,113,116,119,null,null,null,null,null]},{"k":["PMF015SR","3","有"],"load":[0,750],"v":[108,108,108,108,107,107,106,106,105,105]},{"k":["PMF015SR","4","無"],"load":[0,750],"v":[109,112,115,119,123,null,null,null,null,null]},{"k":["PMF015SR","4","有"],"load":[0,750],"v":[108,108,107,106,105,105,104,104,103,103]},{"k":["PMF015SR","3","無"],"load":[750,1000],"v":[118,120,123,126,129,null,null,null,null,null]},{"k":["PMF015SR","3","有"],"load":[750,1000],"v":[117,117,117,117,117,117,117,117,117,117]},{"k":["PMF015SR","4","無"],"load":[750,1000],"v":[118,121,125,130,134,null,null,null,null,null]},{"k":["PMF015SR","4","有"],"load":[750,1000],"v":[117,117,117,117,117,117,116,116,115,115]}]},{"ref":"表24","p":44,"cap":"オーバーバランス率45%、１：１ローピング","keys":["巻上機","ロープ本数","コンペン"],"tr":[[0,10],[10,20],[20,30],[30,40],[40,50],[50,60],[60,70],[70,80],[80,90],[90,100]],"rows":[{"k":["PMF015SR","3","無"],"load":[0,400],"v":[106,108,110,112,115,null,null,null,null,null]},{"k":["PMF015SR","3","有"],"load":[0,400],"v":[106,106,106,107,107,107,107,108,108,107]},{"k":["PMF015SR","4","無"],"load":[0,400],"v":[106,109,112,115,119,null,null,null,null,null]},{"k":["PMF015SR","4","有"],"load":[0,400],"v":[106,106,106,106,106,105,104,103,101,101]},{"k":["PMF015SR","3","無"],"load":[400,450],"v":[109,111,113,116,118,null,null,null,null,null]},{"k":["PMF015SR","3","有"],"load":[400,450],"v":[109,109,109,109,110,110,110,110,110,110]},{"k":["PMF015SR","4","無"],"load":[400,450],"v":[109,112,115,119,122,null,null,null,null,null]},{"k":["PMF015SR","4","有"],"load":[400,450],"v":[109,108,108,108,108,108,108,107,105,105]},{"k":["PMF015SR","3","無"],"load":[450,500],"v":[113,115,117,120,122,null,null,null,null,null]},{"k":["PMF015SR","3","有"],"load":[450,500],"v":[112,113,113,113,113,113,114,114,114,114]},{"k":["PMF015SR","4","無"],"load":[450,500],"v":[113,116,119,123,127,null,null,null,null,null]},{"k":["PMF015SR","4","有"],"load":[450,500],"v":[112,112,112,112,111,111,111,111,110,109]},{"k":["PMF015SR","3","無"],"load":[500,550],"v":[117,119,121,124,127,null,null,null,null,null]},{"k":["PMF015SR","3","有"],"load":[500,550],"v":[117,117,117,117,117,118,118,118,118,118]},{"k":["PMF015SR","4","無"],"load":[500,550],"v":[117,120,124,127,131,null,null,null,null,null]},{"k":["PMF015SR","4","有"],"load":[500,550],"v":[116,116,116,116,115,115,115,115,114,113]},{"k":["PMF015SR","3","無"],"load":[550,600],"v":[121,123,126,128,131,null,null,null,null,null]},{"k":["PMF015SR","3","有"],"load":[550,600],"v":[121,121,121,121,121,121,122,122,122,122]},{"k":["PMF015SR","4","無"],"load":[550,600],"v":[121,124,128,132,136,null,null,null,null,null]},{"k":["PMF015SR","4","有"],"load":[550,600],"v":[120,120,120,119,119,119,119,118,118,117]}]},{"ref":"表24","p":44,"cap":"オーバーバランス率45%、１：１ローピング","keys":["巻上機","ロープ本数","コンペン"],"tr":[[0,10],[10,20],[20,30],[30,40],[40,50],[50,60],[60,70],[70,80],[80,90],[90,100]],"rows":[{"k":["PMF020MB PMF027MB","6","無"],"load":[0,1150],"v":[134,137,141,145,150,154,159,164,null,null]},{"k":["PMF020MB PMF027MB","6","有"],"load":[0,1150],"v":[133,134,135,136,137,137,138,139,140,140]},{"k":["PMF020MB PMF027MB","7","無"],"load":[0,1150],"v":[134,138,143,148,153,159,165,null,null,null]},{"k":["PMF020MB PMF027MB","7","有"],"load":[0,1150],"v":[133,135,136,138,139,141,143,144,146,147]},{"k":["PMF020MB PMF027MB","8","無"],"load":[0,1150],"v":[134,139,144,150,157,164,null,null,null,null]},{"k":["PMF020MB PMF027MB","8","有"],"load":[0,1150],"v":[133,135,136,137,138,140,141,142,144,145]},{"k":["PMF020MB PMF027MB","6","無"],"load":[1150,1350],"v":[146,150,154,159,164,null,null,null,null,null]},{"k":["PMF020MB PMF027MB","6","有"],"load":[1150,1350],"v":[145,146,147,148,149,150,150,151,152,153]},{"k":["PMF020MB PMF027MB","7","無"],"load":[1150,1350],"v":[146,150,156,162,null,null,null,null,null,null]},{"k":["PMF020MB PMF027MB","7","有"],"load":[1150,1350],"v":[145,147,149,150,152,154,156,157,159,161]},{"k":["PMF020MB PMF027MB","8","無"],"load":[1150,1350],"v":[146,151,158,null,null,null,null,null,null,null]},{"k":["PMF020MB PMF027MB","8","有"],"load":[1150,1350],"v":[145,146,148,149,151,152,153,155,156,157]}]},{"ref":"表24","p":44,"cap":"オーバーバランス率50%、１：１ローピング","keys":["巻上機","ロープ本数","コンペン"],"tr":[[0,10],[10,20],[20,30],[30,40],[40,50],[50,60],[60,70],[70,80],[80,90],[90,100]],"rows":[{"k":["PMF020MB","8","有"],"load":[0,900],"v":[126,127,128,129,130,132,133,134,135,136]},{"k":["PMF020MB","8","有"],"load":[900,1000],"v":[132,133,134,136,137,138,139,141,142,143]},{"k":["PMLF27DA","8","有"],"load":[1000,1150],"v":[154,156,158,159,161,162,163,165,166,167]},{"k":["PMLF27QA","7","無"],"load":[1350,1600],"v":[145,149,154,159,165,null,null,null,null,null]},{"k":["PMLF27QA","7","有"],"load":[1350,1600],"v":[145,146,147,149,150,152,154,157,158,160]},{"k":["PMLF27QA","8","無"],"load":[1350,1600],"v":[145,150,156,162,null,null,null,null,null,null]},{"k":["PMLF27QA","8","有"],"load":[1350,1600],"v":[145,146,147,148,149,150,152,153,154,155]}]},{"ref":"表25","p":46,"cap":"【C2ローディングを除く】","keys":["巻上機","シーブ径","ローピング","オーバーバランス率"],"cols":["制動距離基準値","許容増加値","減速度"],"rows":[{"k":["EM-1650","560","2:1","50"],"load":null,"v":[249,24,27]},{"k":["EM-1660","560","1:1","45"],"load":null,"v":[251,23,19]},{"k":["EM-1660","560","1:1","50"],"load":null,"v":[271,28,19]},{"k":["EM-1660","560","2:1","50"],"load":null,"v":[300,49,9]},{"k":["EM-2430","620","1:1","45"],"load":null,"v":[265,22,25]},{"k":["EM-2430","620","1:1","50"],"load":null,"v":[288,27,25]},{"k":["EM-2430","620","2:1","50"],"load":null,"v":[300,51,12]},{"k":["EM-2430","650","2:1","50"],"load":null,"v":[300,48,13]},{"k":["EM-2430","680","2:1","50"],"load":null,"v":[300,45,14]},{"k":["EM-2471","620","1:1","45"],"load":[0,550],"v":[227,14,67]},{"k":["EM-2471","620","1:1","45"],"load":[550,600],"v":[227,15,69]},{"k":["EM-2471","620","1:1","45"],"load":[600,750],"v":[228,15,71]},{"k":["EM-2471","620","1:1","45"],"load":[750,900],"v":[229,16,72]},{"k":["EM-2471","620","1:1","45"],"load":[900,1000],"v":[230,16,74]},{"k":["EM-2471","620","1:1","50"],"load":[0,550],"v":[251,17,67]},{"k":["EM-2471","620","1:1","50"],"load":[550,600],"v":[251,17,68]},{"k":["EM-2471","620","1:1","50"],"load":[600,750],"v":[253,19,70]},{"k":["EM-2471","620","1:1","50"],"load":[750,900],"v":[254,20,71]},{"k":["EM-2471","620","1:1","50"],"load":[900,1000],"v":[255,20,74]},{"k":["EM-2480","620","2:1","50"],"load":null,"v":[255,23,58]},{"k":["EM-2480","650","2:1","50"],"load":null,"v":[255,22,59]},{"k":["EM-2480","680","2:1","50"],"load":null,"v":[255,22,53]},{"k":["EM-3615","710","1:1","45"],"load":null,"v":[300,28,17]},{"k":["EM-3615","710","1:1","50"],"load":null,"v":[300,34,17]},{"k":["EM-3640","710","1:1","45"],"load":null,"v":[231,16,56]},{"k":["EM-3640","710","1:1","50"],"load":null,"v":[256,19,56]},{"k":["EM-3640","710","2:1","50"],"load":null,"v":[274,29,30]},{"k":["EM-3640","760","2:1","50"],"load":null,"v":[268,28,33]},{"k":["EM-3645","710","2:1","50"],"load":null,"v":[266,26,36]},{"k":["EM-3645","760","2:1","50"],"load":null,"v":[259,25,44]},{"k":["EMJ-565","880","1:1","45"],"load":null,"v":[300,35,13]},{"k":["EMJ-565","880","1:1","50"],"load":null,"v":[300,42,13]},{"k":["EMJ-575","760","2:1","50"],"load":null,"v":[300,36,21]},{"k":["EMJ-575","880","1:1","45"],"load":null,"v":[234,18,45]},{"k":["EMJ-575","880","1:1","50"],"load":null,"v":[259,23,45]},{"k":["EMJ-575","880","2:1","50"],"load":null,"v":[282,31,26]},{"k":["EMJ-580","880","1:1","45"],"load":null,"v":[231,18,60]},{"k":["EMJ-580","880","1:1","50"],"load":null,"v":[256,22,62]},{"k":["EMJ-580","880","2:1","50"],"load":null,"v":[261,27,40]},{"k":["EMJ-585","810","2:1","50"],"load":null,"v":[261,26,40]},{"k":["EMJ-585","880","1:1","45"],"load":null,"v":[231,18,70]},{"k":["EMJ-585","880","1:1","50"],"load":null,"v":[257,23,71]},{"k":["EMB-651","1050","1:1","50"],"load":null,"v":[264,22,44]}]},{"ref":"表25","p":46,"cap":"【C2ローディング】","keys":["巻上機","シーブ径","ローピング","オーバーバランス率"],"cols":["制動距離基準値","許容増加値","減速度"],"rows":[{"k":["EM-3640","710","2:1","60"],"load":null,"v":[203,13,42]},{"k":["EM-3640","760","2:1","60"],"load":null,"v":[201,13,46]},{"k":["EMJ-575","760","2:1","60"],"load":null,"v":[224,18,24]},{"k":["EMJ-575","880","2:1","60"],"load":null,"v":[211,16,31]},{"k":["EMJ-585","810","2:1","60"],"load":null,"v":[201,13,47]}]},{"ref":"別紙27","p":49,"cap":"","keys":["巻上機","ロープ本数","コンペン"],"tr":[[0,10],[10,20],[20,30],[30,40],[40,50],[50,60],[60,70],[70,80],[80,90],[90,100]],"rows":[{"k":["PMLF27DA","8","有"],"load":[1000,1150],"v":[191,193,195,197,199,201,203,205,207,209]},{"k":["PMLF27QA","6","無"],"load":[1350,1600],"v":[175,181,186,192,null,null,null,null,null,null]},{"k":["PMLF27QA","6","有"],"load":[1350,1600],"v":[175,174,174,174,174,173,null,null,null,null]},{"k":["PMLF27QA","7","無"],"load":[1350,1600],"v":[175,180,185,190,null,null,null,null,null,null]},{"k":["PMLF27QA","7","有"],"load":[1350,1600],"v":[174,173,172,170,169,168,null,null,null,null]},{"k":["PMLF27QA","8","無"],"load":[1350,1600],"v":[175,180,186,192,null,null,null,null,null,null]},{"k":["PMLF27QA","8","有"],"load":[1350,1600],"v":[174,174,174,173,173,173,null,null,null,null]}]},{"ref":"表29","p":53,"cap":"","keys":["巻上機","ロープ本数"],"tr":[[0,10],[10,20],[20,30],[30,40],[40,50],[50,60]],"rows":[{"k":["PML-0028A","3"],"load":[0,450],"v":[79,81,84,87,90,93],"ex":1},{"k":["PML-0037A/B/C","3"],"load":[0,450],"v":[79,81,84,87,90,93],"ex":1},{"k":["PML-0065A/B","3"],"load":[0,450],"v":[79,81,84,87,90,93],"ex":1},{"k":["PML-0028A","3"],"load":[450,600],"v":[99,101,104,107,110,null],"ex":1},{"k":["PML-0037A/B/C","3"],"load":[450,600],"v":[99,101,104,107,110,null],"ex":1},{"k":["PML-0065A/B","3"],"load":[450,600],"v":[99,101,104,107,110,null],"ex":1},{"k":["PML-0046A","3"],"load":[600,750],"v":[79,81,84,86,89,92],"ex":1},{"k":["PML-0062A/B","3"],"load":[600,750],"v":[79,81,84,86,89,92],"ex":1},{"k":["PML-0110A/B","3"],"load":[600,750],"v":[79,81,84,86,89,92],"ex":1},{"k":["PML-0062A/B","4"],"load":[750,900],"v":[125,129,135,138,143,143],"ex":1},{"k":["PML-0110A/B","4"],"load":[750,900],"v":[125,129,135,139,140,148],"ex":1},{"k":["PML-0062A/B","4"],"load":[900,1000],"v":[139,139,148,154,160,160],"ex":1},{"k":["PML-0110A/B","4"],"load":[900,1000],"v":[139,144,147,154,159,166],"ex":1}]}];
+/* ===================== 基準値表（付表の積載量×昇降行程の表をデータ化）===================== */
+const KJ_INC={"表①":15,"表②":15,"表③":15,"表④":15,"表⑫":15,"表⑬":15,"表⑭":15,"表⑤":20,"表⑩":20,"表⑮":20,"表⑲":9};
+const KJ_MINUS=["表21","表22","表24","別紙27","表29"], KJ_TAB=["別紙⑧","表25"];
+const KJ_PLATE=["表④","別紙⑧","表⑩","表⑫","表⑬","表⑭","表⑮","表⑲","表21","表22","表24","表25","別紙27","表29"];
+const KJM={};  // 測定値は保存しない
+function kjTok(s){ return (String(s).replace(/-J|■/g,"").replace(/-/g,"").toUpperCase().match(/[A-Z]+\d[A-Z0-9]*/g))||[]; }
+function kjLoad(r){ const l=r.load; if(!l) return "—"; return r.ex? `${l[1]}kg` : l[0]? `${l[0]}超${l[1]}以下` : `${l[1]}以下`; }
+function kjIn(rg,x){ return rg[0]<x && x<=rg[1]; }
+function kjState(m){ S.kj=S.kj||{}; return S.kj[m]=S.kj[m]||{load:"",tr:"",f:{}}; }
+function kjInc(t){ if(KJ_INC[t.ref]) return KJ_INC[t.ref]; if(/^表[⑥⑦]$/.test(t.ref)) return /1:1/.test(t.cap)?15:20; return null; }
+function kijunBox(r){
+  const tabs=TB.filter(t=>t.ref===r.D); if(!tabs.length) return "";
+  const st=kjState(r.A), needTR=tabs.some(t=>t.tr), needLoad=tabs.some(t=>t.rows.some(x=>x.load));
+  return `<div class="kj" data-kjm="${esc(r.A)}"><div class="sumh">📏 基準値を出す（付表 ${esc(r.D)}）</div>
+  <div class="kjin">${needLoad?`<label>積載量 <input type="number" inputmode="numeric" data-kj="load" value="${esc(st.load)}" placeholder="kg"> kg</label>`:""}
+  ${needTR?`<label>昇降行程 <input type="number" inputmode="decimal" step="0.1" data-kj="tr" value="${esc(st.tr)}" placeholder="TR"> m</label>`:""}</div>
+  <div class="kjres">${kjRes(r)}</div>
+  <div class="kjin kjm"><label>今回の制動距離 <input type="number" inputmode="decimal" step="0.1" data-kjm="now" value="${esc((KJM[r.A]||{}).now||"")}"> mm</label>
+  <label>前回(1年前) <input type="number" inputmode="decimal" step="0.1" data-kjm="prev" value="${esc((KJM[r.A]||{}).prev||"")}"> mm</label></div>
+  <div class="kjjud">${kjJudge(r)}</div>
+  ${KJ_PLATE.includes(r.D)?`<p class="small muted">制御盤に「ブレーキ確認判定基準名板」が貼ってある（値の記載がある）場合は、<b>名板の値が優先</b>。この表の値は名板が無い時に使う。</p>`:""}</div>`;
+}
+function kjCands(r){
+  const tabs=TB.filter(t=>t.ref===r.D), st=kjState(r.A);
+  const L=parseFloat(st.load), T=parseFloat(st.tr);
+  let c=[];
+  tabs.forEach((t,ti)=>t.rows.forEach(x=>c.push({t,ti,x})));
+  // 巻上機で自動しぼり込み（型名の巻上機と一致する行だけ）
+  const mt=kjTok(r.hoist);
+  const hk=c.filter(o=>{ const i=o.t.keys.indexOf("巻上機"); return i>=0; });
+  if(mt.length && hk.length){
+    const ex=c.filter(o=>{ const i=o.t.keys.indexOf("巻上機"); return i>=0 && kjTok(o.x.k[i]).some(z=>mt.includes(z)); });
+    const pre=ex.length?ex:c.filter(o=>{ const i=o.t.keys.indexOf("巻上機"); return i>=0 && kjTok(o.x.k[i]).some(z=>mt.some(y=>z.startsWith(y))); });
+    if(pre.length) c=pre;
+  }
+  let msg="";
+  if(c.some(o=>o.x.load)){
+    if(isNaN(L)) msg="積載量を入れてください。";
+    else {
+      c=c.filter(o=>!o.x.load || kjIn(o.x.load,L));
+      if(!c.length) msg="この積載量は表の範囲外です（原本で確認）。";
+    }
+  }
+  if(!msg && c.some(o=>o.t.tr) && isNaN(T)) msg="昇降行程を入れてください。";
+  return {c,msg,L,T};
+}
+function kjCols(c){
+  // しぼり込み用の選択肢：条件(表題)とキー
+  const sel=[]; const caps=[...new Set(c.map(o=>o.t.cap||"（表題なし）"))];
+  if(caps.length>1) sel.push({key:"cap",name:"条件",vals:caps});
+  const names=[...new Set(c.flatMap(o=>o.t.keys))];
+  names.forEach(n=>{ const vals=[...new Set(c.map(o=>{const i=o.t.keys.indexOf(n); return i>=0?o.x.k[i]:null;}).filter(v=>v!=null))]; if(vals.length>1) sel.push({key:n,name:n,vals}); });
+  return sel;
+}
+function kjFilter(c,f){
+  return c.filter(o=>Object.entries(f).every(([k,v])=>{ if(!v) return true; if(k==="cap") return (o.t.cap||"（表題なし）")===v; const i=o.t.keys.indexOf(k); return i<0 || o.x.k[i]===v; }));
+}
+function kjVal(o,T){
+  if(o.t.tr){ const j=o.t.tr.findIndex(rg=>kjIn(rg,T)); if(j<0) return {v:null,tr:"範囲外"}; const tr=o.t.tr[j]; return {v:o.x.v[j],tr:tr[0]?`${tr[0]}超${tr[1]}以下`:`${tr[1]}以下`}; }
+  return {v:o.x.v[0],extra:(o.t.cols||[]).slice(1).map((n,i)=>[n,o.x.v[i+1]])};
+}
+function kjRes(r){
+  const st=kjState(r.A); let {c,msg,T}=kjCands(r);
+  if(msg) return `<p class="small">${msg}</p>`;
+  const sel=kjCols(c);
+  Object.keys(st.f).forEach(k=>{ const s=sel.find(x=>x.key===k); if(!s||!s.vals.includes(st.f[k])) delete st.f[k]; });
+  const list=kjFilter(c,st.f);
+  let h=sel.length?`<div class="kjin">`+sel.map(s=>`<label>${esc(s.name)} <select data-kjf="${esc(s.key)}"><option value="">すべて</option>${s.vals.map(v=>`<option ${st.f[s.key]===v?"selected":""}>${esc(v)}</option>`).join("")}</select></label>`).join("")+`</div>`:"";
+  const cols=[...new Set(list.flatMap(o=>o.t.keys))].filter(n=>!st.f[n]);
+  const showCap=!st.f.cap && new Set(list.map(o=>o.t.cap)).size>1;
+  const ex=list.find(o=>o.x.ex);
+  const extraN=[...new Set(list.flatMap(o=>(o.t.cols||[]).slice(1)))];
+  h+=`<table class="t kjt"><tr>${showCap?"<th>条件</th>":""}${cols.map(n=>`<th>${esc(n)}</th>`).join("")}<th>積載量</th>${list.some(o=>o.t.tr)?"<th>TR</th>":""}<th>基準値</th>${extraN.map(n=>`<th>${esc(n)}</th>`).join("")}</tr>`+
+    list.map(o=>{ const v=kjVal(o,T); return `<tr>${showCap?`<td class="small">${esc(o.t.cap)}</td>`:""}${cols.map(n=>{const i=o.t.keys.indexOf(n); return `<td>${i>=0?esc(o.x.k[i]):""}</td>`;}).join("")}<td class="small">${kjLoad(o.x)}</td>${list.some(o=>o.t.tr)?`<td class="small">${v.tr||""}</td>`:""}<td class="kjv">${v.v!=null?v.v+"mm":"－"}</td>${extraN.map(n=>{const e=(v.extra||[]).find(z=>z[0]===n); return `<td>${e&&e[1]!=null?e[1]:""}</td>`;}).join("")}</tr>`; }).join("")+`</table>`;
+  if(list.some(o=>kjVal(o,T).v==null)) h+=`<p class="small muted">「－」は表に値が無い（その条件の組み合わせは無い）。</p>`;
+  if(ex) h+=`<p class="small muted">この表は標準積載量ごとの値。入力値以上で一番近い積載量の行を出しています。</p>`;
+  if(list.length>1) h+=`<p class="small muted">現地の仕様（${sel.map(s=>s.name).join("・")}）を選ぶと1行にしぼれます。</p>`;
+  return h;
+}
+function kjJudge(r){
+  const m=KJM[r.A]||{}, now=parseFloat(m.now), prev=parseFloat(m.prev);
+  if(isNaN(now)) return "";
+  const st=kjState(r.A); const {c,msg,T}=kjCands(r); if(msg) return "";
+  const list=kjFilter(c,st.f).filter(o=>kjVal(o,T).v!=null);
+  if(list.length!==1) return `<p class="small">判定するには基準値を1行にしぼってください。</p>`;
+  const o=list[0], val=kjVal(o,T), K=val.v, ref=r.D;
+  const inc=isNaN(prev)?null:Math.round((now-prev)*10)/10;
+  const ok=(b)=>b?`<b class="okc">OK</b>`:`<b class="ngc">要是正</b>`;
+  let h=`<table class="t">`;
+  if(KJ_MINUS.includes(ref)){
+    const d=inc==null?null:Math.max(0,inc);
+    if(d==null) return h+`<tr><th>基準値</th><td>${K}mm</td></tr></table><p class="small">前回値を入れると「基準値 − 変化量」で判定します。</p>`;
+    const lim=Math.round((K-d)*10)/10;
+    return h+`<tr><th>変化量（今回−前回、マイナスは0）</th><td>${d}mm</td></tr><tr><th>基準値 − 変化量</th><td>${lim}mm</td></tr><tr><th>今回 ${now}mm ≦ ${lim}mm</th><td>${ok(now<=lim)}</td></tr></table>`;
+  }
+  h+=`<tr><th>今回 ${now}mm ≦ 基準値 ${K}mm</th><td>${ok(now<=K)}</td></tr>`;
+  if(inc!=null){
+    if(KJ_TAB.includes(ref)){
+      const a=(val.extra||[]).find(z=>/許容/.test(z[0])); const A=a&&a[1];
+      h+=`<tr><th>増加値 ${inc}mm ≦ 許容増加値 ${A}mm</th><td>${ok(inc<=A)}</td></tr>`;
+    } else {
+      const X=kjInc(o.t), room=Math.round((K-now)*10)/10;
+      if(X!=null) h+=`<tr><th>増加値 ${inc}mm ≦ ${X}mm、又は ≦ 基準値−今回（${room}mm）</th><td>${ok(inc<=X||inc<=room)}</td></tr>`;
+    }
+  } else h+=`<tr><td colspan="2" class="small">前回値を入れると変化量も判定します。</td></tr>`;
+  return h+`</table>`;
+}
+
+/* ===================== 状態（選んだ型名と仕様だけを覚える）===================== */
+const KEY="ucmp-navi-v2";
+let S=(()=>{ try{ return JSON.parse(localStorage.getItem(KEY))||{}; }catch(e){ return {}; } })();
+S = Object.assign({tab:"how", model:"", door:"side", single:false, fork:false, relevel:false, meld:false, spec:"", done:{}}, S);
+function save(){ try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){} }
+function esc(s){ return String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
+function f1(n){ return (Math.round(n*10)/10).toFixed(1); }
+
+/* ===================== 部品 ===================== */
+function proc(id, open){
+  const p=P[id]; if(!p) return "";
+  const done=S.done[id]||[];
+  let h=`<details class="proc" ${open?"open":""}><summary>📋 ${p.t} <span class="ref">${p.ref||""}</span></summary><div class="pb">`;
+  (p.warn||[]).forEach(w=>h+=`<div class="danger">⚠ 警告：${w}</div>`);
+  (p.pre||[]).forEach(w=>h+=`<div class="warn">${w}</div>`);
+  h+=`<ol class="steps">`+p.steps.map((s,i)=>`<li data-st="${id}:${i}" class="${done.includes(i)?"done":""}">${s}</li>`).join("")+`</ol>`;
+  (p.post||[]).forEach(w=>h+=`<div class="info">${w}</div>`);
+  return h+`<button class="b sm" data-clear="${id}">チェックを外す</button></div></details>`;
+}
+function pages(ref){ return (REF[ref]||[]).map(n=>`<a href="fuhyo/p${String(n).padStart(2,"0")}.png" target="_blank"><img loading="lazy" src="fuhyo/p${String(n).padStart(2,"0")}.png" alt="${esc(ref)} ${n}ページ"></a>`).join(""); }
+function refView(ref, label){
+  if(!ref || !REF[ref]) return "";
+  const sm = REF_SUM[ref] ? `<div class="sum"><div class="sumh">付表 ${esc(ref)} の判定基準（要約）</div>${REF_SUM[ref](S.model)}</div>` : "";
+  return sm+`<details class="fref"><summary>📄 付表 ${esc(ref)} の原本を見る${label?"（"+label+"）":""}</summary><div class="pb"><p class="small muted">画像を押すと大きく開きます。表の値（積載量・昇降行程などで決まる基準値）はここで確認。</p>${pages(ref)}</div></details>`;
+}
+function refs(r, cols){ const seen=new Set(); return cols.map(c=>r[c]).filter(x=>x && REF[x] && !seen.has(x) && seen.add(x)).map(x=>refView(x)).join(""); }
+function kv(rows){ return `<table class="t">${rows.filter(x=>x).map(([k,v])=>`<tr><th>${k}</th><td>${v}</td></tr>`).join("")}</table>`; }
+function crit(r,c,word){ const v=r[c]; if(!v) return "—"; return REF[v]? `<b>${esc(v)}</b> 参照${word?"（"+word+"）":""}` : esc(v); }
+function procOf(kind, letter){ return ({brk:{ア:"brkA",イ:"brkB"},trq:{ア:"trqA",イ:"trqB",ウ:"trqC",エ:"trqD",オ:"trqE"},time:{ア:"timeA",イ:"timeB"},disp:{ア:"dispA",イ:"dispB",ウ:"dispC"}}[kind]||{})[letter]; }
+function series(m){ return /^MPS/.test(m)?"mps":/^MPR-116/.test(m)?"116":"mpr"; }
+function zone(m){ return /^MPR-0(11|23)/.test(m)?160:150; }
+function spec(){ const t=SPEC116[S.model]; return t? t.find(x=>String(x[0])===String(S.spec))||null : null; }
+
+/* ===================== 検査のやり方（型名ごとに組み立てる）===================== */
+function steps(r){
+  const m=r.A, sr=series(m), out=[];
+  const add=(no,t,ref,body,tags)=>out.push({no,t,ref,body,tags:tags||""});
+
+  /* (一) 型名 */
+  add("(一)","戸開走行保護装置型名と大臣認定番号の確認","6-1-1 / 付表A欄",
+    `<p>制御盤に表示された<b>型名と大臣認定番号</b>を確認し、巻上機の銘板の型式が付表A欄の型名に対応していることを確認する。表示が無い・型式が違う → 要是正。</p>`+
+    kv([["型名",esc(m)],["巻上機型式（A欄）",esc(r.hoist)+(r.hoist&&r.hoist!=="－"?`<br><span class="small muted">■は管理番号で、検査内容には影響しない</span>`:"")]])+
+    (/^MPR-012(A|AB|B|BB|J|JA)$/.test(m)?`<div class="warn">ブレーキ遮断用コンタクタ(#LB)を SD-N21 → SD-T21 に交換すると型名が MPR-012A→AB、B→BB、J→JA に変わり、大臣認定番号も変わる。①制御盤の型名・認定番号の銘板変更 ②#LBのA1-A2端子間の火花消去器の変更（必要時） ③交換後初回の定期検査報告で、交換前後の認定番号と部品の変更内容を備考欄に記載し特定行政庁へ報告。記録表には#LBの型式も書く。</div>`:"")+
+    (r.note?`<div class="info">付表 備考：${esc(r.note)}</div>`:""), "A");
+
+  /* (二) 制御基板 */
+  if(m.startsWith("MPS-211")){
+    add("(二)","安全制御プログラム（SFP1基板）の確認","6-1-12-3 / 付表B欄",
+      kv([["指定の基板型式（B欄）",esc(r.B)]])+
+      `<ul><li>UCMP制御盤のSFP1基板の型式がB欄の型式であること</li><li>製造年月・部品交換記録で、SFP1基板が<b>20年を超えて使われていない</b>こと</li><li>戸閉・制御盤電源遮断・手動切換でブレーキを開放した時、電動機と待機型ブレーキが電源から遮断され、かごが制止すること（(六)の制動力確認で見られる）</li></ul>`, "B");
+  } else {
+    add("(二)","制御基板及び制御プログラムの確認","6-1-4 / 付表B欄",
+      kv([["指定のP1基板型式（B欄）",esc(r.B)]])+
+      `<ul><li>制御盤のP1基板の型式がB欄の型式であること</li><li>制御盤の製造年月・部品交換記録で、P1基板が<b>20年を超えて使われていない</b>こと</li><li>制御盤電源をOFF→ON。プログラムが正常に立ち上がること（立ち上がらない＝かご呼び・乗場呼びに応答せず走行しない）</li>`+
+      (m==="MPS-311A"?"":`<li>かご上手動走行中に任意の乗場インターロックスイッチを外す → <b>その瞬間に急停止</b>し、外している間<b>かご上ブザーが鳴る</b>こと</li>`)+`</ul>`+
+      (m==="MPS-311A"?"":proc("interlock")), "B");
+  }
+
+  /* (三) 特定距離感知装置 */
+  if(r.F){
+    const noSdd = NO_SDD.includes(m) && !S.relevel;
+    add("(三)","特定距離感知装置の確認"+(noSdd?"（リレベル仕様がある場合だけ）":""),"6-1-5 / 付表F欄",
+      (noSdd?`<div class="warn">この型名はリレベル仕様が無ければ特定距離感知装置は無く、確認は不要。リレベル仕様がある時だけ行う（上の「リレベル仕様あり」で切り替え）。</div>`:"")+
+      kv([["表示モードの設定/確認/復帰（F欄）",`<b>手順${r.F}</b>`]])+
+      `<table class="t"><tr><th>停止の向き</th><th>インジケーターの表示順</th></tr><tr><td>上昇方向で停止</td><td><b>0 → 1 → 2 → 3 → 4</b></td></tr><tr><td>下降方向で停止</td><td><b>0 → 6 → 2 → 5 → 4</b></td></tr></table>`+
+      `<p>着床の状況：自動運転で<b>全階</b>の乗場床面（敷居）とかご床面（敷居）の段差を金属製直尺等で測る。かごが上ならプラス、下ならマイナス。<b>±10mm</b>を超えたら要是正。</p>`+
+      proc(procOf("disp",r.F), !noSdd), "F");
+  }
+
+  /* (四) 制動力 */
+  if(sr==="mps"){
+    if(m.startsWith("MPS-211")) mps211(r, add);
+  } else if(r.C){
+    const Z=zone(m); const sp=spec();
+    const isUorA = r.C==="ア/ウ";
+    let calc = sr==="116"
+      ? `<div class="info">斜行のため垂直に換算：<b>制動距離 ＝ 150×sinθ − 測定段差距離</b>（θ＝昇降路角度、6-1-18 の諸元表）${sp?`<br>この諸元（${sp[4]}°）→ 150×sinθ ＝ <b>${f1(150*Math.sin(sp[4]*Math.PI/180))}mm</b>`:`<br>上で諸元適用番号を選ぶと 150×sinθ を出します。`}</div>`
+      : `<div class="info"><b>制動距離 ＝ ${Z}mm − 測定段差距離</b>（行過ぎて止まった時は ＋段差距離）${Z===160?"<br>MPR-011形・MPR-023形はドアゾーンが床前160mm。":""}</div>`;
+    let eTxt = r.E==="ROPE" ? `前回（1年前）からの増加値が <b>1:1ローピング ⇒ 15mm以下、2:1ローピング ⇒ 20mm以下</b>` : r.E ? crit(r,"E","増加値がこの値以下") : "付表で斜線（変化量の判定なし）";
+    add("(四)","戸開走行保護装置のブレーキ確認（制動力・トラクション）","6-1-2 / 6-1-2-1 / 付表C・D・E欄",
+      kv([["測定方法（C欄）",`<b>手順${isUorA?"ア 又は 手順ウ":r.C}</b>`],["制動距離判定基準（D欄）",crit(r,"D","測定値がこの値以下")],["変化量判定基準（E欄）",eTxt]])+(TB.some(t=>t.ref===r.D)?`<div class="info">積載量・昇降行程から基準値を出す → 上の「<b>基準値</b>」タブ</div>`:"")+
+      `<p>検査モードに切換え、<b>無負荷</b>のかごを最上階床面から下方500mm以上に置き、上昇させると最上階ドアゾーン（床前${sr==="116"?"150mm（斜め方向）":Z+"mm"}）進入で急停止する。乗場床面とかご床面の段差を金属製直尺等で測る。<b>3回の平均</b>を制動距離とし、次回のために記録しておく。前回値は製品に記録された数値か管理者保管の記録表で確認。</p>`+calc+
+      (isUorA?`<div class="warn">C欄は「手順ア、又は手順ウ」。手順ウは「昇降機の検査基準及び注意事項（機械室あり）」には載っていないので、使う場合は該当する冊子で確認してください。下は手順ア。</div>`:"")+
+      proc(procOf("brk", isUorA?"ア":r.C), true)+refs(r,["D","E"]), "C D E");
+  }
+
+  /* ブレーキトルク */
+  if(r.H){
+    const four = m==="MPR-022E"||m==="MPR-022G";
+    add("(四)","ブレーキトルクの確認","6-1-2-3 / 付表H・I・J欄",
+      kv([["測定方法（H欄）",`<b>手順${r.H}</b>`+(m==="MPR-011H2A"?"（備考付き）":"")],["判定基準（I欄）",crit(r,"I","測定値がこの値以上")],["変化量判定基準（J欄）",r.J?crit(r,"J","前回からの減少値がこの値以下"):"付表で斜線（判定なし）"]])+
+      ({ア:"<p>片ブレーキを引きずりながら上昇させ、ブレーキ1・ブレーキ2それぞれのトルク[%]をインジケーターで読む。</p>",イ:"<p>片ブレーキを引きずりながら上昇させ、ブレーキ1・ブレーキ2それぞれのトルク[%]をインジケーターで読む。</p>",ウ:"<p>最上階から最下階へ走らせ、昇降路中間（定格速度）で急停止した時の<b>減速度</b>をP1基板の7SEGで読む（3回平均）。</p>",エ:"<p>最上階から最下階へ走らせ、昇降路中間（定格速度）で急停止した時の<b>減速度</b>をP1基板の7SEGで読む（3回平均）。</p>",オ:"<p>通常走行と片ブレーキ引きずり走行の電動機印加トルクから出す。<b>ブレーキトルク ＝ I欄の判定基準 × 測定結果[%] ÷ 100</b>。各ブレーキ3回平均。</p>"}[r.H]||"")+
+      (four?`<div class="info">ブレーキが4個：ブレーキ1→ブレーキ1,3、ブレーキ2→ブレーキ2,4 と読み替える。</div>`:"")+
+      proc(procOf("trq",r.H), true)+refs(r,["I","J"]), "H I J");
+  }
+
+  /* 作動時間 */
+  if(r.K || r.N){
+    const same = r.K===r.N;
+    const pid = procOf("time", r.K||r.N);
+    add("(五)","ブレーキ作動時間・動力遮断用コンタクタ作動時間の確認","6-1-2-4 / 付表K〜Q欄",
+      kv([["ブレーキ作動時間 測定方法（K欄）",r.K?`<b>手順${r.K}</b>`:"—"],["ブレーキ作動時間 判定基準（L欄）",crit(r,"L","測定値がこの値以下")],["ブレーキ作動時間 変化量（M欄）",crit(r,"M","増加値がこの値以下")],
+          ["コンタクタ作動時間 測定方法（N欄）",r.N?`<b>手順${r.N}</b>`:"—"],["コンタクタ作動時間 判定基準（O欄）",crit(r,"O","測定値がこの値以下")],["コンタクタ作動時間 変化量（Q欄）",r.Q?crit(r,"Q","増加値がこの値以下"):"付表で斜線（判定不要）"]])+
+      `<p>最上階ドアゾーン進入で急停止させ、P1基板の7SEGの作動時間を読む（3回平均を記録）。ブレーキの作動が円滑で、異常音・異常振動が無いことも確認する。制動力の手順アと同時に実施できる。</p>`+
+      proc(pid, true)+(r.K==="ア"||r.N==="ア"?(S.meld?proc("timeM",true):`<div class="small muted">停電時自動着床装置（MELD）がある場合は #M5/#M5*A コンタクタの測定も要る（上の「MELDあり」で手順を表示）。</div>`):"")+(same?"":"")+refs(r,["L","M","O","Q"]), "K L M N O Q");
+  }
+
+  /* 油 */
+  if(r.P){
+    add("(十二)","巻上機の油排出場所における油の流出状況","6-1-2 / 付表P欄",
+      (()=>{ const o=oilPlace(m); return `<p>巻上機の油排出場所から<b>油が流出していないこと</b>を目視で確認する。</p>`+(o?kv([["確認箇所（別紙28）",`<b>${o.pl}</b>`]])+(o.strict?`<div class="danger">この型名は、下側ドレーンチューブから油の流出が見られたら<b>量によらず全て要是正</b>。</div>`:""):""); })()+refView(r.P, REF_TITLE[r.P]), "P");
+  }
+
+  /* ブレーキ動作感知装置 */
+  if(sr!=="mps"){
+    add("(五)","ブレーキ動作感知装置の確認","6-1-3",
+      `<table class="t"><tr><th>外観</th><td>目視：欠損・き裂などが無いこと</td></tr><tr><th>取付け</th><td>緩み確認マークの位置など：緩みが無いこと</td></tr><tr><th>作動</th><td>ブレーキを作動させ、<br>・ブレーキスイッチの作動が円滑<br>・ブレーキ開閉の間にスイッチがON-OFFする<br>・スイッチ作動時、ブレーキディスク（ドラム）とパッドが離れている</td></tr></table>`);
+  }
+
+  /* MPS-311A */
+  if(m==="MPS-311A") mps311(add);
+
+  /* 戸スイッチ */
+  const lim = (sr!=="116" && S.door!=="side")?50:25;
+  add("(六)","かごの戸スイッチの確認","6-1-6",
+    `<p>かご戸を開いた後、徐々に閉め、接点が閉じる位置を測る。<b>全閉位置から${lim}mmを超えた位置で接点が閉じていたら要是正</b>${sr==="116"?"":"（上げ戸・上下戸は50mm）"}。</p>`+
+    `<div class="info"><b>管理値（外れていたら調整）</b><br>レバー式強制かい離スイッチ：基準押し上げ量 5±0.5mm・乗り上げ量 1mm以上。中央開き＝戸間距離 18±2mm でON／片開き＝全閉手前 9±1mm でON／上げ戸・上下戸＝全閉から 40±5mm 以内でON（乗り上げ量 34±5mm）。戸締りスイッチカムのカバー(透明)は開けない。<br>アクチュエータ分離形強制かい離スイッチ：ドア全閉時 2〜3mm。</div>`);
+  add("(七)","乗場の戸スイッチの確認","6-1-7",
+    `<p>乗場戸を開いた後、徐々に閉め、ドアインターロックスイッチの接点が閉じる位置を測る。<b>全閉位置から${lim}mmを超えた位置で接点が閉じていたら要是正</b>。</p><p class="small muted">各インターロックの管理値は冊子「4-1 乗場の戸スイッチ」。</p>`);
+
+  /* エプロン */
+  if(m!=="MPS-311A"){
+    if(sr==="116"){
+      const sp=spec();
+      add("(八)","かごエプロンの確認（斜行）","6-1-16 / 6-1-18",
+        `<ul><li>外観：破損・腐食・著しい変形が無いこと、取付部に緩みが無いこと（目視・触診）</li><li>かご敷居上面からエプロン下端までの<b>垂直長さ</b>：${sp?`<b>${sp[6]}mm以上</b>`:"6-1-18 の諸元表（上で諸元適用番号を選ぶと表示）"}</li><li>かご出入口端からピット側エプロン側端までの<b>水平長さ</b>：<b>240mm以上</b></li></ul>`);
+    } else {
+      add("(八)","かごエプロンの確認","6-1-8 / 付表G欄",
+        kv([["かご敷居床面からエプロン垂直部下端までの長さ（G欄）",REF[r.G]?crit(r,"G"):`<b>${esc(r.G||"—")}</b>`]])+
+        `<ul><li>外観：破損・腐食・著しい変形が無いこと</li><li>取付け：かご枠材との取付部に緩みが無いこと（目視・触診）</li><li>長さ：かご敷居上面からエプロン垂直部下端までを鋼尺で測り、G欄の値<b>未満なら要是正</b></li></ul>`+refView(REF[r.G]?r.G:"", REF_TITLE[r.G]), "G");
+    }
+  }
+
+  /* オプション項目 */
+  if(S.fork) add("(九)","荷扱注意標識の確認（フォークリフト等）","6-1-9",`<p>かご内・各停止階乗場の見やすい場所に掲示され、停止中最大荷扱量・最大座面高さが明示されていること。</p>`);
+  if(sr==="116"){
+    add("(九)","かごの戸全開感知スイッチの確認（斜行）","6-1-15",`<p>かごの戸・乗場の戸が全開の時のスイッチ作動位置を測る。<br>・かごの戸：全開位置から<b>10mm</b>を超えた位置で接点が閉じていること<br>・乗場の戸：乗場出入口端から<b>15mm</b>を超えた位置で接点が閉じていること</p>`);
+    if(S.single){ const sp=spec(); add("(十)","転落防止板の確認（片開き戸）","6-1-17",`<ul><li>過度の変形が無いこと、取付部に緩みが無いこと（テストハンマー打検・緩み確認マーク等）</li><li>かご出入口端から転落防止板側端までの水平長さ：${sp?`<b>${esc(sp[5])}</b>`:"6-1-18 の諸元表"}</li></ul>`); }
+  } else if(S.door!=="side" && sr!=="mps"){
+    const L2=S.door==="updown"?30:25;
+    add("(十)","かごの戸全開感知スイッチの確認","6-1-10",`<p>かごの戸を閉じた後、徐々に開き、接点が開く位置を測る。<b>全開位置から${L2}mmを超えた位置で接点が開いていたら要是正</b>。</p><div class="info"><b>管理値</b>：全開位置から 20±5mm 以内で接点（右勝手 GOLT／左勝手 GCLT）が開く。接点最大開時の間隔：YA007A087形 5±0.5mm、EL-2358形・EL-8829形 6.5±0.5mm。</div>`);
+    add("(十一)","乗場の戸全開感知スイッチの確認","6-1-11",`<p>乗場の戸を閉じた後、徐々に開き、接点が開く位置を測る。<b>全開位置から${L2}mmを超えた位置で接点が開いていたら要是正</b>。</p><div class="info"><b>管理値</b>：全開位置から 20±5mm 以内で接点（DOLT）が開く。カバー(透明)は開けない。</div>`);
+  }
+  return out;
+}
+function mps211(r, add){
+  add("(三)","速度監視装置の確認","6-1-12-4",`<p>回転計で測った速度と、UCMP制御盤SFP1基板の7SEG（MST・SLV）の速度が<b>±0.8m/min以内</b>で一致すること。自動運転・手動運転のどちらか一方で可。</p>`+proc("rbSpeed",true));
+  add("(四)","待機型ブレーキ（ロープブレーキ本体）","6-1-12-1",
+    `<div class="warn">(A)→(B)→(C)→(D) の順に行う。作業前に電源を遮断し、ロープブレーキが制動状態（主ロープをつかんでいる）ことを確認。</div>`+
+    proc("rbOpen")+proc("rbClose")+
+    `<h3>(A) ギヤ・カム部の潤滑油</h3><p>枯渇の判定は難しいので、定期点検時に必ず塗布し、検査表は「良」。</p>`+proc("rbLube")+
+    `<h3>(B) パッドの厚さ</h3><p>主ロープを掴んだ状態でパッド（溝無・溝付）間の寸法を測り、交換基準値以上であること。</p><table class="t"><tr><th>主ロープ径</th><td>φ10</td><td>φ12</td><td>φ14</td><td>φ16</td></tr><tr><th>パッド間 交換基準値</th><td>6.0mm</td><td>7.5mm</td><td>9.0mm</td><td>10.5mm</td></tr></table>`+
+    `<h3>(C) 作動状況・擦れ</h3><p>開放作動時に、リンク部と本体プレートの接触・スライドプレートとガイドピンの接触・ギヤの空回り・噛み合い不完全が無いこと。手動走行で主ロープとパッドが擦っていないこと。</p>`+proc("rbRun")+
+    `<h3>(D) ボルトの緩み</h3><p>取付台-取付脚・取付台-巻上機台のボルトの合いマークがずれていないこと。</p>`+proc("rbBolt"));
+  add("(五)","ブレーキパッドの動作感知装置","6-1-12-2",`<p>UCBだけ入れてロープブレーキが開放し、20〜30秒後に止まった時（＝接点開）に、パッドと主ロープが接触していないこと（おおよそ水平）。</p>`+proc("rbSense",true));
+  add("(六)","待機型ブレーキ・特定距離感知装置（制動力）","6-1-12-5 / 付表D・E欄",
+    kv([["判定基準（D・E欄）",crit(r,"D")]])+
+    `<p>最下階・無負荷・検査モード（SFP1 MON=9）で、巻上機ブレーキを手動で一息に開放 → 85mm走行か16m/min超でロープブレーキが制動。7SEG（MST・SLV）の「<b>D</b>」の後の数値（大きい方）が制動距離。3回平均。</p>`+
+    `<div class="info">判定：①3回平均 ≦ 制動距離基準値 ②1年前からの増加量が「許容増加量以下」又は「（基準値 − 3回平均）以下」の少なくとも一方。基準値・許容増加量はUCMP制御盤ふた裏の設定銘板に書いてある。</div>`+
+    proc("rbBrake",true)+refs(r,["D"]), "D E");
+}
+function mps311(add){
+  add("(五)","調速機の確認","6-1-13",`<ul><li>ソレノイドコイルへの電流遮断時、振子のピン（2か所）とカムの係り代が<b>2mmを超える</b>こと（どちらかが2mm以下で要是正）</li><li>かご上のソレノイド点検スイッチで調速機ソレノイドが円滑に作動すること</li></ul>`+proc("gov13",true));
+  add("(六)","調速機・非常止め装置の確認","6-1-14",`<p>UCMP定期検査モード（又はブレーキ開放）で無負荷のかごを下降させ、調速機が作動し非常止めでかごが制止すること。(A)か(B)のどちらか一方。</p>`+proc("govA",true)+proc("govB")+proc("govReset"));
+}
+
+/* ===================== 画面 ===================== */
+const $main=document.getElementById("main");
+const GROUPS=[["MPR-001〜007（機械室なし系）",/^MPR-00/],["MPR-011 / 012",/^MPR-01[12]/],["MPR-021〜023",/^MPR-02/],["MPR-101",/^MPR-10/],["MPR-111 / 112 / 114",/^MPR-11[124]/],["MPR-113 / 115",/^MPR-11[35]/],["MPR-116（斜行）",/^MPR-116/],["MPS",/^MPS/]];
+function render(){
+  document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("on",b.dataset.tab===S.tab));
+  if(S.tab!=="proc"&&S.tab!=="kj") S.tab="how";
+  ({how:renderHow, kj:renderKj, proc:renderProcTab})[S.tab]();
+}
+function picker(){
+  let h=`<label class="f"><span>戸開走行保護装置 型名（制御盤の表示）</span><select id="modelSel"><option value="">選んでください</option>`;
+  GROUPS.forEach(([g,re])=>{ h+=`<optgroup label="${g}">`+FH.filter(r=>re.test(r.A)).map(r=>r.A).sort().map(x=>`<option ${x===S.model?"selected":""}>${x}</option>`).join("")+`</optgroup>`; });
+  h+=`</select></label>`;
+  const m=S.model; if(!m) return h;
+  h+=`<div class="grid2"><label class="f"><span>戸の種類</span><select data-s="door"><option value="side" ${S.door==="side"?"selected":""}>横引き戸</option><option value="up" ${S.door==="up"?"selected":""}>上げ戸</option><option value="updown" ${S.door==="updown"?"selected":""}>上下戸</option></select></label><div></div></div>
+  <div class="row small"><label class="chk"><input type="checkbox" data-s="fork" ${S.fork?"checked":""}>フォークリフト等</label>`+
+  (NO_SDD.includes(m)?`<label class="chk"><input type="checkbox" data-s="relevel" ${S.relevel?"checked":""}>リレベル仕様あり</label>`:"")+
+  (FHMAP[m].K==="ア"||FHMAP[m].N==="ア"?`<label class="chk"><input type="checkbox" data-s="meld" ${S.meld?"checked":""}>MELD（停電時自動着床）あり</label>`:"")+
+  (series(m)==="116"?`<label class="chk"><input type="checkbox" data-s="single" ${S.single?"checked":""}>片開き戸</label>`:"")+`</div>`;
+  if(series(m)==="116") h+=`<label class="f"><span>諸元適用番号（6-1-18 / 既設オーダー）</span><select data-s="spec"><option value="">選んでください</option>${SPEC116[m].map(x=>`<option value="${x[0]}" ${String(S.spec)===String(x[0])?"selected":""}>${x[0]}：${x[7]}（${x[1]}m/min・${x[2]}kg・${x[4]}°）</option>`).join("")}</select></label>`;
+  return h;
+}
+function rowTable(r){
+  const v=(c,w)=> r[c]? (c==="E"&&r[c]==="ROPE"?"1:1ローピング⇒15mm以下／2:1⇒20mm以下":(REF[r[c]]?esc(r[c]):esc(r[c]==="116"?"6-1-18":r[c]))) : `<span class="muted">／</span>`;
+  const p=(c)=> r[c]? "手順"+esc(r[c]).replace("/","・") : `<span class="muted">／</span>`;
+  return `<table class="t fh"><tr><th>A 巻上機</th><td colspan="3">${esc(r.hoist)}</td></tr><tr><th>B 基板</th><td colspan="3">${esc(r.B||"")}</td></tr>
+  <tr><th>C 制動力</th><td>${p("C")}</td><th>D / E</th><td>${v("D")} / ${v("E")}</td></tr>
+  <tr><th>H トルク</th><td>${p("H")}</td><th>I / J</th><td>${v("I")} / ${v("J")}</td></tr>
+  <tr><th>K ブレーキ時間</th><td>${p("K")}</td><th>L / M</th><td>${v("L")} / ${v("M")}</td></tr>
+  <tr><th>N コンタクタ時間</th><td>${p("N")}</td><th>O / Q</th><td>${v("O")} / ${v("Q")}</td></tr>
+  <tr><th>F 着床センサー</th><td>${p("F")}</td><th>G エプロン</th><td>${v("G")}</td></tr>
+  <tr><th>P 油の流出</th><td colspan="3">${v("P")}</td></tr></table><p class="small muted">／ は付表で斜線（その型名では対象外）。</p>`;
+}
+function renderKj(){
+  const sel=picker().split("</label>")[0]+"</label>";
+  let h=`<div class="card">${sel}</div>`;
+  const r=FHMAP[S.model];
+  if(!r){ $main.innerHTML=h+`<div class="card muted">型名を選んで、現地で確認した積載量と昇降行程を入れると、付表の制動距離基準値を表示します。</div>`; return; }
+  const box=kijunBox(r);
+  if(box) h+=`<div class="card">${box}</div>`;
+  else h+=`<div class="card"><p>この型名（付表D欄：<b>${esc(r.D||"—")}</b>）には積載量・昇降行程の表がありません。${r.D?"制御盤などの名板の値で判定します。":""}</p></div>`;
+  if(r.D) h+=`<div class="card">${refView(r.D)}</div>`;
+  $main.innerHTML=h;
+}
+function renderHow(){
+  let h=`<div class="card">${picker()}</div>`;
+  const r=FHMAP[S.model];
+  if(!r){ h+=`<div class="card muted">制御盤に表示された型名を選ぶと、付表のその行の値と、検査のやり方を順に表示します。</div>`; $main.innerHTML=h; return; }
+  h+=`<div class="card"><h2>付表の行：${esc(r.A)}</h2>${rowTable(r)}</div>`;
+  const list=steps(r);
+  h+=`<div class="card small"><b>検査する項目（${list.length}）</b><ol class="toc">${list.map((x,i)=>`<li><a href="#it${i}">${x.no} ${x.t}</a></li>`).join("")}</ol></div>`;
+  list.forEach((x,i)=>{ h+=`<details class="item" id="it${i}" ${S.open&&S.open[S.model+i]?"open":""} data-i="${i}"><summary><span class="no">${x.no}</span><span class="tt">${x.t}<br><span class="ref">${x.ref}</span></span><span class="chev">▾</span></summary><div class="bd">${x.body}</div></details>`; });
+  h+=`<div class="info small">検査前にメーカーHPで最新の定期検査情報と付表を確認してください。このアプリは「昇降機の検査基準及び注意事項（機械室あり）2026-02-05版」と付表（2026-02-05版／別紙28・表29は2026-04-01版）をまとめたもので、原本が優先です。</div>`;
+  $main.innerHTML=h;
+}
+const PROC_GROUPS=[["制動力（C欄）",["brkA","brkB"]],["ブレーキトルク（H欄）",["trqA","trqB","trqC","trqD","trqE"]],["作動時間（K・N欄）",["timeA","timeM","timeB"]],["着床センサー表示モード（F欄）",["dispA","dispB","dispC"]],["制御基板",["interlock"]],["ロープブレーキ（MPS-211A,B,C,E）",["rbOpen","rbClose","rbLube","rbRun","rbBolt","rbSense","rbSpeed","rbBrake"]],["調速機・非常止め（MPS-311A）",["gov13","govA","govB","govReset"]]];
+function renderProcTab(){
+  const q=(S.q||"").trim().toLowerCase();
+  let h=`<div class="search"><input type="text" id="pq" placeholder="検索（例：SET1、MON0、7SEG、ロープブレーキ）" value="${esc(S.q||"")}"></div>`;
+  PROC_GROUPS.forEach(([g,ids])=>{ const l=ids.filter(id=>!q||JSON.stringify(P[id]).toLowerCase().includes(q)); if(l.length) h+=`<div class="card"><h2>${g}</h2>${l.map(id=>proc(id,!!q)).join("")}</div>`; });
+  $main.innerHTML=h;
+}
+/* ===================== イベント ===================== */
+document.querySelector("nav").addEventListener("click",e=>{ const b=e.target.closest("button[data-tab]"); if(!b) return; S.tab=b.dataset.tab; save(); render(); scrollTo(0,0); });
+$main.addEventListener("change",e=>{
+  const t=e.target;
+  if(t.id==="modelSel"){ S.model=t.value; S.spec=""; save(); render(); return; }
+  if(t.dataset.kjf){ const b=kjBox(t); kjState(b.dataset.kjm).f[t.dataset.kjf]=t.value; save(); kjUpd(b,true); return; }
+  if(t.dataset.s){ S[t.dataset.s]= t.type==="checkbox"? t.checked : t.value; save(); const y=scrollY; render(); scrollTo(0,y); }
+});
+function kjBox(el){ return el.closest(".kj"); }
+function kjUpd(box,all){ const r=FHMAP[box.dataset.kjm]; if(all) box.querySelector(".kjres").innerHTML=kjRes(r); box.querySelector(".kjjud").innerHTML=kjJudge(r); }
+$main.addEventListener("input",e=>{ const t=e.target;
+  if(t.dataset.kj){ kjState(kjBox(t).dataset.kjm)[t.dataset.kj]=t.value; save(); kjUpd(kjBox(t),true); return; }
+  if(t.dataset.kjm && t.tagName==="INPUT"){ const m=kjBox(t).dataset.kjm; (KJM[m]=KJM[m]||{})[t.dataset.kjm]=t.value; kjUpd(kjBox(t),false); return; }
+});
+$main.addEventListener("input",e=>{ if(e.target.id==="pq"){ S.q=e.target.value; const pos=e.target.selectionStart; renderProcTab(); const n=document.getElementById("pq"); n.focus(); n.setSelectionRange(pos,pos); } });
+$main.addEventListener("toggle",e=>{ const d=e.target; if(d.classList && d.classList.contains("item")){ S.open=S.open||{}; S.open[S.model+d.dataset.i]=d.open; save(); } },true);
+$main.addEventListener("click",e=>{
+  const t=e.target;
+  const li=t.closest("li[data-st]"); if(li){ const [id,i]=li.dataset.st.split(":"); const a=S.done[id]||(S.done[id]=[]); const n=+i, x=a.indexOf(n); x>=0?a.splice(x,1):a.push(n); li.classList.toggle("done"); save(); return; }
+  const cl=t.closest("[data-clear]"); if(cl){ delete S.done[cl.dataset.clear]; save(); cl.closest(".pb").querySelectorAll("li.done").forEach(x=>x.classList.remove("done")); return; }
+  const a=t.closest('a[href^="#it"]'); if(a){ const d=document.querySelector(a.getAttribute("href")); if(d){ e.preventDefault(); d.open=true; d.scrollIntoView({behavior:"smooth"}); } }
+});
+render();
+/* オフライン対応（https で開いた時だけ。ファイルを直接開いた時は何もしない） */
+if("serviceWorker" in navigator && (location.protocol==="https:"||location.hostname==="localhost")){
+  try{ navigator.serviceWorker.register("sw.js").then(()=>navigator.serviceWorker.ready).then(()=>{
+    const el=document.getElementById("offline"); el.textContent="✓ この端末に保存済み：ネットに繋がっていなくても使えます"; el.classList.add("ok");
+    setTimeout(()=>el.classList.remove("ok"),4000);
+  }).catch(()=>{}); }catch(e){}
+}
+addEventListener("offline",()=>{ const el=document.getElementById("offline"); el.textContent="オフラインで表示中"; el.classList.add("ok"); });
+addEventListener("online",()=>document.getElementById("offline").classList.remove("ok"));
+</script>
+</body>
+</html>
