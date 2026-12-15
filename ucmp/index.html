@@ -4,6 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>戸開走行保護装置 検査ナビ</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#16243b">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="UCMP検査">
 <style>
 :root{--bg:#f4f5f7;--card:#fff;--ink:#1d2330;--sub:#5d6677;--line:#dde1e8;--acc:#1f5fbf;--ok:#1a7f45;--okbg:#e5f5ec;--ng:#c62828;--ngbg:#fdeaea;--warn:#a15c00;--warnbg:#fff4e0;--na:#8a93a3}
 *{box-sizing:border-box}
@@ -95,6 +100,7 @@ ol.toc{margin:6px 0;padding-left:20px}ol.toc a{color:var(--acc);text-decoration:
 .chev{color:var(--sub)}.item[open] .chev{transform:rotate(180deg)}
 .item .bd ul{padding-left:20px;margin:6px 0}
 .sum{background:#fff8e6;border:1px solid #f0d9a0;border-radius:8px;padding:8px 10px;margin:8px 0;font-size:13px}
+.offbar{display:none;background:var(--okbg);color:var(--ok);font-size:12px;text-align:center;padding:4px}.offbar.ok{display:block}
 .sumh{font-weight:700;color:#8a5a00;margin-bottom:4px}
 </style>
 </head>
@@ -106,6 +112,7 @@ ol.toc{margin:6px 0;padding-left:20px}ol.toc a{color:var(--acc);text-decoration:
     <button data-tab="proc">手順書</button>
   </nav>
 </header>
+<div id="offline" class="offbar"></div>
 <main id="main"></main>
 <script>
 "use strict";
@@ -771,7 +778,15 @@ $main.addEventListener("click",e=>{
   const a=t.closest('a[href^="#it"]'); if(a){ const d=document.querySelector(a.getAttribute("href")); if(d){ e.preventDefault(); d.open=true; d.scrollIntoView({behavior:"smooth"}); } }
 });
 render();
-
+/* オフライン対応（https で開いた時だけ。ファイルを直接開いた時は何もしない） */
+if("serviceWorker" in navigator && (location.protocol==="https:"||location.hostname==="localhost")){
+  navigator.serviceWorker.register("sw.js").then(()=>navigator.serviceWorker.ready).then(()=>{
+    const el=document.getElementById("offline"); el.textContent="✓ この端末に保存済み：ネットに繋がっていなくても使えます"; el.classList.add("ok");
+    setTimeout(()=>el.classList.remove("ok"),4000);
+  }).catch(()=>{});
+}
+addEventListener("offline",()=>{ const el=document.getElementById("offline"); el.textContent="オフラインで表示中"; el.classList.add("ok"); });
+addEventListener("online",()=>document.getElementById("offline").classList.remove("ok"));
 </script>
 </body>
 </html>
