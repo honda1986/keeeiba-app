@@ -119,6 +119,7 @@ ol.toc{margin:6px 0;padding-left:20px}ol.toc a{color:var(--acc);text-decoration:
   <h1>戸開走行保護装置（UCMP）検査ナビ</h1>
   <nav>
     <button data-tab="how">型名からやり方</button>
+    <button data-tab="kj">基準値</button>
     <button data-tab="proc">手順書</button>
   </nav>
 </header>
@@ -735,7 +736,7 @@ function steps(r){
       : `<div class="info"><b>制動距離 ＝ ${Z}mm − 測定段差距離</b>（行過ぎて止まった時は ＋段差距離）${Z===160?"<br>MPR-011形・MPR-023形はドアゾーンが床前160mm。":""}</div>`;
     let eTxt = r.E==="ROPE" ? `前回（1年前）からの増加値が <b>1:1ローピング ⇒ 15mm以下、2:1ローピング ⇒ 20mm以下</b>` : r.E ? crit(r,"E","増加値がこの値以下") : "付表で斜線（変化量の判定なし）";
     add("(四)","戸開走行保護装置のブレーキ確認（制動力・トラクション）","6-1-2 / 6-1-2-1 / 付表C・D・E欄",
-      kv([["測定方法（C欄）",`<b>手順${isUorA?"ア 又は 手順ウ":r.C}</b>`],["制動距離判定基準（D欄）",crit(r,"D","測定値がこの値以下")],["変化量判定基準（E欄）",eTxt]])+kijunBox(r)+
+      kv([["測定方法（C欄）",`<b>手順${isUorA?"ア 又は 手順ウ":r.C}</b>`],["制動距離判定基準（D欄）",crit(r,"D","測定値がこの値以下")],["変化量判定基準（E欄）",eTxt]])+(TB.some(t=>t.ref===r.D)?`<div class="info">積載量・昇降行程から基準値を出す → 上の「<b>基準値</b>」タブ</div>`:"")+
       `<p>検査モードに切換え、<b>無負荷</b>のかごを最上階床面から下方500mm以上に置き、上昇させると最上階ドアゾーン（床前${sr==="116"?"150mm（斜め方向）":Z+"mm"}）進入で急停止する。乗場床面とかご床面の段差を金属製直尺等で測る。<b>3回の平均</b>を制動距離とし、次回のために記録しておく。前回値は製品に記録された数値か管理者保管の記録表で確認。</p>`+calc+
       (isUorA?`<div class="warn">C欄は「手順ア、又は手順ウ」。手順ウは「昇降機の検査基準及び注意事項（機械室あり）」には載っていないので、使う場合は該当する冊子で確認してください。下は手順ア。</div>`:"")+
       proc(procOf("brk", isUorA?"ア":r.C), true)+refs(r,["D","E"]), "C D E");
@@ -836,8 +837,8 @@ const $main=document.getElementById("main");
 const GROUPS=[["MPR-001〜007（機械室なし系）",/^MPR-00/],["MPR-011 / 012",/^MPR-01[12]/],["MPR-021〜023",/^MPR-02/],["MPR-101",/^MPR-10/],["MPR-111 / 112 / 114",/^MPR-11[124]/],["MPR-113 / 115",/^MPR-11[35]/],["MPR-116（斜行）",/^MPR-116/],["MPS",/^MPS/]];
 function render(){
   document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("on",b.dataset.tab===S.tab));
-  if(S.tab!=="proc") S.tab="how";
-  ({how:renderHow, proc:renderProcTab})[S.tab]();
+  if(S.tab!=="proc"&&S.tab!=="kj") S.tab="how";
+  ({how:renderHow, kj:renderKj, proc:renderProcTab})[S.tab]();
 }
 function picker(){
   let h=`<label class="f"><span>戸開走行保護装置 型名（制御盤の表示）</span><select id="modelSel"><option value="">選んでください</option>`;
@@ -862,6 +863,17 @@ function rowTable(r){
   <tr><th>N コンタクタ時間</th><td>${p("N")}</td><th>O / Q</th><td>${v("O")} / ${v("Q")}</td></tr>
   <tr><th>F 着床センサー</th><td>${p("F")}</td><th>G エプロン</th><td>${v("G")}</td></tr>
   <tr><th>P 油の流出</th><td colspan="3">${v("P")}</td></tr></table><p class="small muted">／ は付表で斜線（その型名では対象外）。</p>`;
+}
+function renderKj(){
+  const sel=picker().split("</label>")[0]+"</label>";
+  let h=`<div class="card">${sel}</div>`;
+  const r=FHMAP[S.model];
+  if(!r){ $main.innerHTML=h+`<div class="card muted">型名を選んで、現地で確認した積載量と昇降行程を入れると、付表の制動距離基準値を表示します。</div>`; return; }
+  const box=kijunBox(r);
+  if(box) h+=`<div class="card">${box}</div>`;
+  else h+=`<div class="card"><p>この型名（付表D欄：<b>${esc(r.D||"—")}</b>）には積載量・昇降行程の表がありません。${r.D?"制御盤などの名板の値で判定します。":""}</p></div>`;
+  if(r.D) h+=`<div class="card">${refView(r.D)}</div>`;
+  $main.innerHTML=h;
 }
 function renderHow(){
   let h=`<div class="card">${picker()}</div>`;
