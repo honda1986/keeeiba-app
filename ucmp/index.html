@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>戸開走行保護装置 検査ナビ</title>
+<meta name="claude:search" content="エレベーターの戸開走行保護装置（UCMP）の定期検査ナビ。型名を選ぶと検査項目と手順、付表の判定基準が表示され、積載量と昇降行程を入れると制動距離基準値を引ける。スマホ向けの点検チェックリスト・基準値早見表。">
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#16243b">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -905,10 +906,10 @@ $main.addEventListener("click",e=>{
 render();
 /* オフライン対応（https で開いた時だけ。ファイルを直接開いた時は何もしない） */
 if("serviceWorker" in navigator && (location.protocol==="https:"||location.hostname==="localhost")){
-  navigator.serviceWorker.register("sw.js").then(()=>navigator.serviceWorker.ready).then(()=>{
+  try{ navigator.serviceWorker.register("sw.js").then(()=>navigator.serviceWorker.ready).then(()=>{
     const el=document.getElementById("offline"); el.textContent="✓ この端末に保存済み：ネットに繋がっていなくても使えます"; el.classList.add("ok");
     setTimeout(()=>el.classList.remove("ok"),4000);
-  }).catch(()=>{});
+  }).catch(()=>{}); }catch(e){}
 }
 addEventListener("offline",()=>{ const el=document.getElementById("offline"); el.textContent="オフラインで表示中"; el.classList.add("ok"); });
 addEventListener("online",()=>document.getElementById("offline").classList.remove("ok"));
