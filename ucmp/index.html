@@ -429,6 +429,12 @@ function cat(m){
 function zoneMM(u){ const m=norm(u.model); return /^MPR-0(11|23)/.test(m) ? 160 : 150; }
 function trqGroup(m){ m=norm(m); if(TRQ_AB.includes(m)) return "AB"; if(TRQ_CD.includes(m)) return "CD"; if(TRQ_E.includes(m)) return "E"; return ""; }
 function timeGroup(m){ m=norm(m); if(TRQ_E.includes(m)) return "A"; if(m==="MPR-022G"||m==="MPR-022H") return "B"; return ""; }
+function trqOpts(u){ const g=trqGroup(u.model); return g==="AB"?["ア","イ"]:g==="CD"?["ウ","エ"]:g==="E"?["オ"]:["ア","イ","ウ","エ","オ"]; }
+function prBrk(u){ return u.proc.brk||"ア"; }
+function prDisp(u){ return u.proc.disp||"ア"; }
+function prTrq(u){ const o=trqOpts(u); return o.includes(u.proc.trq)?u.proc.trq:o[0]; }
+function prTime(u){ return timeGroup(u.model)||u.proc.time||"A"; }
+function pickNote(u,key,col){ return u.proc[key]? "" : `<div class="small muted">※はじめは手順${key==="time"?"ア":({brk:prBrk,disp:prDisp,trq:prTrq}[key](u))}を表示しています。付表${col}欄の手順と違えば切り替えてください。</div>`; }
 function nBrakes(u){ const m=norm(u.model); return m==="MPR-022G" ? 4 : 2; }
 function spec116(u){ const t=SPEC116[norm(u.model)]; if(!t) return null; const r=t.find(x=>String(x[0])===String(u.spec)); return r||null; }
 
@@ -451,10 +457,10 @@ function okng(k, q, sub){
   const u=cu(); const v=u.rec.v[k];
   return `<div class="vrow"><div class="q">${q}${sub?`<small>${sub}</small>`:""}</div><div class="okng" data-ok="${k}"><button class="g ${v==="ok"?"on":""}" data-v="ok">良</button><button class="n ${v==="ng"?"on":""}" data-v="ng">否</button></div></div>`;
 }
-function proc(id, u){
+function proc(id, u, open){
   const p=P[id]; if(!p) return "";
   const done = (u && u.rec.v["st:"+id]) || [];
-  let h = `<details class="proc" data-proc="${id}"><summary>📋 ${p.t} <span class="ref">${p.ref||""}</span></summary><div class="pb">`;
+  let h = `<details class="proc" data-proc="${id}" ${(open!==false && u)?"open":""}><summary>📋 ${p.t} <span class="ref">${p.ref||""}</span></summary><div class="pb">`;
   (p.warn||[]).forEach(w=> h+=`<div class="danger">⚠ 警告：${w}</div>`);
   (p.pre||[]).forEach(w=> h+=`<div class="warn">${w}</div>`);
   h += `<ol class="steps">`+p.steps.map((s,i)=>`<li data-st="${id}:${i}" class="${done.includes(i)?"done":""}">${s}</li>`).join("")+`</ol>`;
@@ -528,10 +534,10 @@ const ITEMS = [
     return true;
   },
   body:u=>{
-    const pr=u.proc.disp;
+    const pr=prDisp(u);
     let h=`<p class="muted">着床装置の信号を特定距離感知装置として使う。表示モードの手順（ア〜ウ）は付表F欄で確認。</p>`;
     h+=`<div class="row">表示モード手順（付表F欄）：${["ア","イ","ウ"].map(x=>`<button class="b sm ${pr===x?"p":""}" data-proc-set="disp" data-val="${x}">手順${x}</button>`).join("")}</div>`;
-    if(pr) h+=proc({ア:"dispA",イ:"dispB",ウ:"dispC"}[pr],u);
+    h+=pickNote(u,"disp","F")+proc({ア:"dispA",イ:"dispB",ウ:"dispC"}[pr],u,true);
     h+=`<table class="t"><tr><th>方向</th><th>規定の表示順</th></tr><tr><td>上昇方向で停止</td><td><b>0 → 1 → 2 → 3 → 4</b></td></tr><tr><td>下降方向で停止</td><td><b>0 → 6 → 2 → 5 → 4</b></td></tr></table>`;
     h+=`<p class="small muted">着床センサー：DZU・DZD・RLU・RLD</p>`;
     h+=okng("sdd_up","上昇方向停止で 0→1→2→3→4 と表示");
@@ -552,10 +558,10 @@ const ITEMS = [
 { id:"brake", no:"(四)", t:"戸開走行保護装置のブレーキ確認（制動距離）", ref:"6-1-2 / 6-1-2-1",
   applies:u=>{ const c=cat(u.model); if(c==="mps211") return "MPS-211 はロープブレーキの制動力（6-1-12-5）で確認"; if(c==="mps311") return "MPS-311A は巻上機ブレーキ確認は不要"; return true; },
   body:u=>{
-    const c=cat(u.model), pr=u.proc.brk, Z=zoneMM(u);
+    const c=cat(u.model), pr=prBrk(u), Z=zoneMM(u);
     let h=`<p class="muted">検査モードで無負荷のかごを最上階床面から下方500mm以上に置き、上昇させると最上階ドアゾーン（床前${Z}mm）進入で急停止する。乗場床面とかご床面の段差を金属製直尺等で測り、制動距離を計算する。</p>`;
     h+=`<div class="row">測定手順（付表C欄）：${["ア","イ"].map(x=>`<button class="b sm ${pr===x?"p":""}" data-proc-set="brk" data-val="${x}">手順${x}</button>`).join("")}</div>`;
-    if(pr) h+=proc(pr==="ア"?"brkA":"brkB",u);
+    h+=pickNote(u,"brk","C")+proc(pr==="ア"?"brkA":"brkB",u,true);
     if(c==="mpr116"){
       const sp=spec116(u);
       h+=`<div class="info">斜行エレベーター：斜め方向の距離を垂直に換算する。<br>制動距離 ＝ 150×sinθ − 測定段差距離（θ＝昇降路角度。号機タブで諸元適用番号を選ぶと入る）${sp?`<br>θ＝${sp[4]}° → 150×sinθ＝<b>${f1(150*Math.sin(sp[4]*Math.PI/180))}mm</b>`:""}</div>`;
@@ -587,12 +593,10 @@ const ITEMS = [
 { id:"torque", no:"(四)", t:"ブレーキトルク確認", ref:"6-1-2 / 6-1-2-3",
   applies:u=>{ const c=cat(u.model); if(c==="mps211"||c==="mps311") return "この型名は対象外"; if(trqGroup(u.model)) return true; return "付表H欄で測定要否を確認（要なら手動で「対象にする」）"; },
   body:u=>{
-    const g=trqGroup(u.model); let pr=u.proc.trq;
-    const opts = g==="AB"?["ア","イ"]:g==="CD"?["ウ","エ"]:g==="E"?["オ"]:["ア","イ","ウ","エ","オ"];
-    if(opts.length===1 && pr!==opts[0]){ pr=opts[0]; }
+    const g=trqGroup(u.model); const pr=prTrq(u); const opts=trqOpts(u);
     let h=`<p class="muted">${g==="CD"?"無負荷のかごを最上階から最下階へ走らせ、昇降路中間（定格速度）で急停止させた時の減速度からブレーキトルクを確認する。":g==="E"?"無負荷のかごを上方走行（通常／ブレーキ1引きずり／ブレーキ2引きずり）させ、通常走行時と片ブレーキ引きずり時の電動機印加トルクからブレーキトルクを出す。":"無負荷のかごを片ブレーキを引きずりながら上方走行させ、ブレーキ1・ブレーキ2それぞれのブレーキトルクを測る。"}</p>`;
     h+=`<div class="row">測定手順（付表H欄）：${opts.map(x=>`<button class="b sm ${pr===x?"p":""}" data-proc-set="trq" data-val="${x}">手順${x}</button>`).join("")}</div>`;
-    if(pr) h+=proc({ア:"trqA",イ:"trqB",ウ:"trqC",エ:"trqD",オ:"trqE"}[pr],u);
+    h+=(opts.length>1?pickNote(u,"trq","H"):"")+proc({ア:"trqA",イ:"trqB",ウ:"trqC",エ:"trqD",オ:"trqE"}[pr],u,true);
     if(pr==="ウ"||pr==="エ"){
       for(let i=1;i<=3;i++) h+=`<div class="grid2">${inp("dc_v"+i,`${i}回目 7SEG表示値`)}${sel("dc_p"+i,"右下の点",[["0","点なし"],["100","下位桁だけ点灯（+100）"],["200","2桁とも点灯（+200）"]])}</div>`;
       h+=fhNote(u,["I"]);
@@ -608,7 +612,7 @@ const ITEMS = [
     return h;
   },
   calc:u=>{
-    const g=trqGroup(u.model); let pr=u.proc.trq; if(g==="E") pr="オ";
+    const pr=prTrq(u);
     const I=fh(u,"I"), J=fh(u,"J"); let lines=[], vs=[];
     if(pr==="ウ"||pr==="エ"){
       const ds=[1,2,3].map(i=>{ const x=num(u.rec.v["dc_v"+i]); return x===null?null: x+(num(u.rec.v["dc_p"+i])||0); });
@@ -639,11 +643,12 @@ const ITEMS = [
 { id:"time", no:"(五)", t:"ブレーキ作動時間・動力遮断用コンタクタ作動時間", ref:"6-1-2 / 6-1-2-4",
   applies:u=>{ const c=cat(u.model); if(c==="mps211"||c==="mps311") return "この型名は対象外"; if(timeGroup(u.model)) return true; return "付表K・N欄で測定要否を確認（要なら手動で「対象にする」）"; },
   body:u=>{
-    let pr = timeGroup(u.model) || u.proc.time;
+    const pr = prTime(u);
     let h=`<p class="muted">検査モードで最上階ドアゾーン進入時に急停止させ、P1基板の7SEGに表示される作動時間を読む。ブレーキの作動が円滑で、異常音・異常振動が無いことも確認する。</p>`;
     if(!timeGroup(u.model)) h+=`<div class="row">手順：${["A","B"].map(x=>`<button class="b sm ${pr===x?"p":""}" data-proc-set="time" data-val="${x}">手順${x==="A"?"ア":"イ"}</button>`).join("")}</div>`;
-    if(pr==="A"){ h+=proc("timeA",u); if(u.meld) h+=proc("timeM",u); }
-    if(pr==="B") h+=proc("timeB",u);
+    if(!timeGroup(u.model)) h+=pickNote(u,"time","K・N");
+    if(pr==="A"){ h+=proc("timeA",u,true); if(u.meld) h+=proc("timeM",u,true); }
+    if(pr==="B") h+=proc("timeB",u,true);
     const rows = timeRows(u, pr);
     rows.forEach(r=>{ h+=`<h3>${r.lb}（3回 [ms]）</h3><div class="grid3">${[1,2,3].map(i=>inp(`tm_${r.k}${i}`,`${i}回目`)).join("")}</div>`; });
     h+=okng("tm_smooth","ブレーキの作動が円滑、異常音・異常振動なし");
@@ -652,7 +657,7 @@ const ITEMS = [
     return h;
   },
   calc:u=>{
-    const pr = timeGroup(u.model) || u.proc.time; const rows=timeRows(u,pr); let lines=[], vs=[];
+    const pr = prTime(u); const rows=timeRows(u,pr); let lines=[], vs=[];
     const L=fh(u,"L"), M=fh(u,"M"), O=fh(u,"O"), Q=fh(u,"Q");
     rows.forEach(r=>{
       const a=threeAvg("tm_"+r.k); if(a===null) return;
@@ -886,8 +891,7 @@ function renderUnit(){
     h+=`<div class="card"><h2>号機の情報</h2>
       <div class="grid2"><label class="f"><span>物件名</span><input type="text" data-u="site" value="${esc(u.site)}"></label>
       <label class="f"><span>号機名</span><input type="text" data-u="name" value="${esc(u.name)}" placeholder="例 1号機"></label></div>
-      <label class="f"><span>戸開走行保護装置 型名（制御盤の表示）</span><input type="text" list="models" data-u="model" value="${esc(u.model)}" placeholder="例 MPR-022AC" autocapitalize="characters"></label>
-      <datalist id="models">${KNOWN_MODELS.map(m=>`<option value="${m}">`).join("")}</datalist>
+      ${modelPicker(u)}
       <div id="catInfo">${catInfo(u)}</div>
       <div class="grid2"><label class="f"><span>大臣認定番号</span><input type="text" data-u="cert" value="${esc(u.cert)}"></label>
       <label class="f"><span>巻上機型式（巻上機銘板）</span><input type="text" data-u="hoist" value="${esc(u.hoist)}"></label></div>
@@ -914,11 +918,21 @@ function renderUnit(){
     if(c==="mps211") h+=`<div class="grid2">${pvIn(u,"rb","ロープブレーキ制動距離 [mm]")}</div>`;
     else if(c!=="mps311"){
       h+=`<div class="grid2">${pvIn(u,"brk","制動距離 [mm]")}<span></span>${pvIn(u,"trq1","ブレーキ1 トルク")}${pvIn(u,"trq2","ブレーキ2 トルク")}</div>`;
-      if(timeGroup(u.model)||u.over.time==="on"){ h+=`<div class="grid2">${timeRows(u,timeGroup(u.model)||u.proc.time||"A").map(r=>pvIn(u,"tm_"+r.k,r.lb+" 作動時間 [ms]")).join("")}</div>`; }
+      if(timeGroup(u.model)||u.over.time==="on"){ h+=`<div class="grid2">${timeRows(u,prTime(u)).map(r=>pvIn(u,"tm_"+r.k,r.lb+" 作動時間 [ms]")).join("")}</div>`; }
     } else h+=`<p class="muted">MPS-311A は前回値を使う判定がありません。</p>`;
     h+=`</div><div class="card"><button class="b d" id="delUnit">この号機を削除</button></div>`;
   }
   $main.innerHTML=h;
+}
+function modelPicker(u){
+  const m=norm(u.model); const known=KNOWN_MODELS.includes(m); const other=u.modelOther || (m && !known);
+  const fam=[["MPR-011 / 012","^MPR-01"],["MPR-021 / 022 / 023","^MPR-02"],["MPR-111 / 112","^MPR-11[12]"],["MPR-114 / 115","^MPR-11[45]"],["MPR-116（斜行）","^MPR-116"],["MPS（ロープブレーキ・調速機）","^MPS"]];
+  let h=`<label class="f"><span>戸開走行保護装置 型名（制御盤の表示）</span><select id="modelSel"><option value="">選んでください</option>`;
+  fam.forEach(([g,re])=>{ h+=`<optgroup label="${g}">`+KNOWN_MODELS.filter(x=>new RegExp(re).test(x)).map(x=>`<option value="${x}" ${x===m&&!other?"selected":""}>${x}</option>`).join("")+`</optgroup>`; });
+  h+=`<option value="__other" ${other?"selected":""}>その他（手入力）</option></select></label>`;
+  if(other) h+=`<label class="f"><span>型名を入力</span><input type="text" data-u="model" value="${esc(u.model)}" placeholder="例 MPR-022AC" autocapitalize="characters"></label>`;
+  if(cat(u.model)) h+=`<button class="b p" id="goInsp" style="width:100%;margin:4px 0 8px">この型名で検査を始める（手順を見る）→</button>`;
+  return h;
 }
 function fhIn(u,k,l){ return `<label class="f"><span>${l}</span><input type="number" inputmode="decimal" step="any" data-fh="${k}" value="${esc(u.fh[k]??"")}"></label>`; }
 function pvIn(u,k,l){ return `<label class="f"><span>${l}</span><input type="number" inputmode="decimal" step="any" data-pv="${k}" value="${esc(u.prev[k]??"")}"></label>`; }
@@ -1070,10 +1084,10 @@ function carryOver(u){
   else if(c!=="mps311"){
     let Z=zoneMM(u); if(c==="mpr116"){ const sp=spec116(u); if(sp) Z=150*Math.sin(sp[4]*Math.PI/180); }
     const ds=[1,2,3].map(i=>{ const s=num(v["bk_s"+i]); return s===null?null:(v["bk_d"+i]==="over"?Z+s:Z-s); }); const a=avg(ds); if(a!==null) u.prev.brk=+f1(a);
-    const pr = trqGroup(u.model)==="E"?"オ":u.proc.trq;
+    const pr = prTrq(u);
     if(pr==="オ"){ const I=fh(u,"I"); [1,2].forEach(b=>{ const ra=avg([1,2,3].map(i=>num(v[`te${b}_${i}`]))); if(ra!==null&&I!==null) u.prev["trq"+b]=+f1(I*ra/100,2); }); }
     else if(pr==="ア"||pr==="イ"){ [1,2].forEach(b=>{ const x=num(v["ta"+b]); if(x!==null) u.prev["trq"+b]=x; }); }
-    timeRows(u, timeGroup(u.model)||u.proc.time).forEach(r=>{ const a=threeAvg("tm_"+r.k); if(a!==null) u.prev["tm_"+r.k]=+f1(a); });
+    timeRows(u, prTime(u)).forEach(r=>{ const a=threeAvg("tm_"+r.k); if(a!==null) u.prev["tm_"+r.k]=+f1(a); });
   }
   u.history.push({date:u.rec.date, inspector:u.rec.inspector, text:recordText(u), v:u.rec.v});
   u.rec={date:today(), inspector:u.rec.inspector, v:{}};
@@ -1100,6 +1114,7 @@ $main.addEventListener("change", e=>{
   const t=e.target, u=cu(); if(!u) return;
   if(t.dataset.u && (t.type==="checkbox"||t.tagName==="SELECT")){ u[t.dataset.u]= t.type==="checkbox"? t.checked : t.value; save(); render(); }
   if(t.dataset.u==="model"){ u.model=norm(t.value); save(); render(); }
+  if(t.id==="modelSel"){ if(t.value==="__other"){ u.modelOther=true; } else { u.modelOther=false; u.model=t.value; } save(); render(); }
   if(t.dataset.k && t.tagName==="SELECT"){ u.rec.v[t.dataset.k]=t.value; save(); refreshInsp(); }
   if(t.id==="importAll" && t.files[0]){
     const fr=new FileReader(); fr.onload=()=>{ try{ const d=JSON.parse(fr.result); if(!d.units) throw 0; if(confirm("今のデータを読み込んだデータで置き換えますか？")){ S=d; save(); render(); } }catch(err){ alert("読み込めませんでした"); } }; fr.readAsText(t.files[0]);
@@ -1117,6 +1132,7 @@ $main.addEventListener("click", e=>{
   const ps=t.closest("[data-proc-set]"); if(ps && u){ u.proc[ps.dataset.procSet]=ps.dataset.val; save(); render(); return; }
   const ov=t.closest("[data-over]"); if(ov && u){ const v=ov.dataset.val; if(v) u.over[ov.dataset.over]=v; else delete u.over[ov.dataset.over]; S.open=S.open||{}; S.open[ov.dataset.over]=true; save(); render(); return; }
   if(t.id==="copyRec" && u){ const txt=recordText(u); (navigator.clipboard?navigator.clipboard.writeText(txt):Promise.reject()).then(()=>{ t.textContent="コピーしました"; setTimeout(()=>t.textContent="テキストをコピー",1500); }).catch(()=>{ const r=document.createRange(); r.selectNode(document.getElementById("recOut")); getSelection().removeAllRanges(); getSelection().addRange(r); document.execCommand("copy"); }); return; }
+  if(t.id==="goInsp"){ S.tab="insp"; S.open=S.open||{}; ["brake","torque","time","sdd","rbbrk","gov"].forEach(k=>S.open[k]=true); save(); render(); window.scrollTo(0,0); return; }
   if(t.id==="printRec"){ window.print(); return; }
   if(t.id==="carry" && u){ if(confirm("今回の値を前回値にして、入力を空にしますか？（記録は履歴に残ります）")){ carryOver(u); save(); render(); } return; }
   if(t.id==="exportAll"){ const b=new Blob([JSON.stringify(S,null,1)],{type:"application/json"}); const a=document.createElement("a"); a.href=URL.createObjectURL(b); a.download="ucmp-navi-"+today()+".json"; a.click(); return; }
