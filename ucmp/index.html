@@ -87,49 +87,37 @@ table.t th{background:#f1f4f8;font-weight:600}
 pre.out{white-space:pre-wrap;background:#f6f8fb;border:1px solid var(--line);border-radius:8px;padding:10px;font-size:12px;max-height:420px;overflow:auto}
 .tag{display:inline-block;font-size:11px;padding:1px 6px;border-radius:4px;background:#eef1f6;color:var(--sub);margin-right:4px}
 @media print{header nav,.sumbar,button,.noprint{display:none!important}header{position:static}.item{break-inside:avoid}details>*{display:block}}
+details.fref{border:1px solid var(--line);border-radius:8px;margin:8px 0;background:#fffdf5}
+details.fref>summary{cursor:pointer;padding:8px 10px;font-weight:600;font-size:14px}
+details.fref img,.card img{width:100%;height:auto;border:1px solid var(--line);border-radius:6px;margin:4px 0;background:#fff}
+table.fh th{white-space:nowrap;width:1%}
+ol.toc{margin:6px 0;padding-left:20px}ol.toc a{color:var(--acc);text-decoration:none}
+.chev{color:var(--sub)}.item[open] .chev{transform:rotate(180deg)}
+.item .bd ul{padding-left:20px;margin:6px 0}
+.sum{background:#fff8e6;border:1px solid #f0d9a0;border-radius:8px;padding:8px 10px;margin:8px 0;font-size:13px}
+.sumh{font-weight:700;color:#8a5a00;margin-bottom:4px}
 </style>
 </head>
 <body>
 <header>
   <h1>戸開走行保護装置（UCMP）検査ナビ</h1>
-  <div class="unit" id="hdrUnit"></div>
   <nav>
-    <button data-tab="unit">号機</button>
-    <button data-tab="insp">検査</button>
+    <button data-tab="how">型名からやり方</button>
     <button data-tab="proc">手順書</button>
-    <button data-tab="rec">記録</button>
+    <button data-tab="fuhyo">付表</button>
   </nav>
 </header>
 <main id="main"></main>
-<div class="sumbar" id="sumbar"></div>
-
 <script>
 "use strict";
-/* =====================================================================
-   出典: 三菱ロープ式エレベーター（機械室あり）「昇降機の検査基準及び注意事項」
-         2026-02-05 版 「6-1 戸開走行保護装置（UCMP）の検査」ほか
-   基準値の多くは メーカーHP掲載の「戸開走行保護装置の検査【付表】」の各欄による。
-   付表の値はこのアプリに入っていないので、号機ごとに入力する。
-   ===================================================================== */
-
-const KNOWN_MODELS = ["MPR-011DA","MPR-011KA","MPR-011H2A","MPR-012A","MPR-012AB","MPR-012B","MPR-012BB","MPR-012J","MPR-012JA",
-"MPR-021A","MPR-021B","MPR-021C","MPR-022A","MPR-022AA","MPR-022AB","MPR-022AC","MPR-022B","MPR-022BA","MPR-022BB","MPR-022BC",
-"MPR-022C","MPR-022CA","MPR-022CB","MPR-022D","MPR-022DA","MPR-022DB","MPR-022DC","MPR-022E","MPR-022F","MPR-022G","MPR-022H",
-"MPR-023A","MPR-111A","MPR-111AA","MPR-111AC","MPR-111AE","MPR-111B","MPR-111BA","MPR-111BB","MPR-111BC","MPR-111BE",
-"MPR-111C","MPR-111CA","MPR-111CC","MPR-111CE","MPR-112A","MPR-112AA","MPR-112AC","MPR-112AE","MPR-112B","MPR-112BA","MPR-112BB",
-"MPR-112BC","MPR-112BE","MPR-114CA","MPR-114DA","MPR-115AA","MPR-115BA","MPR-115CA","MPR-115DA","MPR-115EA",
-"MPR-116A","MPR-116B","MPR-116C","MPS-211A","MPS-211B","MPS-211C","MPS-211E","MPS-311A"];
-
+/* 出典: 三菱ロープ式エレベーター（機械室あり）「昇降機の検査基準及び注意事項」2026-02-05版 6-1、
+   「戸開走行保護装置の検査【付表】」2026-02-05版（別紙28・表29は2026-04-01版） */
 /* 6-1-5: リレベル仕様がない場合、特定距離感知装置が無い型名 */
 const NO_SDD = ["MPR-021A","MPR-021B","MPR-021C","MPR-022A","MPR-022AA","MPR-022AB","MPR-022AC","MPR-022B","MPR-022BA","MPR-022BB",
 "MPR-022BC","MPR-022C","MPR-022CA","MPR-022CB","MPR-022D","MPR-022DA","MPR-022DB","MPR-022DC","MPR-022E","MPR-022F","MPR-022G",
 "MPR-022H","MPR-023A","MPR-111A","MPR-111AA","MPR-111AC","MPR-111AE","MPR-111B","MPR-111BA","MPR-111BB","MPR-111BC","MPR-111BE",
 "MPR-111C","MPR-111CA","MPR-111CC","MPR-111CE","MPR-112A","MPR-112AA","MPR-112AC","MPR-112AE","MPR-112B","MPR-112BA","MPR-112BB",
 "MPR-112BC","MPR-112BE","MPR-114CA","MPR-114DA","MPR-115AA","MPR-115BA","MPR-115CA","MPR-115DA","MPR-115EA","MPR-116A","MPR-116B","MPR-116C"];
-
-const TRQ_AB = ["MPR-022AC","MPR-022BC","MPR-022DC","MPR-022E","MPR-022F","MPR-022G","MPR-022H"];
-const TRQ_CD = ["MPR-111AE","MPR-111BE","MPR-111CE","MPR-112AE","MPR-112BE","MPR-114CA","MPR-114DA","MPR-115AA","MPR-115BA","MPR-115CA","MPR-115DA","MPR-115EA"];
-const TRQ_E  = ["MPR-011DA","MPR-011KA","MPR-011H2A"];
 
 /* 6-1-18 諸元適用表 MPR-116A/B/C
    [番号, 定格速度, 積載量, 昇降行程, 傾斜角度, 転落防止板の水平長さ, エプロン垂直長さ, 既設オーダー]
@@ -399,748 +387,398 @@ govReset:{t:"非常止め作動後の復帰手順（MPS-311A）",ref:"6-1-14",
  "電源（MCB、BTP）を投入し、エレベーターが正常に作動することを確認する。"]}
 };
 
-/* ===================== 状態 ===================== */
-const KEY = "ucmp-navi-v1";
-let S = load();
-function load(){
-  try{ const s = JSON.parse(localStorage.getItem(KEY)); if(s && s.units) return s; }catch(e){}
-  return {units:[], cur:null, tab:"unit"};
-}
+
+/* ===================== 付表（2026-02-05版 / 別紙28・表29は 2026-04-01版）=====================
+   1行 = 付表の1行。空欄は付表で斜線（その型名では対象外）。 */
+const R = (models, o) => models.map(m => Object.assign({A:m}, o));
+const KCD1106 = "KCD-1106■ / 1107■ / 1108■ / 1109■";
+const FH = [].concat(
+ R(["MPR-001A"],{hoist:"PMF3P7S■ / PMF6P5S■",B:KCD1106,C:"ア",D:"表①",E:"表①",F:"ア",G:"490mm以上",P:"別紙28"}),
+ R(["MPR-001B"],{hoist:"PMF011S■",B:KCD1106,C:"ア",D:"表①",E:"表①",F:"ア",G:"490mm以上",P:"別紙28"}),
+ R(["MPR-001C","MPR-001CA"],{hoist:"PMF020MSB■",B:KCD1106,C:"ア",D:"表②",E:"表②",F:"ア",G:"490mm以上",P:"別紙28"}),
+ R(["MPR-002A"],{hoist:"PMF011S-J■",B:"KCD-918■ / 919■",C:"ア",D:"表③",E:"表③",F:"ア",G:"490mm以上",P:"別紙28"}),
+ R(["MPR-003A","MPR-003AB"],{hoist:"PML-0071D■ / 0099D■ / 0130D■ / 0180D■",B:"KCD-918■ / 919■",C:"ア",D:"表④",E:"表④",F:"ア",G:"690mm以上",P:"別紙28"}),
+ R(["MPR-003AC"],{hoist:"PML-0071D■ / 0099D■ / 0130D■ / 0180D■",B:"KCD-918■ / 919■",C:"ア",D:"別紙⑱",E:"別紙⑱",F:"ア",G:"690mm以上",P:"別紙28"}),
+ R(["MPR-004A"],{hoist:"PMF3P7S-J■ / PMF6P5S-J■",B:"KCD-1106■ / 1107■ / 1108■ / 1109■ / 1117■ / 1118■ / 1119■",C:"ア",D:"表⑫",E:"表⑫",F:"ア",G:"690mm以上",P:"別紙28"}),
+ R(["MPR-004AB"],{hoist:"PMF3P7S-J■ / PMF6P5S-J■",B:"KCD-1106■ / 1107■ / 1108■ / 1109■ / 1117■ / 1118■ / 1119■",C:"ア/ウ",D:"表⑫",E:"表⑫",F:"ア",G:"690mm以上",P:"別紙28"}),
+ R(["MPR-004AC"],{hoist:"PMF3P7S-J■ / PMF6P5S-J■",B:"KCD-1106■ / 1107■ / 1108■ / 1109■ / 1117■ / 1118■ / 1119■",C:"ア/ウ",D:"表22",H:"イ",I:"表22",J:"表22",F:"ア",G:"690mm以上",P:"別紙28"}),
+ R(["MPR-004B"],{hoist:"PMF011S-J■",B:"KCD-1106■ / 1107■ / 1108■ / 1109■ / 1117■ / 1118■ / 1119■",C:"ア",D:"表⑫",E:"表⑫",F:"ア",G:"690mm以上",P:"別紙28"}),
+ R(["MPR-004BB"],{hoist:"PMF011S-J■",B:"KCD-1106■ / 1107■ / 1108■ / 1109■ / 1117■ / 1118■ / 1119■",C:"ア/ウ",D:"表⑫",E:"表⑫",F:"ア",G:"690mm以上",P:"別紙28"}),
+ R(["MPR-004BC"],{hoist:"PMF011S-J■",B:"KCD-1106■ / 1107■ / 1108■ / 1109■ / 1117■ / 1118■ / 1119■",C:"ア/ウ",D:"表22",H:"イ",I:"表22",J:"表22",F:"ア",G:"690mm以上",P:"別紙28"}),
+ R(["MPR-004C"],{hoist:"PMF011S-J■",B:"KCD-1106■ / 1107■ / 1108■ / 1109■ / 1117■ / 1118■ / 1119■",C:"ア",D:"別紙⑰",E:"別紙⑰",F:"ア",G:"490mm以上",P:"別紙28"}),
+ R(["MPR-004D","MPR-004DA"],{hoist:"PMF019SS■ / PMF022SS■",B:"KCD-1106■ / 1107■ / 1108■ / 1109■ / 1117■ / 1118■ / 1119■",C:"ア",D:"別紙⑰",E:"別紙⑰",F:"ア",G:"490mm以上",P:"別紙28"}),
+ R(["MPR-004E"],{hoist:"PMF019SS■ / PMF022SS■",B:"KCD-1106■ / 1107■ / 1108■ / 1109■ / 1117■ / 1118■ / 1119■",C:"ア",D:"別紙23",H:"イ",I:"別紙23",J:"別紙23",F:"ア",G:"490mm以上",P:"別紙28"}),
+ R(["MPR-005A"],{hoist:"PMF3P7S-J■ / PMF6P5S-J■",B:"KCD-936■ / 937■ / 938■ / 939■",C:"ア",D:"表⑬",E:"表⑬",F:"ア",G:"690mm以上",P:"別紙28"}),
+ R(["MPR-005B"],{hoist:"PMF011S-J■",B:"KCD-936■ / 937■ / 938■ / 939■",C:"ア",D:"表⑬",E:"表⑬",F:"ア",G:"690mm以上",P:"別紙28"}),
+ R(["MPR-006A"],{hoist:"PML-0028A■ / 0037A/B/C■ / 0065A/B■",B:"KCD-806■ / 807■",C:"ア",D:"表⑭",E:"表⑭",F:"ア",G:"690mm以上",P:"別紙28"}),
+ R(["MPR-006B"],{hoist:"PML-0046A■ / 0062A/B■ / 0110A/B■",B:"KCD-806■ / 807■",C:"ア",D:"表⑭",E:"表⑭",F:"ア",G:"690mm以上",P:"別紙28"}),
+ R(["MPR-007A"],{hoist:"MA3P7G2■ / MA6P5G2■",B:"KCD-1160F / 1164F",C:"ア",D:"表⑳",E:"表⑳",H:"ア",I:"表⑳",F:"ア",G:"690mm以上"}),
+ R(["MPR-007B"],{hoist:"MA011G2■",B:"KCD-1160F / 1164F",C:"ア",D:"表⑳",E:"表⑳",H:"ア",I:"表⑳",F:"ア",G:"690mm以上"}),
+ R(["MPR-007AA"],{hoist:"MA3P7G2■ / MA6P5G2■",B:"KCD-1160◆ / 1164◆（管理番号◆が“G”以降のアルファベットの基板）",C:"ア/ウ",D:"表21",H:"イ",I:"表21",J:"表21",F:"ア",G:"690mm以上"}),
+ R(["MPR-007BA"],{hoist:"MA011G2■",B:"KCD-1160◆ / 1164◆（管理番号◆が“G”以降のアルファベットの基板）",C:"ア/ウ",D:"表21",H:"イ",I:"表21",J:"表21",F:"ア",G:"690mm以上"}),
+ R(["MPR-007C"],{hoist:"PML-0028A■ / 0037A/B/C■ / 0065A/B■",B:"KCD-1160■ / 1164■",C:"ア/ウ",D:"表29",E:"表29",H:"イ",I:"表29",J:"表29",K:"ア",L:"表29",M:"表29",N:"ア",O:"表29",Q:"表29",F:"ア",G:"690mm以上",P:"別紙28"}),
+ R(["MPR-007D"],{hoist:"PML-0046A■ / 0062A/B■ / 0110A/B■",B:"KCD-1160■ / 1164■",C:"ア/ウ",D:"表29",E:"表29",H:"イ",I:"表29",J:"表29",K:"ア",L:"表29",M:"表29",N:"ア",O:"表29",Q:"表29",F:"ア",G:"690mm以上",P:"別紙28"}),
+ R(["MPR-021A"],{hoist:"PMF011MB■ / PMF016MB■",B:"KCD-916■ / 917■",C:"ア",D:"表⑤",E:"表⑤",F:"ア",G:"700mm以上",P:"別紙28"}),
+ R(["MPR-021B"],{hoist:"PMF020MB■ / PMF027MB■",B:"KCD-916■ / 917■",C:"ア",D:"表⑤",E:"表⑤",F:"ア",G:"700mm以上",P:"別紙28"}),
+ R(["MPR-021C"],{hoist:"PMF027M■",B:"KCD-916■ / 917■",C:"ア",D:"表⑤",E:"表⑤",F:"ア",G:"700mm以上",P:"別紙28"}),
+ R(["MPR-022A","MPR-022AA","MPR-022AB"],{hoist:"PMF011MB■ / PMF016MB■",B:KCD1106,C:"ア",D:"表⑩",E:"表⑩",F:"ア",G:"700mm以上",P:"別紙28"}),
+ R(["MPR-022B","MPR-022BA","MPR-022BB"],{hoist:"PMF020MB■ / PMF027MB■",B:KCD1106,C:"ア",D:"表⑩",E:"表⑩",F:"ア",G:"700mm以上",P:"別紙28"}),
+ R(["MPR-022C","MPR-022CA","MPR-022CB"],{hoist:"PMF027M■",B:KCD1106,C:"ア",D:"表⑩",E:"表⑩",F:"ア",G:"700mm以上",P:"別紙28"}),
+ R(["MPR-022D","MPR-022DA","MPR-022DB"],{hoist:"PMF015SR■",B:KCD1106,C:"ア",D:"表⑩",E:"表⑩",F:"ア",G:"700mm以上",P:"別紙28"}),
+ R(["MPR-023A"],{hoist:"PMF-021MM■",B:KCD1106,C:"ア",D:"表⑮",E:"表⑮",F:"ア",G:"690mm以上",P:"別紙28"}),
+ R(["MPR-022AC"],{hoist:"PMF011MB■ / PMF016MB■",B:KCD1106,C:"ア",D:"表24",H:"イ",I:"表24",J:"表24",F:"ア",G:"690mm以上",P:"別紙28"}),
+ R(["MPR-022BC"],{hoist:"PMF020MB■ / PMF027MB■",B:KCD1106,C:"ア",D:"表24",H:"イ",I:"表24",J:"表24",F:"ア",G:"690mm以上",P:"別紙28"}),
+ R(["MPR-022DC"],{hoist:"PMF015SR■",B:KCD1106,C:"ア",D:"表24",H:"イ",I:"表24",J:"表24",F:"ア",G:"690mm以上",P:"別紙28"}),
+ R(["MPR-022E"],{hoist:"PMLF27QA■",B:KCD1106,C:"ア",D:"表24",H:"イ",I:"表24",J:"表24",F:"ア",G:"690mm以上",P:"別紙28"}),
+ R(["MPR-022F"],{hoist:"PMLF27DA■",B:KCD1106,C:"ア",D:"表24",H:"イ",I:"表24",J:"表24",F:"ア",G:"690mm以上",P:"別紙28"}),
+ R(["MPR-022G"],{hoist:"PMLF27QA■",B:KCD1106,C:"ア",D:"別紙27",E:"別紙27",H:"イ",I:"別紙27",J:"別紙27",K:"イ",L:"別紙27",M:"別紙27",N:"イ",O:"別紙27",F:"ア",G:"690mm以上",P:"別紙28"}),
+ R(["MPR-022H"],{hoist:"PMLF27DA■",B:KCD1106,C:"ア",D:"別紙27",E:"別紙27",H:"イ",I:"別紙27",J:"別紙27",K:"イ",L:"別紙27",M:"別紙27",N:"イ",O:"別紙27",F:"ア",G:"690mm以上",P:"別紙28"}),
+ R(["MPR-011A"],{hoist:"PML-F25■",B:"KCD-1016■ / 1017■ / 1018■ / 1019■",C:"ア",D:"表⑥",E:"ROPE",F:"イ",G:"728mm以上",P:"別紙28"}),
+ R(["MPR-011AA"],{hoist:"PML-F40■",B:"KCD-1016■ / 1017■ / 1018■ / 1019■",C:"ア",D:"表⑥",E:"ROPE",F:"イ",G:"728mm以上",P:"別紙28"}),
+ R(["MPR-011B"],{hoist:"PML-34■"}), R(["MPR-011BA"],{hoist:"PML-50■"}), R(["MPR-011C"],{hoist:"PML-63■"}), R(["MPR-011D"],{hoist:"PML-94B■"}),
+ R(["MPR-011DA"],{hoist:"PML-94B■",D:"別紙26",E:"別紙26",H:"オ",I:"別紙26",J:"別紙26",K:"ア",L:"別紙26",M:"別紙26",N:"ア",O:"別紙26",Q:"別紙26"}),
+ R(["MPR-011E"],{hoist:"PML-115B■ / PML-170B■"}), R(["MPR-011F"],{hoist:"PML-160C■ / PML-210C■"}), R(["MPR-011H"],{hoist:"PML-310A■"}), R(["MPR-011K"],{hoist:"PML-F34■ / PML-F50■"}),
+ R(["MPR-011KA"],{hoist:"PML-F34■",D:"別紙26",E:"別紙26",H:"オ",I:"別紙26",J:"別紙26",K:"ア",L:"別紙26",M:"別紙26",N:"ア",O:"別紙26",Q:"別紙26"}),
+ R(["MPR-011LA"],{hoist:"PM025MR■ / PM040MR■"}), R(["MPR-011M"],{hoist:"PML-F81■"}),
+ R(["MPR-011H2A"],{hoist:"PML-120■",B:"かご：KCD-101■ / 副かご：KCD-110■",C:"ア",D:"別紙26",E:"別紙26",H:"オ",I:"別紙26",J:"別紙26",K:"ア",L:"別紙26",M:"別紙26",N:"ア",O:"別紙26",F:"イ",G:"530mm以上",P:"別紙28",note:"C・H・K・N欄は備考付き。副かご側は特殊のため別途指定。"}),
+ R(["MPR-012A","MPR-012AA","MPR-012AB"],{hoist:"PML-F25■ / PML-F40■",B:"KCD-766■ / 767■",C:"イ",D:"表⑦",E:"ROPE",F:"ウ",G:"728mm以上",P:"別紙28"}),
+ R(["MPR-012J","MPR-012JA"],{hoist:"PML-25■ / PML-40■",B:"KCD-766■ / 767■",C:"イ",D:"表⑦",E:"ROPE",F:"ウ",G:"728mm以上",P:"別紙28"}),
+ R(["MPR-012B","MPR-012BA","MPR-012BB"],{hoist:"PML-34■ / PML-50■"}), R(["MPR-012C"],{hoist:"PML-63■"}), R(["MPR-012D"],{hoist:"PML-94B■"}),
+ R(["MPR-012E"],{hoist:"PML-115B■ / PML-170B■"}), R(["MPR-012F"],{hoist:"PML-160C■ / PML-210C■"}), R(["MPR-012LB"],{hoist:"PM025MR■ / PM040MR■"}),
+ R(["MPR-111A"],{hoist:"EM-16■■",B:"KCD-706■ / 707■",G:"690mm以上"}), R(["MPR-111B"],{hoist:"EM-24■■",B:"KCD-706■ / 707■",G:"690mm以上"}),
+ R(["MPR-111C"],{hoist:"EM-36■■",B:"KCD-706■ / 707■ / 766■ / 767■",G:"690mm以上"}),
+ R(["MPR-112A"],{hoist:"EMJ-5■■",B:"KCD-766■ / 767■",G:"700mm以上"}), R(["MPR-112B"],{hoist:"EMB-6■■",B:"KCD-766■ / 767■",G:"700mm以上"}),
+ R(["MPR-111AA","MPR-111AC"],{hoist:"EM-16■■",B:"KCD-706■ / 707■",G:"別紙⑪"}), R(["MPR-111BA","MPR-111BB","MPR-111BC"],{hoist:"EM-24■■",B:"KCD-706■ / 707■",G:"別紙⑪"}),
+ R(["MPR-111CA","MPR-111CC","MPR-114C"],{hoist:"EM-36■■",B:"KCD-706■ / 707■ / 766■ / 767■",G:"別紙⑪"}),
+ R(["MPR-112AA","MPR-112AC","MPR-114D"],{hoist:"EMJ-5■■",B:"KCD-766■ / 767■",G:"別紙⑪"}), R(["MPR-112BA","MPR-112BB","MPR-112BC"],{hoist:"EMB-6■■",B:"KCD-766■ / 767■",G:"別紙⑪"}),
+ R(["MPR-111AE"],{hoist:"EM-16■■",B:"KCD-706■ / 707■",T25:"ウ"}), R(["MPR-111BE"],{hoist:"EM-24■■",B:"KCD-706■ / 707■",T25:"ウ"}),
+ R(["MPR-111CE","MPR-114CA"],{hoist:"EM-36■■",B:"KCD-706■ / 707■ / 766■ / 767■",T25:"ウ"}),
+ R(["MPR-112AE","MPR-114DA"],{hoist:"EMJ-5■■",B:"KCD-766■ / 767■",T25:"ウ"}), R(["MPR-112BE"],{hoist:"EMB-6■■",B:"KCD-766■ / 767■",T25:"ウ"}),
+ R(["MPR-113A","MPR-115A"],{hoist:"EM-16■■",K8:1}), R(["MPR-113B","MPR-115B"],{hoist:"EM-24■■",K8:1}), R(["MPR-113C","MPR-115C"],{hoist:"EM-36■■",K8:1}),
+ R(["MPR-113D","MPR-115D"],{hoist:"EMJ-5■■",K8:1}), R(["MPR-113E","MPR-115E"],{hoist:"EMB-6■■",K8:1}),
+ R(["MPR-115AA"],{hoist:"EM-16■■",T25:"エ"}), R(["MPR-115BA"],{hoist:"EM-24■■",T25:"エ"}), R(["MPR-115CA"],{hoist:"EM-36■■",T25:"エ"}),
+ R(["MPR-115DA"],{hoist:"EMJ-5■■",T25:"エ"}), R(["MPR-115EA"],{hoist:"EMB-6■■",T25:"エ"}),
+ R(["MPR-101A","MPR-101AA"],{hoist:"EM-11■■",B:"KCH-706■ / 707■",C:"ア",D:"表⑲",E:"表⑲",G:"490mm以上"}),
+ R(["MPS-211A","MPS-211B","MPS-211C","MPS-211E"],{hoist:"－",B:"KCA-125■ / 126■（UCMP制御盤のSFP1基板）",D:"別紙⑯",E:"別紙⑯",G:"別紙⑪"}),
+ R(["MPS-311A"],{hoist:"－",B:"KCH-706■ / 707■"}),
+ R(["MPR-116A"],{hoist:"EM-16■■",B:"KCD-706■ / 707■",C:"イ",D:"別紙⑱",E:"別紙⑱",F:"ウ",G:"116",P:"別紙28"}),
+ R(["MPR-116B"],{hoist:"EM-24■■",B:"KCD-706■ / 707■",C:"イ",D:"別紙⑱",E:"別紙⑱",F:"ウ",G:"116",P:"別紙28"}),
+ R(["MPR-116C"],{hoist:"EM-36■■",B:"KCD-706■ / 707■",C:"イ",D:"別紙⑱",E:"別紙⑱",F:"ウ",G:"116",P:"別紙28"})
+);
+/* 同じ枠でまとめて書かれている行の共通値を埋める */
+FH.forEach(r=>{
+  const m=r.A;
+  if(/^MPR-011(B|BA|C|D|E|F|H|K|LA|M)$/.test(m)) Object.assign(r,{B:"KCD-1016■ / 1017■ / 1018■ / 1019■",C:"ア",D:"別紙⑨",E:"別紙⑨",F:"イ",G:"728mm以上",P:"別紙28"});
+  if(/^MPR-011(DA|KA)$/.test(m)) Object.assign(r,{B:"KCD-1016■ / 1017■ / 1018■ / 1019■",C:"ア",F:"イ",G:"728mm以上",P:"別紙28"});
+  if(/^MPR-012(B|BA|BB|C|D|E|F|LB)$/.test(m)) Object.assign(r,{B:"KCD-766■ / 767■",C:"イ",D:"別紙⑨",E:"別紙⑨",F:"ウ",G:"728mm以上",P:"別紙28"});
+  if(/^MPR-11[124]/.test(m) && !r.T25 && !r.K8) Object.assign(r,{C:"イ",D:"別紙⑧",E:"別紙⑧",F:"ウ",P:"別紙28"});
+  if(r.T25==="ウ") Object.assign(r,{C:"イ",D:"表25",E:"表25",H:"ウ",I:"表25",F:"ウ",G:"690mm以上",P:"別紙28"});
+  if(r.T25==="エ") Object.assign(r,{B:KCD1106,C:"ア",D:"表25",E:"表25",H:"エ",I:"表25",F:"ア",G:"690mm以上",P:"別紙28"});
+  if(r.K8) Object.assign(r,{B:KCD1106,C:"ア",D:"別紙⑧",E:"別紙⑧",F:"ア",G:"690mm以上",P:"別紙28"});
+});
+const FHMAP = Object.fromEntries(FH.map(r=>[r.A,r]));
+
+/* 参照先 → 付表のページ */
+const REF = {"表①":[3],"表②":[4],"表③":[5],"表④":[6,7],"表⑤":[8],"表⑥":[9],"表⑦":[10],"別紙⑧":[11,12],"別紙⑨":[13],
+"表⑩":[14,15,16,17,18,19],"別紙⑪":[20],"表⑫":[21,22],"表⑬":[23,24],"表⑭":[25,26],"表⑮":[27,28],"別紙⑯":[29],"別紙⑰":[30],
+"別紙⑱":[31],"表⑲":[32],"表⑳":[33],"表21":[34,35],"表22":[36,37],"別紙23":[38],"表24":[39,40,41,42,43,44],"表25":[45,46],
+"別紙26":[47,48],"別紙27":[49,50],"別紙28":[51,52],"表29":[53,54]};
+
+const NP=(x,where)=>`<b>(1) 制御盤${where||""}に「ブレーキ確認判定基準名板」がある場合</b>：名板の<b>制動距離基準値以下</b>。1年前からの増加値が「名板の許容増加量以下」又は「(名板の基準値 − 今回値)以下」の少なくとも一方。<br><b>(2) 名板が無い場合</b>：付表の表の<b>制動距離基準値以下</b>。増加値が「<b>${x}以下</b>」又は「(表の値 − 今回値)以下」の少なくとも一方。`;
+const TBL=(x,kind)=>`付表の表（${kind}）の<b>制動距離基準値以下</b>。1年前からの増加値が「<b>${x}以下</b>」又は「(表の値 − 今回値)以下」の少なくとも一方。`;
+const VAR=`変化量の扱い：制動距離は「今回 − 前回」、ブレーキトルクは「前回 − 今回」。マイナスなら0（変化なし）。`;
+const TRQ8020=`ブレーキトルク：ブレーキ1・2それぞれ <b>測定値[%] ≧ 80% ＋ 1年前からの変化量</b>、かつ <b>変化量 ≦ 20%</b>。`;
+const DIST_MINUS=`制動距離：<b>測定値 ≦ 基準値 − 1年前からの変化量</b>。`;
+const R26={ "MPR-011DA":{t:"5520",tv:"828",b:"61",c:"#5 80ms ／ #M5・#M5*A 80ms ／ #LB(#5B) 75ms（変化量基準は設定無）"},
+            "MPR-011KA":{t:"2059",tv:"515",b:"101",c:"#5 140ms ／ #M5・#M5*A 140ms ／ #LB(#5B) 75ms、変化量基準 各30ms"},
+            "MPR-011H2A":{t:"6922（かご）",tv:"1038（かご）",b:"95（かご）",c:"かご：#5 80ms ／ #LB(#5B) 75ms（変化量基準は設定無）。副かごは画像で確認"} };
+const REF_SUM={
+ "表①":m=>TBL("15mm","規格形AXIEZ：積載量・コンペン有無・TR別"),
+ "表②":m=>TBL("15mm","特注形KM-LC・荷物用KF-ETB/MTB：積載量・TR別"),
+ "表③":m=>TBL("15mm","駅舎エレベーターVFGL：積載量・コンペン・TR別"),
+ "表④":m=>NP("15mm"),
+ "表⑤":m=>TBL("20mm","積載量・巻上機・ロープ本数・コンペン・TR別"),
+ "表⑥":m=>`付表の表（巻上機・ローピング・積載量・昇降行程別）の<b>制動距離基準値以下</b>。変化量は付表E欄：1年前からの増加値が <b>1:1ローピング 15mm以下／2:1ローピング 20mm以下</b>。`,
+ "表⑦":m=>`付表の表（巻上機・ローピング・積載量・昇降行程別）の<b>制動距離基準値以下</b>。変化量は付表E欄：1年前からの増加値が <b>1:1ローピング 15mm以下／2:1ローピング 20mm以下</b>。`,
+ "別紙⑧":m=>`<b>(1) 名板がある場合</b>：名板の<b>制動距離基準値以下</b>、1年前からの増加値が<b>名板の許容増加量以下</b>。<br><b>(2) 名板が無い場合</b>：表（巻上機・シーブ径・ローピング・CWT率・積載量別）の<b>制動距離基準値以下</b>、増加値が<b>許容増加値以下</b>。`,
+ "別紙⑨":m=>`制御盤の「ブレーキ確認判定基準名板」の<b>制動距離基準値</b>と<b>許容増加量</b>に従う（貼付場所は画像）。`,
+ "表⑩":m=>NP("20mm")+"<br>表はオーバーバランス率・ローピング別（その3〜6）。",
+ "別紙⑪":m=>`かごエプロン長さが「<b>かごエプロン確認判定基準名板</b>」の基準値<b>以上</b>。二方向出入口は両側とも確認。`,
+ "表⑫":m=>NP("15mm"), "表⑬":m=>NP("15mm"), "表⑭":m=>NP("15mm"), "表⑮":m=>NP("20mm"),
+ "別紙⑯":m=>`UCMP制御盤カバー裏の設定名板「戸開走行保護装置のブレーキ確認判定基準」の<b>制動距離基準値以下</b>。1年前からの増加量が「許容増加量以下」又は「(基準値 − 制動距離)以下」の少なくとも一方（2つのうち大きい方を基準にする）。`,
+ "別紙⑰":m=>`「戸開走行保護装置のブレーキ確認判定基準」の<b>制動距離基準値以下</b>。1年前からの増加量が「許容増加量以下」又は「(基準値 − 制動距離)以下」の少なくとも一方（大きい方を基準にする）。`,
+ "別紙⑱":m=>`「ブレーキ確認判定基準名板」の<b>制動距離基準値以下</b>。前回（1年前又は据付時）からの増加値が「許容増加量以下」又は「(基準値 − 今回値)以下」の少なくとも一方。`,
+ "表⑲":m=>NP("9mm","カバー表面"),
+ "表⑳":m=>`「ブレーキ確認判定基準」の<b>制動距離基準値以下</b>。前回からの増加値が「許容増加量以下」又は「(基準値 − 今回値)以下」の少なくとも一方（大きい方を基準）。<br>ブレーキトルク：ブレーキ1・2それぞれ <b>80%以上</b>。`,
+ "表21":m=>VAR+`<br>(1) 制御盤の「ブレーキ確認判定基準値」に値がある場合：`+DIST_MINUS+`（基準値＝名板の値）<br>(2) 値が無い場合：基準値＝付表の表の値。<br>`+TRQ8020,
+ "表22":m=>VAR+`<br>(1) 名板に値がある場合：`+DIST_MINUS+`（基準値＝名板の値）<br>(2) 名板が無い場合：基準値＝付表の表の値（オーバーバランス率別）。<br>`+TRQ8020,
+ "別紙23":m=>VAR+`<br>`+DIST_MINUS+`（基準値＝「ブレーキ確認判定基準値」）<br>`+TRQ8020,
+ "表24":m=>VAR+`<br>(1) 名板に値がある場合：`+DIST_MINUS+`（基準値＝名板の値）<br>(2) 名板が無い場合：基準値＝付表の表の値（オーバーバランス率・ローピング別、その3〜6）。<br>`+TRQ8020,
+ "表25":m=>`<b>(1) 名板がある場合</b>：名板の<b>制動距離基準値以下</b>、増加値が<b>許容増加量以下</b>、減速度が<b>名板のブレーキトルク基準値（減速度）以上</b>。<br><b>(2) 名板が無い場合</b>：表（巻上機・シーブ径・ローピング・オーバーバランス率・積載量別）の制動距離基準値以下、増加値が許容増加値以下、減速度が表の値以上。`,
+ "別紙26":m=>{ const v=R26[m]; return `<b>トラクション</b>：`+DIST_MINUS+`（基準値＝名板の値。変化量の判定は不要。変化量がマイナス、又は今回・前回にロープ滑りがあれば0）<br><b>ブレーキトルク</b>：測定値 ≧ 基準値 ＋ 前回からの減少量、かつ 減少量 ≦ 変化量基準値。`+(v?`<b>${m}：基準値 ${v.t}Nm、変化量基準値 ${v.tv}Nm</b>（両ブレーキ共通）`:"")+`<br><b>ブレーキ作動時間</b>：測定値 ≦ 基準値 − 増加量、かつ 増加量 ≦ 変化量基準値。`+(v?`<b>${m}：基準値 ${v.b}ms、変化量基準値 20ms</b>`:"")+`。作動が円滑で異常音・異常振動が無いこと。<br><b>コンタクタ作動時間</b>：測定値 ≦ 基準値 − 増加量（コンタクタごと）。`+(v?`<b>${v.c}</b>`:"")+(m==="MPR-011H2A"?`<br>副かご：7SEGに“-L-”が出た場合はブレーキトルクの算出・判定不要。`:""); },
+ "別紙27":m=>VAR+`<br><b>トラクション</b>：`+DIST_MINUS+`（基準値＝制御盤の「ブレーキ確認判定基準値」、無ければ表の値）<br>`+TRQ8020+`（MPR-022Gはブレーキ1→1,3、2→2,4）<br><b>ブレーキ作動時間</b>：測定値 ≦ <b>85ms</b> − 増加量、かつ 増加量 ≦ <b>10ms</b>（各ブレーキ共通）<br><b>#LBコンタクタ作動時間</b>：測定値 ≦ <b>60ms</b> − 増加量`,
+ "別紙28":m=>`<table class="t"><tr><th>油が過剰に流出している</th><td><b>要是正</b></td></tr><tr><th>流出しているが、制動面に付着するような過剰な流出は無い</th><td>指摘なし。特記事項に「油漏れの重点点検が必要」と書き、次年度に流出が増えていないことを確認</td></tr><tr><th>流出が無い</th><td>指摘なし</td></tr></table>油が流出していたら、次回も確認できるよう清掃する。`,
+ "表29":m=>VAR+`<br><b>トラクション</b>：`+DIST_MINUS+`（基準値＝名板の値、無ければ表の値）<br>`+TRQ8020+`<br><b>ブレーキ作動時間</b>：測定値 ≦ <b>100ms</b> − 増加量、かつ 増加量 ≦ <b>10ms</b><br><b>コンタクタ作動時間</b>：測定値 ≦ <b>60ms</b> − 増加量、かつ 増加量 ≦ <b>30ms</b>`
+};
+const OIL=[
+ [/^MPR-(001(A|B|C|CA)|002A|004(A|B|C|D|E|AB|DA|BB|AC|BC)|005(A|B)|021(A|B)|022(A|B|D|AA|BA|DA|AB|BB|DB|AC|BC|DC)|023A|011H2A)$/,"下側ドレーンチューブ",true],
+ [/^MPR-(021C|022(C|E|F|G|H|CA|CB)|011(A|B|C|D|E|F|H|K|M|AA|BA|DA|KA)|012(A|B|C|D|E|F|J|AA|BA|AB|BB|JA))$/,"グリースガイド（オモテ・ウラ両面）"],
+ [/^MPR-(011LA|012LB)$/,"点検口"],
+ [/^MPR-(003(A|AB|AC)|006(A|B)|007(C|D))$/,"グリースガイド"],
+ [/^MPR-(11[1-6])/,"油ガイド、油受け"]];
+function oilPlace(m){ for(const [re,pl,strict] of OIL) if(re.test(m)) return {pl,strict}; return null; }
+
+const REF_TITLE = {"別紙⑪":"かごエプロン確認判定基準名板","別紙28":"巻上機の油排出場所の油流出の基準"};
+
+/* ===================== 状態（選んだ型名と仕様だけを覚える）===================== */
+const KEY="ucmp-navi-v2";
+let S=(()=>{ try{ return JSON.parse(localStorage.getItem(KEY))||{}; }catch(e){ return {}; } })();
+S = Object.assign({tab:"how", model:"", door:"side", single:false, fork:false, relevel:false, meld:false, spec:"", done:{}}, S);
 function save(){ try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){} }
-function today(){ const d=new Date(); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }
-function newUnit(){
-  return {id:"u"+Date.now().toString(36), name:"", site:"", model:"", cert:"", hoist:"", board:"", boardDate:"",
-    door:"side", single:false, fork:false, relevel:false, meld:false,
-    proc:{brk:"", disp:"", trq:"", time:""}, fh:{}, prev:{}, spec:"", over:{},
-    rec:{date:today(), inspector:"", v:{}}, history:[]};
-}
-function cu(){ return S.units.find(u=>u.id===S.cur) || null; }
-
-/* ===================== 型名の判定 ===================== */
-function norm(m){ return (m||"").toUpperCase().replace(/[\s　]/g,"").replace(/[－―ー‐]/g,"-"); }
-function cat(m){
-  m = norm(m);
-  if(/^MPS-211[ABCE]$/.test(m)) return "mps211";
-  if(m==="MPS-311A") return "mps311";
-  if(/^MPR-116[ABC]$/.test(m)) return "mpr116";
-  if(/^MP[RS]-/.test(m)) return "mpr";
-  return "";
-}
-function zoneMM(u){ const m=norm(u.model); return /^MPR-0(11|23)/.test(m) ? 160 : 150; }
-function trqGroup(m){ m=norm(m); if(TRQ_AB.includes(m)) return "AB"; if(TRQ_CD.includes(m)) return "CD"; if(TRQ_E.includes(m)) return "E"; return ""; }
-function timeGroup(m){ m=norm(m); if(TRQ_E.includes(m)) return "A"; if(m==="MPR-022G"||m==="MPR-022H") return "B"; return ""; }
-function trqOpts(u){ const g=trqGroup(u.model); return g==="AB"?["ア","イ"]:g==="CD"?["ウ","エ"]:g==="E"?["オ"]:["ア","イ","ウ","エ","オ"]; }
-function prBrk(u){ return u.proc.brk||"ア"; }
-function prDisp(u){ return u.proc.disp||"ア"; }
-function prTrq(u){ const o=trqOpts(u); return o.includes(u.proc.trq)?u.proc.trq:o[0]; }
-function prTime(u){ return timeGroup(u.model)||u.proc.time||"A"; }
-function pickNote(u,key,col){ return u.proc[key]? "" : `<div class="small muted">※はじめは手順${key==="time"?"ア":({brk:prBrk,disp:prDisp,trq:prTrq}[key](u))}を表示しています。付表${col}欄の手順と違えば切り替えてください。</div>`; }
-function nBrakes(u){ const m=norm(u.model); return m==="MPR-022G" ? 4 : 2; }
-function spec116(u){ const t=SPEC116[norm(u.model)]; if(!t) return null; const r=t.find(x=>String(x[0])===String(u.spec)); return r||null; }
-
-/* ===================== 数値ヘルパ ===================== */
-function num(v){ if(v===undefined||v===null||v==="") return null; const n=parseFloat(String(v).replace(/[^\d.\-+]/g,"")); return isNaN(n)?null:n; }
-function avg(a){ const x=a.filter(v=>v!==null); return x.length? x.reduce((p,c)=>p+c,0)/x.length : null; }
-function f1(n,d=1){ return n===null||n===undefined? "—" : (Math.round(n*Math.pow(10,d))/Math.pow(10,d)).toFixed(d); }
 function esc(s){ return String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
+function f1(n){ return (Math.round(n*10)/10).toFixed(1); }
 
-/* ===================== 入力部品 ===================== */
-function inp(k, label, opt={}){
-  const u=cu(); const v=u.rec.v[k] ?? "";
-  return `<label class="f"><span>${label}</span><input type="${opt.type||"number"}" inputmode="${opt.type==="text"?"text":"decimal"}" step="any" data-k="${k}" value="${esc(v)}" placeholder="${esc(opt.ph||"")}"></label>`;
-}
-function sel(k, label, opts){
-  const u=cu(); const v=u.rec.v[k] ?? opts[0][0];
-  return `<label class="f"><span>${label}</span><select data-k="${k}">${opts.map(o=>`<option value="${o[0]}" ${String(v)===String(o[0])?"selected":""}>${o[1]}</option>`).join("")}</select></label>`;
-}
-function okng(k, q, sub){
-  const u=cu(); const v=u.rec.v[k];
-  return `<div class="vrow"><div class="q">${q}${sub?`<small>${sub}</small>`:""}</div><div class="okng" data-ok="${k}"><button class="g ${v==="ok"?"on":""}" data-v="ok">良</button><button class="n ${v==="ng"?"on":""}" data-v="ng">否</button></div></div>`;
-}
-function proc(id, u, open){
+/* ===================== 部品 ===================== */
+function proc(id, open){
   const p=P[id]; if(!p) return "";
-  const done = (u && u.rec.v["st:"+id]) || [];
-  let h = `<details class="proc" data-proc="${id}" ${(open!==false && u)?"open":""}><summary>📋 ${p.t} <span class="ref">${p.ref||""}</span></summary><div class="pb">`;
-  (p.warn||[]).forEach(w=> h+=`<div class="danger">⚠ 警告：${w}</div>`);
-  (p.pre||[]).forEach(w=> h+=`<div class="warn">${w}</div>`);
-  h += `<ol class="steps">`+p.steps.map((s,i)=>`<li data-st="${id}:${i}" class="${done.includes(i)?"done":""}">${s}</li>`).join("")+`</ol>`;
-  (p.post||[]).forEach(w=> h+=`<div class="info">${w}</div>`);
-  return h+`</div></details>`;
+  const done=S.done[id]||[];
+  let h=`<details class="proc" ${open?"open":""}><summary>📋 ${p.t} <span class="ref">${p.ref||""}</span></summary><div class="pb">`;
+  (p.warn||[]).forEach(w=>h+=`<div class="danger">⚠ 警告：${w}</div>`);
+  (p.pre||[]).forEach(w=>h+=`<div class="warn">${w}</div>`);
+  h+=`<ol class="steps">`+p.steps.map((s,i)=>`<li data-st="${id}:${i}" class="${done.includes(i)?"done":""}">${s}</li>`).join("")+`</ol>`;
+  (p.post||[]).forEach(w=>h+=`<div class="info">${w}</div>`);
+  return h+`<button class="b sm" data-clear="${id}">チェックを外す</button></div></details>`;
 }
-function fh(u,k){ return num(u.fh[k]); }
-function fhNote(u, keys){
-  const miss = keys.filter(k=> fh(u,k)===null);
-  return miss.length? `<div class="warn">付表の ${miss.map(k=>k+"欄").join("・")} が未入力です（号機タブで入力）。</div>` : "";
+function pages(ref){ return (REF[ref]||[]).map(n=>`<a href="fuhyo/p${String(n).padStart(2,"0")}.png" target="_blank"><img loading="lazy" src="fuhyo/p${String(n).padStart(2,"0")}.png" alt="${esc(ref)} ${n}ページ"></a>`).join(""); }
+function refView(ref, label){
+  if(!ref || !REF[ref]) return "";
+  const sm = REF_SUM[ref] ? `<div class="sum"><div class="sumh">付表 ${esc(ref)} の判定基準（要約）</div>${REF_SUM[ref](S.model)}</div>` : "";
+  return sm+`<details class="fref"><summary>📄 付表 ${esc(ref)} の原本を見る${label?"（"+label+"）":""}</summary><div class="pb"><p class="small muted">画像を押すと大きく開きます。表の値（積載量・昇降行程などで決まる基準値）はここで確認。</p>${pages(ref)}</div></details>`;
 }
+function refs(r, cols){ const seen=new Set(); return cols.map(c=>r[c]).filter(x=>x && REF[x] && !seen.has(x) && seen.add(x)).map(x=>refView(x)).join(""); }
+function kv(rows){ return `<table class="t">${rows.filter(x=>x).map(([k,v])=>`<tr><th>${k}</th><td>${v}</td></tr>`).join("")}</table>`; }
+function crit(r,c,word){ const v=r[c]; if(!v) return "—"; return REF[v]? `<b>${esc(v)}</b> 参照${word?"（"+word+"）":""}` : esc(v); }
+function procOf(kind, letter){ return ({brk:{ア:"brkA",イ:"brkB"},trq:{ア:"trqA",イ:"trqB",ウ:"trqC",エ:"trqD",オ:"trqE"},time:{ア:"timeA",イ:"timeB"},disp:{ア:"dispA",イ:"dispB",ウ:"dispC"}}[kind]||{})[letter]; }
+function series(m){ return /^MPS/.test(m)?"mps":/^MPR-116/.test(m)?"116":"mpr"; }
+function zone(m){ return /^MPR-0(11|23)/.test(m)?160:150; }
+function spec(){ const t=SPEC116[S.model]; return t? t.find(x=>String(x[0])===String(S.spec))||null : null; }
 
-/* ===================== 判定ヘルパ ===================== */
-function V(lines, verdict){ return {lines, verdict}; } // verdict: "ok" | "ng" | null
-function allOk(keys){
-  const u=cu(); const vals = keys.map(k=>u.rec.v[k]);
-  if(vals.some(v=>v==="ng")) return "ng";
-  if(vals.every(v=>v==="ok")) return "ok";
-  return null;
-}
-function comb(...vs){ if(vs.includes("ng")) return "ng"; if(vs.length && vs.every(v=>v==="ok")) return "ok"; return null; }
-function threeAvg(prefix){ const u=cu(); return avg([1,2,3].map(i=>num(u.rec.v[prefix+i]))); }
+/* ===================== 検査のやり方（型名ごとに組み立てる）===================== */
+function steps(r){
+  const m=r.A, sr=series(m), out=[];
+  const add=(no,t,ref,body,tags)=>out.push({no,t,ref,body,tags:tags||""});
 
-/* ===================== 検査項目 ===================== */
-/* applies(u) → true / false / "理由文字列(対象外の理由)" */
-const ITEMS = [
-{ id:"name", no:"(一)", t:"型名と大臣認定番号の確認", ref:"6-1-1",
-  applies:u=>true,
-  body:u=>{
-    const m=norm(u.model);
-    let h = `<p class="muted">制御盤の表示（戸開走行保護装置型名・大臣認定番号）と、巻上機銘板の型式が付表A欄の型名に対応していることを確認する。</p>`;
-    h += `<table class="t"><tr><th>戸開走行保護装置型名</th><td>${esc(u.model)||"—"}</td></tr><tr><th>大臣認定番号</th><td>${esc(u.cert)||"—"}</td></tr>`+(cat(u.model)!=="mps211"&&cat(u.model)!=="mps311"?`<tr><th>巻上機型式</th><td>${esc(u.hoist)||"—"}</td></tr>`:"")+`</table>`;
-    h += okng("name_disp","型名・大臣認定番号が表示されている");
-    if(cat(u.model)!=="mps211" && cat(u.model)!=="mps311") h += okng("name_hoist","巻上機型式が大臣認定を受けた型式（付表A欄）と同一");
-    if(/^MPR-012(A|B|J)/.test(m)){
-      h += `<div class="warn"><b>MPR-012A/B/J 系</b>：ブレーキ遮断用コンタクタ(#LB)を SD-N21 → SD-T21 に交換した場合（型名 MPR-012AB/BB/JA へ変更・大臣認定番号も変更）は、①制御盤の型名・認定番号の銘板変更 ②#LBのA1-A2端子間の火花消去器の変更（必要時） ③交換後初回の定期検査報告で、交換前後の認定番号と部品の変更内容を備考欄に記載し特定行政庁へ報告。</div>`;
-      h += inp("lb_type","ブレーキ遮断用接触器(#LB)型式（確認用）",{type:"text",ph:"例 SD-T21"});
-    }
-    return h;
-  },
-  calc:u=> V([], allOk(cat(u.model)!=="mps211"&&cat(u.model)!=="mps311"?["name_disp","name_hoist"]:["name_disp"]))
-},
-{ id:"board", no:"(二)", t:"制御基板及び制御プログラムの確認", ref:"6-1-4",
-  applies:u=> cat(u.model)==="mps211" ? "MPS-211 は「安全制御プログラム（SFP1基板）」の項目で確認（6-1-12-3）" : true,
-  body:u=>{
-    let h = `<div class="vrow"><div class="q">P1基板の型式<small>付表B欄の型式であること</small></div></div>`;
-    h += `<div class="grid2">${inp("board_type","実装されているP1基板の型式",{type:"text",ph:u.board||"基板の型式"})}<label class="f"><span>付表B欄（指定型式）</span><input type="text" disabled value="${esc(u.fh.B||"未入力")}"></label></div>`;
-    h += okng("board_ok","P1基板が付表B欄の型式");
-    h += `<h3>基板の使用期間（20年以内）</h3>`+inp("board_date","製造年月 又は 部品交換記録（年月）",{type:"month",ph:u.boardDate});
-    h += okng("board_boot","制御盤電源をOFF→ONし、プログラムが正常に立ち上がる","かご呼び・乗場呼びに応答し走行すること（立ち上がらない＝応答せず走行しない）");
-    if(cat(u.model)!=="mps311"){
-      h += okng("board_il","かご上手動走行中に乗場インターロックSWを外すと急停止し、外している間かご上ブザーが鳴る");
-      h += proc("interlock",u);
-    }
-    return h;
-  },
-  calc:u=>{
-    const v=u.rec.v; const d = v.board_date || u.boardDate; let lines=[], age=null, av=null;
-    if(d){ const [y,m]=d.split("-").map(Number); const [ty,tm]=(u.rec.date||today()).split("-").map(Number); age=((ty*12+tm)-(y*12+m))/12; av = age>20?"ng":"ok"; lines.push(`使用期間：約 <b class="${av}">${f1(age)}年</b>（${av==="ng"?"20年を超えている → 要是正":"20年以内"}）`); }
-    const keys=["board_ok","board_boot"]; if(cat(u.model)!=="mps311") keys.push("board_il");
-    const o=allOk(keys);
-    return V(lines, (o==="ng"||av==="ng")?"ng":(o==="ok"&&av==="ok")?"ok":null);
+  /* (一) 型名 */
+  add("(一)","戸開走行保護装置型名と大臣認定番号の確認","6-1-1 / 付表A欄",
+    `<p>制御盤に表示された<b>型名と大臣認定番号</b>を確認し、巻上機の銘板の型式が付表A欄の型名に対応していることを確認する。表示が無い・型式が違う → 要是正。</p>`+
+    kv([["型名",esc(m)],["巻上機型式（A欄）",esc(r.hoist)+(r.hoist&&r.hoist!=="－"?`<br><span class="small muted">■は管理番号で、検査内容には影響しない</span>`:"")]])+
+    (/^MPR-012(A|AB|B|BB|J|JA)$/.test(m)?`<div class="warn">ブレーキ遮断用コンタクタ(#LB)を SD-N21 → SD-T21 に交換すると型名が MPR-012A→AB、B→BB、J→JA に変わり、大臣認定番号も変わる。①制御盤の型名・認定番号の銘板変更 ②#LBのA1-A2端子間の火花消去器の変更（必要時） ③交換後初回の定期検査報告で、交換前後の認定番号と部品の変更内容を備考欄に記載し特定行政庁へ報告。記録表には#LBの型式も書く。</div>`:"")+
+    (r.note?`<div class="info">付表 備考：${esc(r.note)}</div>`:""), "A");
+
+  /* (二) 制御基板 */
+  if(m.startsWith("MPS-211")){
+    add("(二)","安全制御プログラム（SFP1基板）の確認","6-1-12-3 / 付表B欄",
+      kv([["指定の基板型式（B欄）",esc(r.B)]])+
+      `<ul><li>UCMP制御盤のSFP1基板の型式がB欄の型式であること</li><li>製造年月・部品交換記録で、SFP1基板が<b>20年を超えて使われていない</b>こと</li><li>戸閉・制御盤電源遮断・手動切換でブレーキを開放した時、電動機と待機型ブレーキが電源から遮断され、かごが制止すること（(六)の制動力確認で見られる）</li></ul>`, "B");
+  } else {
+    add("(二)","制御基板及び制御プログラムの確認","6-1-4 / 付表B欄",
+      kv([["指定のP1基板型式（B欄）",esc(r.B)]])+
+      `<ul><li>制御盤のP1基板の型式がB欄の型式であること</li><li>制御盤の製造年月・部品交換記録で、P1基板が<b>20年を超えて使われていない</b>こと</li><li>制御盤電源をOFF→ON。プログラムが正常に立ち上がること（立ち上がらない＝かご呼び・乗場呼びに応答せず走行しない）</li>`+
+      (m==="MPS-311A"?"":`<li>かご上手動走行中に任意の乗場インターロックスイッチを外す → <b>その瞬間に急停止</b>し、外している間<b>かご上ブザーが鳴る</b>こと</li>`)+`</ul>`+
+      (m==="MPS-311A"?"":proc("interlock")), "B");
   }
-},
-{ id:"sdd", no:"(三)", t:"特定距離感知装置の確認", ref:"6-1-5",
-  applies:u=>{
-    const c=cat(u.model), m=norm(u.model);
-    if(c==="mps211") return "MPS-211 は「待機型ブレーキ・特定距離感知装置」の制動力で確認（6-1-12-5）";
-    if(c==="mps311") return "MPS-311A には特定距離感知装置は無い";
-    if(NO_SDD.includes(m) && !u.relevel) return "この型名はリレベル仕様が無ければ特定距離感知装置は無い（号機タブで「リレベル仕様あり」にすると対象）";
-    return true;
-  },
-  body:u=>{
-    const pr=prDisp(u);
-    let h=`<p class="muted">着床装置の信号を特定距離感知装置として使う。表示モードの手順（ア〜ウ）は付表F欄で確認。</p>`;
-    h+=`<div class="row">表示モード手順（付表F欄）：${["ア","イ","ウ"].map(x=>`<button class="b sm ${pr===x?"p":""}" data-proc-set="disp" data-val="${x}">手順${x}</button>`).join("")}</div>`;
-    h+=pickNote(u,"disp","F")+proc({ア:"dispA",イ:"dispB",ウ:"dispC"}[pr],u,true);
-    h+=`<table class="t"><tr><th>方向</th><th>規定の表示順</th></tr><tr><td>上昇方向で停止</td><td><b>0 → 1 → 2 → 3 → 4</b></td></tr><tr><td>下降方向で停止</td><td><b>0 → 6 → 2 → 5 → 4</b></td></tr></table>`;
-    h+=`<p class="small muted">着床センサー：DZU・DZD・RLU・RLD</p>`;
-    h+=okng("sdd_up","上昇方向停止で 0→1→2→3→4 と表示");
-    h+=okng("sdd_dn","下降方向停止で 0→6→2→5→4 と表示");
-    h+=`<h3>着床の状況（全階、基準 0±10mm）</h3><p class="small muted">乗場床面を基準に、かご床面が上ならプラス・下ならマイナス。各階の値をカンマ区切りで（例：+2, -3, 0, 5）。</p>`;
-    h+=inp("sdd_lv","各階の段差寸法 [mm]",{type:"text",ph:"+2, -3, 0, 5"});
-    return h;
-  },
-  calc:u=>{
-    const s=(u.rec.v.sdd_lv||"").split(/[,、\s]+/).map(num).filter(x=>x!==null);
-    let lines=[], lv=null;
-    if(s.length){ const bad=s.filter(x=>Math.abs(x)>10); const mx=s.reduce((a,b)=>Math.abs(b)>Math.abs(a)?b:a,0);
-      lv = bad.length?"ng":"ok"; lines.push(`${s.length}階分：最大 <b class="${lv}">${mx>0?"+":""}${mx}mm</b>${bad.length?`（±10mmを超える階が${bad.length}か所 → 要是正）`:"（全階 ±10mm 以内）"}`); }
-    const o = allOk(["sdd_up","sdd_dn"]);
-    return V(lines, (o==="ng"||lv==="ng")?"ng":(o==="ok"&&lv==="ok")?"ok":null);
+
+  /* (三) 特定距離感知装置 */
+  if(r.F){
+    const noSdd = NO_SDD.includes(m) && !S.relevel;
+    add("(三)","特定距離感知装置の確認"+(noSdd?"（リレベル仕様がある場合だけ）":""),"6-1-5 / 付表F欄",
+      (noSdd?`<div class="warn">この型名はリレベル仕様が無ければ特定距離感知装置は無く、確認は不要。リレベル仕様がある時だけ行う（上の「リレベル仕様あり」で切り替え）。</div>`:"")+
+      kv([["表示モードの設定/確認/復帰（F欄）",`<b>手順${r.F}</b>`]])+
+      `<table class="t"><tr><th>停止の向き</th><th>インジケーターの表示順</th></tr><tr><td>上昇方向で停止</td><td><b>0 → 1 → 2 → 3 → 4</b></td></tr><tr><td>下降方向で停止</td><td><b>0 → 6 → 2 → 5 → 4</b></td></tr></table>`+
+      `<p>着床の状況：自動運転で<b>全階</b>の乗場床面（敷居）とかご床面（敷居）の段差を金属製直尺等で測る。かごが上ならプラス、下ならマイナス。<b>±10mm</b>を超えたら要是正。</p>`+
+      proc(procOf("disp",r.F), !noSdd), "F");
   }
-},
-{ id:"brake", no:"(四)", t:"戸開走行保護装置のブレーキ確認（制動距離）", ref:"6-1-2 / 6-1-2-1",
-  applies:u=>{ const c=cat(u.model); if(c==="mps211") return "MPS-211 はロープブレーキの制動力（6-1-12-5）で確認"; if(c==="mps311") return "MPS-311A は巻上機ブレーキ確認は不要"; return true; },
-  body:u=>{
-    const c=cat(u.model), pr=prBrk(u), Z=zoneMM(u);
-    let h=`<p class="muted">検査モードで無負荷のかごを最上階床面から下方500mm以上に置き、上昇させると最上階ドアゾーン（床前${Z}mm）進入で急停止する。乗場床面とかご床面の段差を金属製直尺等で測り、制動距離を計算する。</p>`;
-    h+=`<div class="row">測定手順（付表C欄）：${["ア","イ"].map(x=>`<button class="b sm ${pr===x?"p":""}" data-proc-set="brk" data-val="${x}">手順${x}</button>`).join("")}</div>`;
-    h+=pickNote(u,"brk","C")+proc(pr==="ア"?"brkA":"brkB",u,true);
-    if(c==="mpr116"){
-      const sp=spec116(u);
-      h+=`<div class="info">斜行エレベーター：斜め方向の距離を垂直に換算する。<br>制動距離 ＝ 150×sinθ − 測定段差距離（θ＝昇降路角度。号機タブで諸元適用番号を選ぶと入る）${sp?`<br>θ＝${sp[4]}° → 150×sinθ＝<b>${f1(150*Math.sin(sp[4]*Math.PI/180))}mm</b>`:""}</div>`;
+
+  /* (四) 制動力 */
+  if(sr==="mps"){
+    if(m.startsWith("MPS-211")) mps211(r, add);
+  } else if(r.C){
+    const Z=zone(m); const sp=spec();
+    const isUorA = r.C==="ア/ウ";
+    let calc = sr==="116"
+      ? `<div class="info">斜行のため垂直に換算：<b>制動距離 ＝ 150×sinθ − 測定段差距離</b>（θ＝昇降路角度、6-1-18 の諸元表）${sp?`<br>この諸元（${sp[4]}°）→ 150×sinθ ＝ <b>${f1(150*Math.sin(sp[4]*Math.PI/180))}mm</b>`:`<br>上で諸元適用番号を選ぶと 150×sinθ を出します。`}</div>`
+      : `<div class="info"><b>制動距離 ＝ ${Z}mm − 測定段差距離</b>（行過ぎて止まった時は ＋段差距離）${Z===160?"<br>MPR-011形・MPR-023形はドアゾーンが床前160mm。":""}</div>`;
+    let eTxt = r.E==="ROPE" ? `前回（1年前）からの増加値が <b>1:1ローピング ⇒ 15mm以下、2:1ローピング ⇒ 20mm以下</b>` : r.E ? crit(r,"E","増加値がこの値以下") : "付表で斜線（変化量の判定なし）";
+    add("(四)","戸開走行保護装置のブレーキ確認（制動力・トラクション）","6-1-2 / 6-1-2-1 / 付表C・D・E欄",
+      kv([["測定方法（C欄）",`<b>手順${isUorA?"ア 又は 手順ウ":r.C}</b>`],["制動距離判定基準（D欄）",crit(r,"D","測定値がこの値以下")],["変化量判定基準（E欄）",eTxt]])+
+      `<p>検査モードに切換え、<b>無負荷</b>のかごを最上階床面から下方500mm以上に置き、上昇させると最上階ドアゾーン（床前${sr==="116"?"150mm（斜め方向）":Z+"mm"}）進入で急停止する。乗場床面とかご床面の段差を金属製直尺等で測る。<b>3回の平均</b>を制動距離とし、次回のために記録しておく。前回値は製品に記録された数値か管理者保管の記録表で確認。</p>`+calc+
+      (isUorA?`<div class="warn">C欄は「手順ア、又は手順ウ」。手順ウは「昇降機の検査基準及び注意事項（機械室あり）」には載っていないので、使う場合は該当する冊子で確認してください。下は手順ア。</div>`:"")+
+      proc(procOf("brk", isUorA?"ア":r.C), true)+refs(r,["D","E"]), "C D E");
+  }
+
+  /* ブレーキトルク */
+  if(r.H){
+    const four = m==="MPR-022E"||m==="MPR-022G";
+    add("(四)","ブレーキトルクの確認","6-1-2-3 / 付表H・I・J欄",
+      kv([["測定方法（H欄）",`<b>手順${r.H}</b>`+(m==="MPR-011H2A"?"（備考付き）":"")],["判定基準（I欄）",crit(r,"I","測定値がこの値以上")],["変化量判定基準（J欄）",r.J?crit(r,"J","前回からの減少値がこの値以下"):"付表で斜線（判定なし）"]])+
+      ({ア:"<p>片ブレーキを引きずりながら上昇させ、ブレーキ1・ブレーキ2それぞれのトルク[%]をインジケーターで読む。</p>",イ:"<p>片ブレーキを引きずりながら上昇させ、ブレーキ1・ブレーキ2それぞれのトルク[%]をインジケーターで読む。</p>",ウ:"<p>最上階から最下階へ走らせ、昇降路中間（定格速度）で急停止した時の<b>減速度</b>をP1基板の7SEGで読む（3回平均）。</p>",エ:"<p>最上階から最下階へ走らせ、昇降路中間（定格速度）で急停止した時の<b>減速度</b>をP1基板の7SEGで読む（3回平均）。</p>",オ:"<p>通常走行と片ブレーキ引きずり走行の電動機印加トルクから出す。<b>ブレーキトルク ＝ I欄の判定基準 × 測定結果[%] ÷ 100</b>。各ブレーキ3回平均。</p>"}[r.H]||"")+
+      (four?`<div class="info">ブレーキが4個：ブレーキ1→ブレーキ1,3、ブレーキ2→ブレーキ2,4 と読み替える。</div>`:"")+
+      proc(procOf("trq",r.H), true)+refs(r,["I","J"]), "H I J");
+  }
+
+  /* 作動時間 */
+  if(r.K || r.N){
+    const same = r.K===r.N;
+    const pid = procOf("time", r.K||r.N);
+    add("(五)","ブレーキ作動時間・動力遮断用コンタクタ作動時間の確認","6-1-2-4 / 付表K〜Q欄",
+      kv([["ブレーキ作動時間 測定方法（K欄）",r.K?`<b>手順${r.K}</b>`:"—"],["ブレーキ作動時間 判定基準（L欄）",crit(r,"L","測定値がこの値以下")],["ブレーキ作動時間 変化量（M欄）",crit(r,"M","増加値がこの値以下")],
+          ["コンタクタ作動時間 測定方法（N欄）",r.N?`<b>手順${r.N}</b>`:"—"],["コンタクタ作動時間 判定基準（O欄）",crit(r,"O","測定値がこの値以下")],["コンタクタ作動時間 変化量（Q欄）",r.Q?crit(r,"Q","増加値がこの値以下"):"付表で斜線（判定不要）"]])+
+      `<p>最上階ドアゾーン進入で急停止させ、P1基板の7SEGの作動時間を読む（3回平均を記録）。ブレーキの作動が円滑で、異常音・異常振動が無いことも確認する。制動力の手順アと同時に実施できる。</p>`+
+      proc(pid, true)+(r.K==="ア"||r.N==="ア"?(S.meld?proc("timeM",true):`<div class="small muted">停電時自動着床装置（MELD）がある場合は #M5/#M5*A コンタクタの測定も要る（上の「MELDあり」で手順を表示）。</div>`):"")+(same?"":"")+refs(r,["L","M","O","Q"]), "K L M N O Q");
+  }
+
+  /* 油 */
+  if(r.P){
+    add("(十二)","巻上機の油排出場所における油の流出状況","6-1-2 / 付表P欄",
+      (()=>{ const o=oilPlace(m); return `<p>巻上機の油排出場所から<b>油が流出していないこと</b>を目視で確認する。</p>`+(o?kv([["確認箇所（別紙28）",`<b>${o.pl}</b>`]])+(o.strict?`<div class="danger">この型名は、下側ドレーンチューブから油の流出が見られたら<b>量によらず全て要是正</b>。</div>`:""):""); })()+refView(r.P, REF_TITLE[r.P]), "P");
+  }
+
+  /* ブレーキ動作感知装置 */
+  if(sr!=="mps"){
+    add("(五)","ブレーキ動作感知装置の確認","6-1-3",
+      `<table class="t"><tr><th>外観</th><td>目視：欠損・き裂などが無いこと</td></tr><tr><th>取付け</th><td>緩み確認マークの位置など：緩みが無いこと</td></tr><tr><th>作動</th><td>ブレーキを作動させ、<br>・ブレーキスイッチの作動が円滑<br>・ブレーキ開閉の間にスイッチがON-OFFする<br>・スイッチ作動時、ブレーキディスク（ドラム）とパッドが離れている</td></tr></table>`);
+  }
+
+  /* MPS-311A */
+  if(m==="MPS-311A") mps311(add);
+
+  /* 戸スイッチ */
+  const lim = (sr!=="116" && S.door!=="side")?50:25;
+  add("(六)","かごの戸スイッチの確認","6-1-6",
+    `<p>かご戸を開いた後、徐々に閉め、接点が閉じる位置を測る。<b>全閉位置から${lim}mmを超えた位置で接点が閉じていたら要是正</b>${sr==="116"?"":"（上げ戸・上下戸は50mm）"}。</p>`+
+    `<div class="info"><b>管理値（外れていたら調整）</b><br>レバー式強制かい離スイッチ：基準押し上げ量 5±0.5mm・乗り上げ量 1mm以上。中央開き＝戸間距離 18±2mm でON／片開き＝全閉手前 9±1mm でON／上げ戸・上下戸＝全閉から 40±5mm 以内でON（乗り上げ量 34±5mm）。戸締りスイッチカムのカバー(透明)は開けない。<br>アクチュエータ分離形強制かい離スイッチ：ドア全閉時 2〜3mm。</div>`);
+  add("(七)","乗場の戸スイッチの確認","6-1-7",
+    `<p>乗場戸を開いた後、徐々に閉め、ドアインターロックスイッチの接点が閉じる位置を測る。<b>全閉位置から${lim}mmを超えた位置で接点が閉じていたら要是正</b>。</p><p class="small muted">各インターロックの管理値は冊子「4-1 乗場の戸スイッチ」。</p>`);
+
+  /* エプロン */
+  if(m!=="MPS-311A"){
+    if(sr==="116"){
+      const sp=spec();
+      add("(八)","かごエプロンの確認（斜行）","6-1-16 / 6-1-18",
+        `<ul><li>外観：破損・腐食・著しい変形が無いこと、取付部に緩みが無いこと（目視・触診）</li><li>かご敷居上面からエプロン下端までの<b>垂直長さ</b>：${sp?`<b>${sp[6]}mm以上</b>`:"6-1-18 の諸元表（上で諸元適用番号を選ぶと表示）"}</li><li>かご出入口端からピット側エプロン側端までの<b>水平長さ</b>：<b>240mm以上</b></li></ul>`);
     } else {
-      h+=`<div class="info">制動距離 ＝ ${Z}mm − 測定段差距離（かごが乗場床より手前で停止）<br>行過ぎて停止した時は ＝ ${Z}mm ＋ 段差距離</div>`;
+      add("(八)","かごエプロンの確認","6-1-8 / 付表G欄",
+        kv([["かご敷居床面からエプロン垂直部下端までの長さ（G欄）",REF[r.G]?crit(r,"G"):`<b>${esc(r.G||"—")}</b>`]])+
+        `<ul><li>外観：破損・腐食・著しい変形が無いこと</li><li>取付け：かご枠材との取付部に緩みが無いこと（目視・触診）</li><li>長さ：かご敷居上面からエプロン垂直部下端までを鋼尺で測り、G欄の値<b>未満なら要是正</b></li></ul>`+refView(REF[r.G]?r.G:"", REF_TITLE[r.G]), "G");
     }
-    for(let i=1;i<=3;i++){
-      h+=`<div class="grid2">${inp("bk_s"+i,`${i}回目 測定段差距離 [mm]`)}${sel("bk_d"+i,"停止位置",[["short","手前（床より下）"],["over","行過ぎ（床より上）"]])}</div>`;
-    }
-    h+=fhNote(u,["D","E"]);
-    if(TRQ_E.includes(norm(u.model))||norm(u.model)==="MPR-022G"||norm(u.model)==="MPR-022H"||TRQ_AB.includes(norm(u.model)))
-      h+=`<div class="small muted">※この型名の記録表では「判定基準 A−(a−b)」（変化量がマイナスやロープ滑り時は0とみなす）の書き方になっている。記入は記録表の様式に従う。</div>`;
-    return h;
-  },
-  calc:u=>{
-    const c=cat(u.model); let Z=zoneMM(u);
-    if(c==="mpr116"){ const sp=spec116(u); if(!sp) return V(["号機タブで諸元適用番号（傾斜角度）を選んでください。"],null); Z=150*Math.sin(sp[4]*Math.PI/180); }
-    const ds=[1,2,3].map(i=>{ const s=num(u.rec.v["bk_s"+i]); if(s===null) return null; return (u.rec.v["bk_d"+i]==="over")? Z+s : Z-s; });
-    const a=avg(ds), D=fh(u,"D"), E=fh(u,"E"), prev=num(u.prev.brk);
-    if(a===null) return V([],null);
-    let lines=[`各回の制動距離：${ds.map(x=>x===null?"—":f1(x)+"mm").join(" / ")}`, `<b>平均 ${f1(a)}mm</b>（${ds.filter(x=>x!==null).length}回）${ds.some(x=>x===null)?"　※3回測って平均する":""}`];
-    let v1=null,v2=null;
-    if(D!==null){ v1=a<=D?"ok":"ng"; lines.push(`制動距離判定（付表D欄 ${D}mm 以下）：<b class="${v1}">${v1==="ok"?"適合":"要是正"}</b>`); }
-    if(prev!==null && E!==null){ const inc=a-prev; v2=inc<=E?"ok":"ng"; lines.push(`前回 ${prev}mm からの増加 ${inc>=0?"+":""}${f1(inc)}mm（付表E欄 ${E}mm 以下）：<b class="${v2}">${v2==="ok"?"適合":"要是正"}</b>`); }
-    else if(prev===null) lines.push(`前回値（1年前又は据付時）が未入力のため変化量は未判定`);
-    return V(lines, (v1==="ng"||v2==="ng")?"ng":(v1==="ok"&&(v2==="ok"))?"ok":null);
   }
-},
-{ id:"torque", no:"(四)", t:"ブレーキトルク確認", ref:"6-1-2 / 6-1-2-3",
-  applies:u=>{ const c=cat(u.model); if(c==="mps211"||c==="mps311") return "この型名は対象外"; if(trqGroup(u.model)) return true; return "付表H欄で測定要否を確認（要なら手動で「対象にする」）"; },
-  body:u=>{
-    const g=trqGroup(u.model); const pr=prTrq(u); const opts=trqOpts(u);
-    let h=`<p class="muted">${g==="CD"?"無負荷のかごを最上階から最下階へ走らせ、昇降路中間（定格速度）で急停止させた時の減速度からブレーキトルクを確認する。":g==="E"?"無負荷のかごを上方走行（通常／ブレーキ1引きずり／ブレーキ2引きずり）させ、通常走行時と片ブレーキ引きずり時の電動機印加トルクからブレーキトルクを出す。":"無負荷のかごを片ブレーキを引きずりながら上方走行させ、ブレーキ1・ブレーキ2それぞれのブレーキトルクを測る。"}</p>`;
-    h+=`<div class="row">測定手順（付表H欄）：${opts.map(x=>`<button class="b sm ${pr===x?"p":""}" data-proc-set="trq" data-val="${x}">手順${x}</button>`).join("")}</div>`;
-    h+=(opts.length>1?pickNote(u,"trq","H"):"")+proc({ア:"trqA",イ:"trqB",ウ:"trqC",エ:"trqD",オ:"trqE"}[pr],u,true);
-    if(pr==="ウ"||pr==="エ"){
-      for(let i=1;i<=3;i++) h+=`<div class="grid2">${inp("dc_v"+i,`${i}回目 7SEG表示値`)}${sel("dc_p"+i,"右下の点",[["0","点なし"],["100","下位桁だけ点灯（+100）"],["200","2桁とも点灯（+200）"]])}</div>`;
-      h+=fhNote(u,["I"]);
-    } else if(pr==="オ"){
-      [1,2].forEach(b=>{ h+=`<h3>ブレーキ${b}（7SEGの測定結果 %）</h3><div class="grid3">${[1,2,3].map(i=>inp(`te${b}_${i}`,`${i}回目 [%]`)).join("")}</div>`; });
-      h+=fhNote(u,["I","J"]);
-    } else if(pr){
-      const lb = (norm(u.model)==="MPR-022E"||norm(u.model)==="MPR-022G")? ["ブレーキ1,3","ブレーキ2,4"]:["ブレーキ1","ブレーキ2"];
-      h+=`<div class="grid2">${inp("ta1",lb[0]+" 測定値 [%]")}${inp("ta2",lb[1]+" 測定値 [%]")}</div>`;
-      h+=`<p class="small muted">記録表の例：ブレーキトルク判定基準 80%、変化量判定基準 20%</p>`;
-      h+=fhNote(u,["I","J"]);
-    }
-    return h;
-  },
-  calc:u=>{
-    const pr=prTrq(u);
-    const I=fh(u,"I"), J=fh(u,"J"); let lines=[], vs=[];
-    if(pr==="ウ"||pr==="エ"){
-      const ds=[1,2,3].map(i=>{ const x=num(u.rec.v["dc_v"+i]); return x===null?null: x+(num(u.rec.v["dc_p"+i])||0); });
-      const a=avg(ds); if(a===null) return V([],null);
-      lines.push(`減速度：${ds.map(x=>x===null?"—":f1(x,0)).join(" / ")} → <b>平均 ${f1(a)}</b>`);
-      if(I!==null){ const v=a>=I?"ok":"ng"; vs.push(v); lines.push(`付表I欄 ${I} 以上：<b class="${v}">${v==="ok"?"適合":"要是正"}</b>`); }
-    } else if(pr==="オ"){
-      [1,2].forEach(b=>{
-        const rs=[1,2,3].map(i=>num(u.rec.v[`te${b}_${i}`])); const ra=avg(rs); if(ra===null) return;
-        if(I===null){ lines.push(`ブレーキ${b}：測定結果平均 ${f1(ra)}%（付表I欄を入れるとトルクを計算）`); return; }
-        const tq=I*ra/100; lines.push(`ブレーキ${b}：${rs.map(x=>x===null?"—":x+"%").join(" / ")} → トルク ＝ ${I}×${f1(ra)}÷100 ＝ <b>${f1(tq,2)}</b>`);
-        const v=tq>=I?"ok":"ng"; vs.push(v); lines.push(`　判定基準（I欄 ${I} 以上）：<b class="${v}">${v==="ok"?"適合":"要是正"}</b>`);
-        const pv=num(u.prev["trq"+b]); if(pv!==null&&J!==null){ const dec=pv-tq; const v2=dec<=J?"ok":"ng"; vs.push(v2); lines.push(`　前回 ${pv} からの減少 ${f1(dec,2)}（J欄 ${J} 以下）：<b class="${v2}">${v2==="ok"?"適合":"要是正"}</b>`); }
-      });
-    } else if(pr){
-      [1,2].forEach(b=>{
-        const x=num(u.rec.v["ta"+b]); if(x===null) return;
-        let s=`ブレーキ${b}：<b>${x}%</b>`;
-        if(I!==null){ const v=x>=I?"ok":"ng"; vs.push(v); s+=`　I欄 ${I}% 以上：<b class="${v}">${v==="ok"?"適合":"要是正"}</b>`; }
-        const pv=num(u.prev["trq"+b]); if(pv!==null&&J!==null){ const dec=pv-x; const v2=dec<=J?"ok":"ng"; vs.push(v2); s+=`　前回 ${pv}% から減少 ${f1(dec)}%（J欄 ${J}% 以下）：<b class="${v2}">${v2==="ok"?"適合":"要是正"}</b>`; }
-        lines.push(s);
-      });
-    }
-    if(!lines.length) return V([],null);
-    return V(lines, vs.includes("ng")?"ng":vs.length?"ok":null);
+
+  /* オプション項目 */
+  if(S.fork) add("(九)","荷扱注意標識の確認（フォークリフト等）","6-1-9",`<p>かご内・各停止階乗場の見やすい場所に掲示され、停止中最大荷扱量・最大座面高さが明示されていること。</p>`);
+  if(sr==="116"){
+    add("(九)","かごの戸全開感知スイッチの確認（斜行）","6-1-15",`<p>かごの戸・乗場の戸が全開の時のスイッチ作動位置を測る。<br>・かごの戸：全開位置から<b>10mm</b>を超えた位置で接点が閉じていること<br>・乗場の戸：乗場出入口端から<b>15mm</b>を超えた位置で接点が閉じていること</p>`);
+    if(S.single){ const sp=spec(); add("(十)","転落防止板の確認（片開き戸）","6-1-17",`<ul><li>過度の変形が無いこと、取付部に緩みが無いこと（テストハンマー打検・緩み確認マーク等）</li><li>かご出入口端から転落防止板側端までの水平長さ：${sp?`<b>${esc(sp[5])}</b>`:"6-1-18 の諸元表"}</li></ul>`); }
+  } else if(S.door!=="side" && sr!=="mps"){
+    const L2=S.door==="updown"?30:25;
+    add("(十)","かごの戸全開感知スイッチの確認","6-1-10",`<p>かごの戸を閉じた後、徐々に開き、接点が開く位置を測る。<b>全開位置から${L2}mmを超えた位置で接点が開いていたら要是正</b>。</p><div class="info"><b>管理値</b>：全開位置から 20±5mm 以内で接点（右勝手 GOLT／左勝手 GCLT）が開く。接点最大開時の間隔：YA007A087形 5±0.5mm、EL-2358形・EL-8829形 6.5±0.5mm。</div>`);
+    add("(十一)","乗場の戸全開感知スイッチの確認","6-1-11",`<p>乗場の戸を閉じた後、徐々に開き、接点が開く位置を測る。<b>全開位置から${L2}mmを超えた位置で接点が開いていたら要是正</b>。</p><div class="info"><b>管理値</b>：全開位置から 20±5mm 以内で接点（DOLT）が開く。カバー(透明)は開けない。</div>`);
   }
-},
-{ id:"time", no:"(五)", t:"ブレーキ作動時間・動力遮断用コンタクタ作動時間", ref:"6-1-2 / 6-1-2-4",
-  applies:u=>{ const c=cat(u.model); if(c==="mps211"||c==="mps311") return "この型名は対象外"; if(timeGroup(u.model)) return true; return "付表K・N欄で測定要否を確認（要なら手動で「対象にする」）"; },
-  body:u=>{
-    const pr = prTime(u);
-    let h=`<p class="muted">検査モードで最上階ドアゾーン進入時に急停止させ、P1基板の7SEGに表示される作動時間を読む。ブレーキの作動が円滑で、異常音・異常振動が無いことも確認する。</p>`;
-    if(!timeGroup(u.model)) h+=`<div class="row">手順：${["A","B"].map(x=>`<button class="b sm ${pr===x?"p":""}" data-proc-set="time" data-val="${x}">手順${x==="A"?"ア":"イ"}</button>`).join("")}</div>`;
-    if(!timeGroup(u.model)) h+=pickNote(u,"time","K・N");
-    if(pr==="A"){ h+=proc("timeA",u,true); if(u.meld) h+=proc("timeM",u,true); }
-    if(pr==="B") h+=proc("timeB",u,true);
-    const rows = timeRows(u, pr);
-    rows.forEach(r=>{ h+=`<h3>${r.lb}（3回 [ms]）</h3><div class="grid3">${[1,2,3].map(i=>inp(`tm_${r.k}${i}`,`${i}回目`)).join("")}</div>`; });
-    h+=okng("tm_smooth","ブレーキの作動が円滑、異常音・異常振動なし");
-    h+=fhNote(u, ["L","M","O"]);
-    if(norm(u.model)==="MPR-022G"||norm(u.model)==="MPR-022H") h+=`<p class="small muted">記録表の値：ブレーキ作動時間判定基準 85ms・変化量 10ms／#LBコンタクタ 60ms</p>`;
-    return h;
-  },
-  calc:u=>{
-    const pr = prTime(u); const rows=timeRows(u,pr); let lines=[], vs=[];
-    const L=fh(u,"L"), M=fh(u,"M"), O=fh(u,"O"), Q=fh(u,"Q");
-    rows.forEach(r=>{
-      const a=threeAvg("tm_"+r.k); if(a===null) return;
-      const lim = r.br? L:O, dl = r.br? M:Q; let s=`${r.lb}：平均 <b>${f1(a)}ms</b>`;
-      if(lim!==null){ const v=a<=lim?"ok":"ng"; vs.push(v); s+=`　${r.br?"L":"O"}欄 ${lim}ms 以下：<b class="${v}">${v==="ok"?"適合":"要是正"}</b>`; }
-      const pv=num(u.prev["tm_"+r.k]); if(pv!==null && dl!==null){ const inc=a-pv; const v2=inc<=dl?"ok":"ng"; vs.push(v2); s+=`　前回 ${pv}ms から +${f1(Math.max(0,inc))}ms（${r.br?"M":"Q"}欄 ${dl}ms 以下）：<b class="${v2}">${v2==="ok"?"適合":"要是正"}</b>`; }
-      lines.push(s);
-    });
-    const sm=u.rec.v.tm_smooth; if(sm) vs.push(sm);
-    if(!lines.length && !sm) return V([],null);
-    return V(lines, vs.includes("ng")?"ng":(lines.length&&sm==="ok")?"ok":null);
-  }
-},
-{ id:"oil", no:"(十二)", t:"巻上機の油排出場所における油の流出状況", ref:"6-1-2 / 付表P欄",
-  applies:u=>{ const c=cat(u.model); if(c==="mps211"||c==="mps311") return "この型名は対象外"; return true; },
-  body:u=> `<p class="muted">付表P欄で対象の認定は、油排出場所（取扱説明書又は付表参照）からの油の流出を確認する。</p>`+okng("oil","油排出場所から油が流出していない"),
-  calc:u=> V([], allOk(["oil"]))
-},
-{ id:"bsw", no:"(五)", t:"ブレーキ動作感知装置の確認", ref:"6-1-3",
-  applies:u=>{ const c=cat(u.model); if(c==="mps211") return "MPS-211 はブレーキパッドの動作感知装置（6-1-12-2）で確認"; if(c==="mps311") return "MPS-311A は不要"; return true; },
-  body:u=> okng("bsw_look","外観：欠損・き裂などの異常なし")+okng("bsw_mount","取付け：緩み確認マークの位置などで緩みなし")
-    +okng("bsw_act1","ブレーキを作動させた時、ブレーキスイッチの作動が円滑")
-    +okng("bsw_act2","ブレーキ開閉の間にブレーキスイッチがON-OFF作動する")
-    +okng("bsw_act3","スイッチ作動時、ブレーキディスク（ドラム）とパッドが離れている","目視で隙間を確認"),
-  calc:u=> V([], allOk(["bsw_look","bsw_mount","bsw_act1","bsw_act2","bsw_act3"]))
-},
-{ id:"cdsw", no:"(六)", t:"かごの戸スイッチの確認", ref:"6-1-6",
-  applies:u=>true,
-  body:u=>{
-    const lim = cat(u.model)==="mpr116"?25:(u.door==="side"?25:50);
-    let h=`<p class="muted">かご戸を開いた後、徐々に戸を閉め、スイッチ接点が閉じた位置を測る。全閉位置から${lim}mmを超えた位置で接点が閉じていたら要是正${cat(u.model)==="mpr116"?"":"（上げ戸・上下戸は50mm）"}。</p>`;
-    h+=inp("cd_pos","接点が閉じた位置（全閉位置からの距離 mm）");
-    h+=`<div class="info"><b>管理値（製品機能維持のため・外れたら調整）</b><br>レバー式強制かい離スイッチ：基準押し上げ量 5±0.5mm、基準乗り上げ量 1mm以上。中央開き＝戸間距離 18±2mm でON／片開き＝全閉手前 9±1mm でON。上げ戸・上下戸＝全閉から 40±5mm 以内でON（乗り上げ量 34±5mm）。戸締りスイッチカムのカバー(透明)は開けない。<br>アクチュエータ分離形強制かい離スイッチ：ドア全閉時 2〜3mm。</div>`;
-    return h;
-  },
-  calc:u=>{ const p=num(u.rec.v.cd_pos); if(p===null) return V([],null); const lim=cat(u.model)==="mpr116"?25:(u.door==="side"?25:50); const v=p<=lim?"ok":"ng"; return V([`接点が閉じた位置 ${p}mm（${lim}mm 以内）：<b class="${v}">${v==="ok"?"適合":"要是正"}</b>`],v); }
-},
-{ id:"ldsw", no:"(七)", t:"乗場の戸スイッチの確認", ref:"6-1-7",
-  applies:u=>true,
-  body:u=>{
-    const lim = cat(u.model)==="mpr116"?25:(u.door==="side"?25:50);
-    return `<p class="muted">乗場戸を開いた後、徐々に戸を閉め、ドアインターロックスイッチ接点が閉じた位置を測る。全閉位置から${lim}mmを超えた位置で接点が閉じていたら要是正。</p>`+inp("ld_pos","接点が閉じた位置（全閉位置からの距離 mm）")
-      +`<p class="small muted">各インターロック（IL-31〜33・IL-21〜24・B2・B3・IL-11A・EE-E2・IL-50/F形）の管理値は「4-1 乗場の戸スイッチ」を参照。</p>`;
-  },
-  calc:u=>{ const p=num(u.rec.v.ld_pos); if(p===null) return V([],null); const lim=cat(u.model)==="mpr116"?25:(u.door==="side"?25:50); const v=p<=lim?"ok":"ng"; return V([`接点が閉じた位置 ${p}mm（${lim}mm 以内）：<b class="${v}">${v==="ok"?"適合":"要是正"}</b>`],v); }
-},
-{ id:"apron", no:"(八)", t:"かごエプロンの確認", ref:"6-1-8 / 6-1-16",
-  applies:u=> cat(u.model)==="mps311" ? "MPS-311A は不要" : true,
-  body:u=>{
-    let h=okng("ap_look","外観：破損・腐食・著しい変形なし")+okng("ap_mount","取付け：かご枠材との取付部に緩みなし（目視・触診）");
-    if(cat(u.model)==="mpr116"){
-      const sp=spec116(u);
-      h+=inp("ap_len","かご敷居上面からエプロン下端までの垂直長さ [mm]");
-      h+=inp("ap_hz","かご出入口端からピット側エプロン側端までの水平長さ [mm]");
-      h+=`<div class="info">基準（6-1-18 諸元適用表）：垂直 ${sp?sp[6]+"mm以上":"号機タブで諸元適用番号を選択"}／水平 240mm以上</div>`;
-    } else {
-      h+=inp("ap_len","かご敷居上面からエプロン垂直部下端までの長さ [mm]");
-      h+=fhNote(u,["G"]);
-    }
-    return h;
-  },
-  calc:u=>{
-    const L=num(u.rec.v.ap_len); let lines=[], vs=[];
-    const G = cat(u.model)==="mpr116" ? (spec116(u)?spec116(u)[6]:null) : fh(u,"G");
-    if(L!==null && G!==null){ const v=L>=G?"ok":"ng"; vs.push(v); lines.push(`垂直長さ ${L}mm（${G}mm 以上）：<b class="${v}">${v==="ok"?"適合":"要是正"}</b>`); }
-    if(cat(u.model)==="mpr116"){ const H=num(u.rec.v.ap_hz); if(H!==null){ const v=H>=240?"ok":"ng"; vs.push(v); lines.push(`水平長さ ${H}mm（240mm 以上）：<b class="${v}">${v==="ok"?"適合":"要是正"}</b>`); } }
-    const o=allOk(["ap_look","ap_mount"]);
-    if(o) vs.push(o);
-    const need = cat(u.model)==="mpr116"?3:2;
-    return V(lines, vs.includes("ng")?"ng":(vs.length>=need && o==="ok")?"ok":null);
-  }
-},
-{ id:"fork", no:"(九)", t:"荷扱注意標識の確認（フォークリフト等を使用）", ref:"6-1-9",
-  applies:u=> u.fork ? true : "フォークリフト等を使用するエレベーターのみ（号機タブで設定）",
-  body:u=> okng("fk_disp","かご内・各停止階乗場の見やすい場所に掲示されている")+okng("fk_val","停止中最大荷扱量・最大座面高さが明示されている"),
-  calc:u=> V([], allOk(["fk_disp","fk_val"]))
-},
-{ id:"cfo", no:"(十)", t:"かごの戸全開感知スイッチの確認（上げ戸・上下戸／MPR-116）", ref:"6-1-10 / 6-1-15",
-  applies:u=> cat(u.model)==="mpr116" ? true : (u.door==="up"||u.door==="updown") ? true : "上げ戸・上下戸のみ（号機タブで設定）",
-  body:u=>{
-    if(cat(u.model)==="mpr116") return `<p class="muted">かごの戸・乗場の戸が全開時のスイッチの作動位置を測る。</p>`+inp("c116_c","かごの戸：接点が閉じている位置（全開位置からの距離 mm）")+inp("c116_l","乗場の戸：接点が閉じている位置（乗場出入口端からの距離 mm）");
-    const lim=u.door==="updown"?30:25;
-    return `<p class="muted">かごの戸を閉じた後、徐々に戸を開き、接点が開いた位置を測る。全開位置から${lim}mmを超えた位置で接点が開いていたら要是正。</p>`+inp("cfo_pos","接点が開いた位置（全開位置からの距離 mm）")
-     +`<div class="info"><b>管理値</b>：全開位置から 20±5mm 以内で接点（右勝手 GOLT／左勝手 GCLT）が開く。接点最大開時の間隔：YA007A087形 5±0.5mm、EL-2358形・EL-8829形 6.5±0.5mm。</div>`;
-  },
-  calc:u=>{
-    if(cat(u.model)==="mpr116"){ const c=num(u.rec.v.c116_c), l=num(u.rec.v.c116_l); let lines=[],vs=[];
-      if(c!==null){ const v=c<=10?"ok":"ng"; vs.push(v); lines.push(`かごの戸 ${c}mm（10mm 以内）：<b class="${v}">${v==="ok"?"適合":"要是正"}</b>`); }
-      if(l!==null){ const v=l<=15?"ok":"ng"; vs.push(v); lines.push(`乗場の戸 ${l}mm（15mm 以内）：<b class="${v}">${v==="ok"?"適合":"要是正"}</b>`); }
-      return V(lines, vs.includes("ng")?"ng":vs.length===2?"ok":null); }
-    const p=num(u.rec.v.cfo_pos); if(p===null) return V([],null); const lim=u.door==="updown"?30:25; const v=p<=lim?"ok":"ng"; return V([`接点が開いた位置 ${p}mm（${lim}mm 以内）：<b class="${v}">${v==="ok"?"適合":"要是正"}</b>`],v);
-  }
-},
-{ id:"lfo", no:"(十一)", t:"乗場の戸全開感知スイッチの確認（上げ戸・上下戸）", ref:"6-1-11",
-  applies:u=> cat(u.model)==="mpr116" ? "MPR-116 は(十)で乗場の戸も確認" : (u.door==="up"||u.door==="updown") ? true : "上げ戸・上下戸のみ（号機タブで設定）",
-  body:u=>{ const lim=u.door==="updown"?30:25; return `<p class="muted">乗場の戸を閉じた後、徐々に戸を開き、接点が開いた位置を測る。全開位置から${lim}mmを超えた位置で接点が開いていたら要是正。</p>`+inp("lfo_pos","接点が開いた位置（全開位置からの距離 mm）")+`<div class="info"><b>管理値</b>：乗場の戸全開位置から 20±5mm 以内で接点（DOLT）が開く。カバー(透明)は開けない。</div>`; },
-  calc:u=>{ const p=num(u.rec.v.lfo_pos); if(p===null) return V([],null); const lim=u.door==="updown"?30:25; const v=p<=lim?"ok":"ng"; return V([`接点が開いた位置 ${p}mm（${lim}mm 以内）：<b class="${v}">${v==="ok"?"適合":"要是正"}</b>`],v); }
-},
-{ id:"plate", no:"(十)", t:"転落防止板の確認（MPR-116・片開き戸）", ref:"6-1-17",
-  applies:u=> cat(u.model)!=="mpr116" ? "MPR-116A/B/C のみ" : u.single ? true : "片開き戸のみ（号機タブで設定）",
-  body:u=>{ const sp=spec116(u); return okng("pl_look","過度の変形なし")+okng("pl_mount","取付部に緩みなし（テストハンマー打検・緩み確認マーク等）")+inp("pl_len","かご出入口端から転落防止板側端までの水平長さ [mm]")+`<div class="info">基準（6-1-18）：${sp?esc(sp[5]):"号機タブで諸元適用番号を選択"}</div>`; },
-  calc:u=>{ const sp=spec116(u); const L=num(u.rec.v.pl_len); let lines=[],vs=[]; const o=allOk(["pl_look","pl_mount"]); if(o) vs.push(o);
-    if(sp && sp[5]==="測定不要") lines.push("この諸元は長さの測定不要");
-    else if(L!==null){ const v=L>=240?"ok":"ng"; vs.push(v); lines.push(`水平長さ ${L}mm（240mm 以上）：<b class="${v}">${v==="ok"?"適合":"要是正"}</b>`); }
-    return V(lines, vs.includes("ng")?"ng":(o==="ok"&&(L!==null||(sp&&sp[5]==="測定不要")))?"ok":null); }
-},
-/* ---------- MPS-211 ロープブレーキ ---------- */
-{ id:"sfp1", no:"(二)", t:"安全制御プログラム（SFP1基板）の確認", ref:"6-1-12-3",
-  applies:u=> cat(u.model)==="mps211" ? true : "MPS-211A/B/C/E のみ",
-  body:u=>{
-    let h=`<div class="grid2">${inp("sfp_type","UCMP制御盤のSFP1基板の型式",{type:"text"})}<label class="f"><span>付表B欄（指定型式）</span><input type="text" disabled value="${esc(u.fh.B||"未入力")}"></label></div>`;
-    h+=okng("sfp_ok","SFP1基板が付表B欄の型式");
-    h+=inp("sfp_date","SFP1基板の製造年月 又は 部品交換記録（年月）",{type:"month"});
-    h+=okng("sfp_act","戸閉・制御盤電源遮断・手動切換でブレーキを開放した時、電動機と待機型ブレーキが電源から遮断され、かごが制止する","記録表(二)作動の状況（6-1-12-5の制動力確認で確認できる）");
-    return h;
-  },
-  calc:u=>{ const d=u.rec.v.sfp_date; let lines=[],av=null; if(d){ const [y,m]=d.split("-").map(Number); const [ty,tm]=(u.rec.date||today()).split("-").map(Number); const age=((ty*12+tm)-(y*12+m))/12; av=age>20?"ng":"ok"; lines.push(`使用期間 約 <b class="${av}">${f1(age)}年</b>（20年以内）`); }
-    const o=allOk(["sfp_ok","sfp_act"]); return V(lines, (o==="ng"||av==="ng")?"ng":(o==="ok"&&av==="ok")?"ok":null); }
-},
-{ id:"rbspd", no:"(三)", t:"速度監視装置の確認", ref:"6-1-12-4",
-  applies:u=> cat(u.model)==="mps211" ? true : "MPS-211A/B/C/E のみ",
-  body:u=> proc("rbSpeed",u)+sel("sp_mode","運転",[["auto","自動運転"],["man","手動運転"]])+`<div class="grid3">${inp("sp_tach","回転計の速度 [m/min]")}${inp("sp_mst","7SEG MST [m/min]")}${inp("sp_slv","7SEG SLV [m/min]")}</div>`,
-  calc:u=>{ const t=num(u.rec.v.sp_tach), a=num(u.rec.v.sp_mst), b=num(u.rec.v.sp_slv); if(t===null||(a===null&&b===null)) return V([],null);
-    let lines=[],vs=[]; [["MST",a],["SLV",b]].forEach(([n,x])=>{ if(x===null) return; const e=x-t; const v=Math.abs(e)<=0.8?"ok":"ng"; vs.push(v); lines.push(`${n}：誤差 ${e>=0?"+":""}${f1(e)}m/min（±0.8以内）：<b class="${v}">${v==="ok"?"適合":"要是正"}</b>`); });
-    return V(lines, vs.includes("ng")?"ng":vs.length===2?"ok":null); }
-},
-{ id:"rbody", no:"(四)", t:"待機型ブレーキ（ロープブレーキ本体）", ref:"6-1-12-1",
-  applies:u=> cat(u.model)==="mps211" ? true : "MPS-211A/B/C/E のみ",
-  body:u=>{
-    let h=`<div class="warn">検査は (A)→(B)→(C)→(D) の順。作業前に電源を遮断し、ロープブレーキが制動状態（主ロープをつかんでいる）であることを確認。</div>`;
-    h+=proc("rbOpen",u)+proc("rbClose",u);
-    h+=`<h3>(A) ギヤ・カム部の潤滑油</h3>`+proc("rbLube",u)+okng("rb_lube","ギヤ・カム部の潤滑油が枯渇していない（全てに塗布した）");
-    h+=`<h3>(B) パッドの厚さ</h3><p class="small muted">主ロープを掴んだ状態でパッド（溝無・溝付）間の寸法を測る。</p>`;
-    h+=`<div class="grid2">${sel("rb_rope","主ロープ径",[["10","φ10mm（基準 6.0mm）"],["12","φ12mm（基準 7.5mm）"],["14","φ14mm（基準 9.0mm）"],["16","φ16mm（基準 10.5mm）"]])}${inp("rb_pad","パッド間寸法 [mm]")}</div>`;
-    h+=`<h3>(C) 作動状況・擦れ</h3>`+proc("rbRun",u);
-    h+=okng("rb_link","開放作動時、リンク部と本体プレートが接触しない（せり音なし）");
-    h+=okng("rb_slide","スライドプレート（スライドピン）とガイドピンが接触しない");
-    h+=okng("rb_gear","ギヤ駆動部が空回りせず、噛み合いが完全（異音・歯車の傾きなし）");
-    h+=okng("rb_rub","手動走行時、主ロープとパッドが擦っていない");
-    h+=`<h3>(D) ボルトの緩み</h3>`+proc("rbBolt",u)+okng("rb_bolt","取付台-取付脚・取付台-巻上機台のボルトの合いマークがずれていない");
-    return h;
-  },
-  calc:u=>{ const p=num(u.rec.v.rb_pad); const r=u.rec.v.rb_rope||"10"; let lines=[],vs=[];
-    if(p!==null){ const lim=ROPE_PAD[r]; const v=p>=lim?"ok":"ng"; vs.push(v); lines.push(`パッド間 ${p}mm（φ${r} 交換基準 ${lim}mm 以上）：<b class="${v}">${v==="ok"?"適合":"要是正"}</b>`); }
-    const o=allOk(["rb_lube","rb_link","rb_slide","rb_gear","rb_rub","rb_bolt"]); if(o) vs.push(o);
-    return V(lines, vs.includes("ng")?"ng":(o==="ok"&&p!==null)?"ok":null); }
-},
-{ id:"rbsense", no:"(五)", t:"ブレーキパッドの動作感知装置", ref:"6-1-12-2",
-  applies:u=> cat(u.model)==="mps211" ? true : "MPS-211A/B/C/E のみ",
-  body:u=> proc("rbSense",u)+okng("rs_ok","開放作動完了（20〜30秒後に停止）時、パッドと主ロープが接触していない（おおよそ水平）"),
-  calc:u=> V([], allOk(["rs_ok"]))
-},
-{ id:"rbbrk", no:"(六)", t:"待機型ブレーキ・特定距離感知装置（制動力）", ref:"6-1-12-5",
-  applies:u=> cat(u.model)==="mps211" ? true : "MPS-211A/B/C/E のみ",
-  body:u=>{
-    let h=`<p class="muted">無負荷のかごを最下階に置き検査モードにする。巻上機ブレーキの手動開放で上昇させ、85mm走行又は16m/min超過で急停止。UCMP制御盤の7SEG（MST,SLV）に表示される「D」制動距離（戸開走行を検出するまでの空走距離は含まない）を読む。</p>`;
-    h+=proc("rbBrake",u);
-    for(let i=1;i<=3;i++) h+=`<div class="grid2">${inp("rbd_m"+i,`${i}回目 MST「D」 [mm]`)}${inp("rbd_s"+i,`${i}回目 SLV「D」 [mm]`)}</div>`;
-    h+=okng("rbd_hold","UCB再投入でロープブレーキが開放されない（かご制止）");
-    h+=`<div class="info">制動距離基準値・許容増加量はUCMP制御盤ふた裏の設定銘板に記載（付表D・E欄）。判定：①3回平均 ≦ 基準値 ②1年前からの増加量が「許容増加量以下」又は「（基準値−3回平均）以下」の少なくとも一方。</div>`;
-    h+=fhNote(u,["D","E"]);
-    return h;
-  },
-  calc:u=>{
-    const ds=[1,2,3].map(i=>{ const a=num(u.rec.v["rbd_m"+i]), b=num(u.rec.v["rbd_s"+i]); if(a===null&&b===null) return null; return Math.max(a??-Infinity,b??-Infinity); });
-    const a=avg(ds); const D=fh(u,"D"), E=fh(u,"E"), pv=num(u.prev.rb); let lines=[],vs=[];
-    if(a!==null){
-      lines.push(`各回（MST/SLVの大きい方）：${ds.map(x=>x===null?"—":x+"mm").join(" / ")} → <b>平均 ${f1(a)}mm</b>`);
-      if(D!==null){ const v=a<=D?"ok":"ng"; vs.push(v); lines.push(`基準値 ${D}mm 以下：<b class="${v}">${v==="ok"?"適合":"要是正"}</b>`); }
-      if(D!==null&&E!==null&&pv!==null){ const inc=a-pv; const c1=inc<=E, c2=inc<=(D-a); const v=(c1||c2)?"ok":"ng"; vs.push(v); lines.push(`増加量 ${inc>=0?"+":""}${f1(inc)}mm：許容増加量 ${E}mm 以下 ${c1?"○":"×"}／(基準値−平均)=${f1(D-a)}mm 以下 ${c2?"○":"×"} → <b class="${v}">${v==="ok"?"適合":"要是正"}</b>`); }
-      else if(pv===null) lines.push("前回値が未入力のため増加量は未判定");
-    }
-    const h=u.rec.v.rbd_hold; if(h) vs.push(h);
-    if(!lines.length && !h) return V([],null);
-    return V(lines, vs.includes("ng")?"ng":(vs.length>=3&&h==="ok")?"ok":null);
-  }
-},
-/* ---------- MPS-311A 調速機 ---------- */
-{ id:"gov", no:"(五)", t:"調速機の確認（MPS-311A）", ref:"6-1-13",
-  applies:u=> cat(u.model)==="mps311" ? true : "MPS-311A のみ",
-  body:u=> proc("gov13",u)+`<div class="grid2">${inp("gv_1","ピンとカムの係り代 1 [mm]")}${inp("gv_2","ピンとカムの係り代 2 [mm]")}</div>`+okng("gv_sol","ソレノイド点検スイッチでソレノイドを作動させ、円滑に作動する"),
-  calc:u=>{ const a=num(u.rec.v.gv_1), b=num(u.rec.v.gv_2); let lines=[],vs=[];
-    [a,b].forEach((x,i)=>{ if(x===null) return; const v=x>2?"ok":"ng"; vs.push(v); lines.push(`係り代${i+1}：${x}mm（2mmを超える）：<b class="${v}">${v==="ok"?"適合":"要是正"}</b>`); });
-    const o=u.rec.v.gv_sol; if(o) vs.push(o); return V(lines, vs.includes("ng")?"ng":vs.length===3?"ok":null); }
-},
-{ id:"safety", no:"(六)", t:"調速機・非常止め装置の確認（MPS-311A）", ref:"6-1-14",
-  applies:u=> cat(u.model)==="mps311" ? true : "MPS-311A のみ",
-  body:u=> `<p class="muted">UCMP定期検査モード（調速機ソレノイドへの電流を遮断したまま走行できる。手動・下方走行のみ）又はブレーキ開放で無負荷のかごを下降させ、調速機が作動し非常止めでかごが制止することを確認する。</p>`+proc("govA",u)+proc("govB",u)+proc("govReset",u)+okng("sf_ok","調速機が作動し、非常止め装置でかごが制止した"),
-  calc:u=> V([], allOk(["sf_ok"]))
+  return out;
 }
-];
-function timeRows(u, pr){
-  const m=norm(u.model); const r=[];
-  if(pr==="A"){ r.push({k:"c5",lb:"#5 コンタクタ",br:false},{k:"cLB",lb:"#LB(#5B) コンタクタ",br:false}); if(u.meld) r.push({k:"cM5",lb:"#M5/#M5*A コンタクタ（MELD）",br:false}); r.push({k:"b1",lb:"ブレーキ1",br:true},{k:"b2",lb:"ブレーキ2",br:true}); }
-  else if(pr==="B"){ r.push({k:"cLB",lb:"#LB コンタクタ",br:false},{k:"b1",lb:"ブレーキ1",br:true},{k:"b2",lb:"ブレーキ2",br:true}); if(m==="MPR-022G") r.push({k:"b3",lb:"ブレーキ3",br:true},{k:"b4",lb:"ブレーキ4",br:true}); }
-  return r;
+function mps211(r, add){
+  add("(三)","速度監視装置の確認","6-1-12-4",`<p>回転計で測った速度と、UCMP制御盤SFP1基板の7SEG（MST・SLV）の速度が<b>±0.8m/min以内</b>で一致すること。自動運転・手動運転のどちらか一方で可。</p>`+proc("rbSpeed",true));
+  add("(四)","待機型ブレーキ（ロープブレーキ本体）","6-1-12-1",
+    `<div class="warn">(A)→(B)→(C)→(D) の順に行う。作業前に電源を遮断し、ロープブレーキが制動状態（主ロープをつかんでいる）ことを確認。</div>`+
+    proc("rbOpen")+proc("rbClose")+
+    `<h3>(A) ギヤ・カム部の潤滑油</h3><p>枯渇の判定は難しいので、定期点検時に必ず塗布し、検査表は「良」。</p>`+proc("rbLube")+
+    `<h3>(B) パッドの厚さ</h3><p>主ロープを掴んだ状態でパッド（溝無・溝付）間の寸法を測り、交換基準値以上であること。</p><table class="t"><tr><th>主ロープ径</th><td>φ10</td><td>φ12</td><td>φ14</td><td>φ16</td></tr><tr><th>パッド間 交換基準値</th><td>6.0mm</td><td>7.5mm</td><td>9.0mm</td><td>10.5mm</td></tr></table>`+
+    `<h3>(C) 作動状況・擦れ</h3><p>開放作動時に、リンク部と本体プレートの接触・スライドプレートとガイドピンの接触・ギヤの空回り・噛み合い不完全が無いこと。手動走行で主ロープとパッドが擦っていないこと。</p>`+proc("rbRun")+
+    `<h3>(D) ボルトの緩み</h3><p>取付台-取付脚・取付台-巻上機台のボルトの合いマークがずれていないこと。</p>`+proc("rbBolt"));
+  add("(五)","ブレーキパッドの動作感知装置","6-1-12-2",`<p>UCBだけ入れてロープブレーキが開放し、20〜30秒後に止まった時（＝接点開）に、パッドと主ロープが接触していないこと（おおよそ水平）。</p>`+proc("rbSense",true));
+  add("(六)","待機型ブレーキ・特定距離感知装置（制動力）","6-1-12-5 / 付表D・E欄",
+    kv([["判定基準（D・E欄）",crit(r,"D")]])+
+    `<p>最下階・無負荷・検査モード（SFP1 MON=9）で、巻上機ブレーキを手動で一息に開放 → 85mm走行か16m/min超でロープブレーキが制動。7SEG（MST・SLV）の「<b>D</b>」の後の数値（大きい方）が制動距離。3回平均。</p>`+
+    `<div class="info">判定：①3回平均 ≦ 制動距離基準値 ②1年前からの増加量が「許容増加量以下」又は「（基準値 − 3回平均）以下」の少なくとも一方。基準値・許容増加量はUCMP制御盤ふた裏の設定銘板に書いてある。</div>`+
+    proc("rbBrake",true)+refs(r,["D"]), "D E");
 }
-function itemState(u, it){
-  const a = it.applies(u);
-  const ov = u.over[it.id];
-  const on = ov==="on" ? true : ov==="off" ? false : a===true;
-  return {on, reason: a===true? "" : a, ov};
+function mps311(add){
+  add("(五)","調速機の確認","6-1-13",`<ul><li>ソレノイドコイルへの電流遮断時、振子のピン（2か所）とカムの係り代が<b>2mmを超える</b>こと（どちらかが2mm以下で要是正）</li><li>かご上のソレノイド点検スイッチで調速機ソレノイドが円滑に作動すること</li></ul>`+proc("gov13",true));
+  add("(六)","調速機・非常止め装置の確認","6-1-14",`<p>UCMP定期検査モード（又はブレーキ開放）で無負荷のかごを下降させ、調速機が作動し非常止めでかごが制止すること。(A)か(B)のどちらか一方。</p>`+proc("govA",true)+proc("govB")+proc("govReset"));
 }
 
 /* ===================== 画面 ===================== */
-const $main = document.getElementById("main");
+const $main=document.getElementById("main");
+const GROUPS=[["MPR-001〜007（機械室なし系）",/^MPR-00/],["MPR-011 / 012",/^MPR-01[12]/],["MPR-021〜023",/^MPR-02/],["MPR-101",/^MPR-10/],["MPR-111 / 112 / 114",/^MPR-11[124]/],["MPR-113 / 115",/^MPR-11[35]/],["MPR-116（斜行）",/^MPR-116/],["MPS",/^MPS/]];
 function render(){
-  document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("on", b.dataset.tab===S.tab));
-  const u=cu();
-  document.getElementById("hdrUnit").textContent = u ? `${u.site?u.site+" ":""}${u.name||"(名称なし)"}　${u.model||"型名未入力"}` : "号機を登録してください";
-  ({unit:renderUnit, insp:renderInsp, proc:renderProc, rec:renderRec})[S.tab]();
-  renderSum();
+  document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("on",b.dataset.tab===S.tab));
+  ({how:renderHow, proc:renderProcTab, fuhyo:renderFuhyo})[S.tab]();
 }
-function renderSum(){
-  const u=cu(); const el=document.getElementById("sumbar");
-  if(!u || S.tab!=="insp"){ el.style.display="none"; return; }
-  el.style.display="flex";
-  let ok=0,ng=0,pd=0; ITEMS.forEach(it=>{ const st=itemState(u,it); if(!st.on) return; const r=it.calc(u); if(r.verdict==="ok") ok++; else if(r.verdict==="ng") ng++; else pd++; });
-  el.innerHTML = `<span class="badge b-ok">適合 ${ok}</span><span class="badge b-ng">要是正 ${ng}</span><span class="badge b-pd">未完了 ${pd}</span>`;
-}
-
-/* ---------- 号機タブ ---------- */
-function renderUnit(){
-  const u=cu();
-  let h=`<div class="card"><h2>号機一覧</h2><div class="unitlist">`;
-  if(!S.units.length) h+=`<p class="muted">まだ登録がありません。「号機を追加」から始めます。</p>`;
-  S.units.forEach(x=>{ h+=`<div class="u ${x.id===S.cur?"cur":""}"><div class="nm">${esc(x.site)} ${esc(x.name||"(名称なし)")}<br><span class="small muted">${esc(x.model||"型名未入力")}</span></div><button class="b sm" data-pick="${x.id}">選ぶ</button></div>`; });
-  h+=`</div><div class="row" style="margin-top:10px"><button class="b p" id="addUnit">＋ 号機を追加</button></div></div>`;
-  if(u){
-    const c=cat(u.model);
-    h+=`<div class="card"><h2>号機の情報</h2>
-      <div class="grid2"><label class="f"><span>物件名</span><input type="text" data-u="site" value="${esc(u.site)}"></label>
-      <label class="f"><span>号機名</span><input type="text" data-u="name" value="${esc(u.name)}" placeholder="例 1号機"></label></div>
-      ${modelPicker(u)}
-      <div id="catInfo">${catInfo(u)}</div>
-      <div class="grid2"><label class="f"><span>大臣認定番号</span><input type="text" data-u="cert" value="${esc(u.cert)}"></label>
-      <label class="f"><span>巻上機型式（巻上機銘板）</span><input type="text" data-u="hoist" value="${esc(u.hoist)}"></label></div>
-      <div class="grid2"><label class="f"><span>${c==="mps211"?"SFP1":"P1"}基板の型式</span><input type="text" data-u="board" value="${esc(u.board)}"></label>
-      <label class="f"><span>基板の製造年月</span><input type="month" data-u="boardDate" value="${esc(u.boardDate)}"></label></div>
-      <h3>仕様</h3>
-      <label class="f"><span>戸の種類</span><select data-u="door"><option value="side" ${u.door==="side"?"selected":""}>横引き戸</option><option value="up" ${u.door==="up"?"selected":""}>上げ戸</option><option value="updown" ${u.door==="updown"?"selected":""}>上下戸</option></select></label>
-      <label class="chk"><input type="checkbox" data-u="single" ${u.single?"checked":""}> 片開き戸（MPR-116の転落防止板）</label>
-      <label class="chk"><input type="checkbox" data-u="fork" ${u.fork?"checked":""}> フォークリフト等を使用する</label>
-      <label class="chk"><input type="checkbox" data-u="relevel" ${u.relevel?"checked":""}> リレベル仕様あり</label>
-      <label class="chk"><input type="checkbox" data-u="meld" ${u.meld?"checked":""}> 停電時自動着床装置（MELD）あり</label>
-      ${c==="mpr116"?`<label class="f"><span>諸元適用番号（6-1-18 / 既設オーダー）</span><select data-u="spec"><option value="">選んでください</option>${SPEC116[norm(u.model)].map(r=>`<option value="${r[0]}" ${String(u.spec)===String(r[0])?"selected":""}>${r[0]}：${r[7]}（${r[1]}m/min・${r[2]}kg・${r[4]}°）</option>`).join("")}</select></label>`:""}
-    </div>`;
-    h+=`<div class="card"><h2>付表の値（メーカーHPの「戸開走行保護装置の検査【付表】」）</h2>
-      <p class="small muted">このアプリには付表の数値が入っていません。号機の型名の行（A欄）の値を入れてください。分からない欄は空でかまいません（その判定だけ出ません）。</p>
-      <label class="f"><span>B欄 基板型式（P1 / SFP1）</span><input type="text" data-fh="B" value="${esc(u.fh.B||"")}"></label>
-      <div class="grid2">${fhIn(u,"D","D欄 制動距離 判定基準 [mm]")}${fhIn(u,"E","E欄 制動距離 変化量（増加）[mm]")}</div>
-      ${c!=="mps211"&&c!=="mps311"?`<div class="grid2">${fhIn(u,"G","G欄 エプロン長さ [mm]")}<span></span></div>
-      <div class="grid2">${fhIn(u,"I","I欄 ブレーキトルク 判定基準")}${fhIn(u,"J","J欄 ブレーキトルク 変化量（減少）")}</div>
-      <div class="grid2">${fhIn(u,"L","L欄 ブレーキ作動時間 [ms]")}${fhIn(u,"M","M欄 ブレーキ作動時間 変化量 [ms]")}</div>
-      <div class="grid2">${fhIn(u,"O","O欄 コンタクタ作動時間 [ms]")}${fhIn(u,"Q","Q欄 コンタクタ作動時間 変化量 [ms]（斜線なら空）")}</div>`:""}
-    </div>`;
-    h+=`<div class="card"><h2>前回の測定値（1年前又は据付時）</h2><p class="small muted">製品に記録された数値か、管理者が保管する記録表から。記録タブの「今回の値を前回値にする」で自動で入ります。</p>`;
-    if(c==="mps211") h+=`<div class="grid2">${pvIn(u,"rb","ロープブレーキ制動距離 [mm]")}</div>`;
-    else if(c!=="mps311"){
-      h+=`<div class="grid2">${pvIn(u,"brk","制動距離 [mm]")}<span></span>${pvIn(u,"trq1","ブレーキ1 トルク")}${pvIn(u,"trq2","ブレーキ2 トルク")}</div>`;
-      if(timeGroup(u.model)||u.over.time==="on"){ h+=`<div class="grid2">${timeRows(u,prTime(u)).map(r=>pvIn(u,"tm_"+r.k,r.lb+" 作動時間 [ms]")).join("")}</div>`; }
-    } else h+=`<p class="muted">MPS-311A は前回値を使う判定がありません。</p>`;
-    h+=`</div><div class="card"><button class="b d" id="delUnit">この号機を削除</button></div>`;
-  }
-  $main.innerHTML=h;
-}
-function modelPicker(u){
-  const m=norm(u.model); const known=KNOWN_MODELS.includes(m); const other=u.modelOther || (m && !known);
-  const fam=[["MPR-011 / 012","^MPR-01"],["MPR-021 / 022 / 023","^MPR-02"],["MPR-111 / 112","^MPR-11[12]"],["MPR-114 / 115","^MPR-11[45]"],["MPR-116（斜行）","^MPR-116"],["MPS（ロープブレーキ・調速機）","^MPS"]];
+function picker(){
   let h=`<label class="f"><span>戸開走行保護装置 型名（制御盤の表示）</span><select id="modelSel"><option value="">選んでください</option>`;
-  fam.forEach(([g,re])=>{ h+=`<optgroup label="${g}">`+KNOWN_MODELS.filter(x=>new RegExp(re).test(x)).map(x=>`<option value="${x}" ${x===m&&!other?"selected":""}>${x}</option>`).join("")+`</optgroup>`; });
-  h+=`<option value="__other" ${other?"selected":""}>その他（手入力）</option></select></label>`;
-  if(other) h+=`<label class="f"><span>型名を入力</span><input type="text" data-u="model" value="${esc(u.model)}" placeholder="例 MPR-022AC" autocapitalize="characters"></label>`;
-  if(cat(u.model)) h+=`<button class="b p" id="goInsp" style="width:100%;margin:4px 0 8px">この型名で検査を始める（手順を見る）→</button>`;
+  GROUPS.forEach(([g,re])=>{ h+=`<optgroup label="${g}">`+FH.filter(r=>re.test(r.A)).map(r=>r.A).sort().map(x=>`<option ${x===S.model?"selected":""}>${x}</option>`).join("")+`</optgroup>`; });
+  h+=`</select></label>`;
+  const m=S.model; if(!m) return h;
+  h+=`<div class="grid2"><label class="f"><span>戸の種類</span><select data-s="door"><option value="side" ${S.door==="side"?"selected":""}>横引き戸</option><option value="up" ${S.door==="up"?"selected":""}>上げ戸</option><option value="updown" ${S.door==="updown"?"selected":""}>上下戸</option></select></label><div></div></div>
+  <div class="row small"><label class="chk"><input type="checkbox" data-s="fork" ${S.fork?"checked":""}>フォークリフト等</label>`+
+  (NO_SDD.includes(m)?`<label class="chk"><input type="checkbox" data-s="relevel" ${S.relevel?"checked":""}>リレベル仕様あり</label>`:"")+
+  (FHMAP[m].K==="ア"||FHMAP[m].N==="ア"?`<label class="chk"><input type="checkbox" data-s="meld" ${S.meld?"checked":""}>MELD（停電時自動着床）あり</label>`:"")+
+  (series(m)==="116"?`<label class="chk"><input type="checkbox" data-s="single" ${S.single?"checked":""}>片開き戸</label>`:"")+`</div>`;
+  if(series(m)==="116") h+=`<label class="f"><span>諸元適用番号（6-1-18 / 既設オーダー）</span><select data-s="spec"><option value="">選んでください</option>${SPEC116[m].map(x=>`<option value="${x[0]}" ${String(S.spec)===String(x[0])?"selected":""}>${x[0]}：${x[7]}（${x[1]}m/min・${x[2]}kg・${x[4]}°）</option>`).join("")}</select></label>`;
   return h;
 }
-function fhIn(u,k,l){ return `<label class="f"><span>${l}</span><input type="number" inputmode="decimal" step="any" data-fh="${k}" value="${esc(u.fh[k]??"")}"></label>`; }
-function pvIn(u,k,l){ return `<label class="f"><span>${l}</span><input type="number" inputmode="decimal" step="any" data-pv="${k}" value="${esc(u.prev[k]??"")}"></label>`; }
-function catInfo(u){
-  const c=cat(u.model), m=norm(u.model);
-  if(!m) return "";
-  if(!c) return `<div class="warn">型名の形式が見慣れないものです（MPR-/MPS- で始まる型名を入力）。</div>`;
-  if(!KNOWN_MODELS.includes(m)) return `<div class="warn">${esc(m)} はこの冊子に名前の出てこない型名です。付表で検査項目を確認し、検査タブで項目を手動で対象/対象外にしてください。</div>`;
-  const t=[];
-  if(c==="mps211") t.push("ロープブレーキ（待機型ブレーキ）式。巻上機ブレーキ確認は不要で、6-1-12 の検査を行う。");
-  if(c==="mps311") t.push("調速機・非常止め式。巻上機ブレーキ確認・ブレーキ動作感知・特定距離・エプロン・インターロック外しの作動状況は不要。6-1-13・6-1-14 を行う。");
-  if(c==="mpr116") t.push("斜行エレベーター。制動距離は 150×sinθ で換算。エプロン・転落防止板は 6-1-18 の諸元で判定。");
-  if(zoneMM(u)===160) t.push("ドアゾーンは床前 160mm（MPR-011形・MPR-023形）。");
-  const g=trqGroup(m); if(g) t.push("ブレーキトルク：手順"+({AB:"ア/イ（%表示）",CD:"ウ/エ（減速度）",E:"オ（電動機印加トルク）"}[g]));
-  const tg=timeGroup(m); if(tg) t.push("ブレーキ・コンタクタ作動時間：手順"+(tg==="A"?"ア":"イ"));
-  if(m==="MPR-022E"||m==="MPR-022G") t.push("ブレーキ4個（ブレーキ1→1,3／2→2,4）。");
-  if(NO_SDD.includes(m)) t.push("リレベル仕様が無ければ特定距離感知装置なし。");
-  if(/^MPR-012(A|B|J)/.test(m)) t.push("#LBコンタクタ交換時の銘板・報告に注意（(一)を参照）。");
-  return `<div class="info">${t.join("<br>")}</div>`;
+function rowTable(r){
+  const v=(c,w)=> r[c]? (c==="E"&&r[c]==="ROPE"?"1:1ローピング⇒15mm以下／2:1⇒20mm以下":(REF[r[c]]?`<a href="#" data-jump="${esc(r[c])}">${esc(r[c])}</a>`:esc(r[c]==="116"?"6-1-18":r[c]))) : `<span class="muted">／</span>`;
+  const p=(c)=> r[c]? "手順"+esc(r[c]).replace("/","・") : `<span class="muted">／</span>`;
+  return `<table class="t fh"><tr><th>A 巻上機</th><td colspan="3">${esc(r.hoist)}</td></tr><tr><th>B 基板</th><td colspan="3">${esc(r.B||"")}</td></tr>
+  <tr><th>C 制動力</th><td>${p("C")}</td><th>D / E</th><td>${v("D")} / ${v("E")}</td></tr>
+  <tr><th>H トルク</th><td>${p("H")}</td><th>I / J</th><td>${v("I")} / ${v("J")}</td></tr>
+  <tr><th>K ブレーキ時間</th><td>${p("K")}</td><th>L / M</th><td>${v("L")} / ${v("M")}</td></tr>
+  <tr><th>N コンタクタ時間</th><td>${p("N")}</td><th>O / Q</th><td>${v("O")} / ${v("Q")}</td></tr>
+  <tr><th>F 着床センサー</th><td>${p("F")}</td><th>G エプロン</th><td>${v("G")}</td></tr>
+  <tr><th>P 油の流出</th><td colspan="3">${v("P")}</td></tr></table><p class="small muted">／ は付表で斜線（その型名では対象外）。</p>`;
 }
-
-/* ---------- 検査タブ ---------- */
-function renderInsp(){
-  const u=cu();
-  if(!u){ $main.innerHTML=`<div class="card"><p>先に「号機」タブで号機を登録してください。</p></div>`; return; }
-  if(!cat(u.model)){ $main.innerHTML=`<div class="card"><p>「号機」タブで戸開走行保護装置の型名を入力してください。</p></div>`; return; }
-  let h=`<div class="card"><div class="grid2"><label class="f"><span>検査日</span><input type="date" data-r="date" value="${esc(u.rec.date)}"></label><label class="f"><span>検査者氏名</span><input type="text" data-r="inspector" value="${esc(u.rec.inspector)}"></label></div>
-    <div class="info small">検査前に必ずメーカーHPで最新の定期検査情報と付表を確認してください。昇降機の定期検査は昇降機等検査員の資格者が行います。このアプリは手順と判定の整理用で、原本の記載が優先です。</div></div>`;
-  const on=[], off=[];
-  ITEMS.forEach(it=>{ const st=itemState(u,it); (st.on?on:off).push([it,st]); });
-  on.forEach(([it,st])=>{ h+=itemHTML(u,it,st); });
-  if(off.length){ h+=`<h3 style="margin:18px 4px 8px;color:var(--sub);font-size:13px">対象外の項目（${off.length}）</h3>`; off.forEach(([it,st])=>{ h+=itemHTML(u,it,st); }); }
+function renderHow(){
+  let h=`<div class="card">${picker()}</div>`;
+  const r=FHMAP[S.model];
+  if(!r){ h+=`<div class="card muted">制御盤に表示された型名を選ぶと、付表のその行の値と、検査のやり方を順に表示します。</div>`; $main.innerHTML=h; return; }
+  h+=`<div class="card"><h2>付表の行：${esc(r.A)}</h2>${rowTable(r)}</div>`;
+  const list=steps(r);
+  h+=`<div class="card small"><b>検査する項目（${list.length}）</b><ol class="toc">${list.map((x,i)=>`<li><a href="#it${i}">${x.no} ${x.t}</a></li>`).join("")}</ol></div>`;
+  list.forEach((x,i)=>{ h+=`<details class="item" id="it${i}" ${S.open&&S.open[S.model+i]?"open":""} data-i="${i}"><summary><span class="no">${x.no}</span><span class="tt">${x.t}<br><span class="ref">${x.ref}</span></span><span class="chev">▾</span></summary><div class="bd">${x.body}</div></details>`; });
+  h+=`<div class="info small">検査前にメーカーHPで最新の定期検査情報と付表を確認してください。このアプリは「昇降機の検査基準及び注意事項（機械室あり）2026-02-05版」と付表（2026-02-05版／別紙28・表29は2026-04-01版）をまとめたもので、原本が優先です。</div>`;
   $main.innerHTML=h;
 }
-function itemHTML(u,it,st){
-  const r = st.on ? it.calc(u) : {verdict:null,lines:[]};
-  const badge = !st.on? `<span class="badge b-na">対象外</span>` : r.verdict==="ok"?`<span class="badge b-ok">適合</span>`: r.verdict==="ng"?`<span class="badge b-ng">要是正</span>`:`<span class="badge b-pd">未完了</span>`;
-  const open = S.open && S.open[it.id];
-  let h=`<details class="item ${st.on?"":"na"}" data-item="${it.id}" ${open?"open":""}><summary><span class="no">${it.no}</span><span class="tt">${it.t}<br><span class="ref">${it.ref}</span></span><span data-badge="${it.id}">${badge}</span></summary><div class="bd">`;
-  if(!st.on){
-    h+=`<p class="muted small">${esc(st.reason||"手動で対象外にしています")}</p><button class="b sm" data-over="${it.id}" data-val="on">対象にする</button>`;
-  } else {
-    h+=it.body(u);
-    h+=`<div class="res ${r.verdict||""}" data-res="${it.id}">${resHTML(r)}</div>`;
-    h+=`<div class="row" style="margin-top:8px"><button class="b sm" data-over="${it.id}" data-val="off">対象外にする</button>${st.ov?`<button class="b sm" data-over="${it.id}" data-val="">自動に戻す</button>`:""}</div>`;
-  }
-  return h+`</div></details>`;
-}
-function resHTML(r){
-  const head = r.verdict==="ok"?`<b class="ok">判定：適合（指摘なし）</b>`: r.verdict==="ng"?`<b class="ng">判定：要是正</b>`:`<span class="muted">入力・確認が終わると判定が出ます</span>`;
-  return head + (r.lines.length? "<br>"+r.lines.join("<br>") : "");
-}
-function refreshInsp(){
-  const u=cu(); if(!u) return;
-  ITEMS.forEach(it=>{
-    const st=itemState(u,it); if(!st.on) return;
-    const r=it.calc(u);
-    const res=$main.querySelector(`[data-res="${it.id}"]`); if(res){ res.className="res "+(r.verdict||""); res.innerHTML=resHTML(r); }
-    const bd=$main.querySelector(`[data-badge="${it.id}"]`); if(bd) bd.innerHTML = r.verdict==="ok"?`<span class="badge b-ok">適合</span>`: r.verdict==="ng"?`<span class="badge b-ng">要是正</span>`:`<span class="badge b-pd">未完了</span>`;
-  });
-  renderSum();
-}
-
-/* ---------- 手順書タブ ---------- */
-const PROC_GROUPS = [
- ["制動力（トラクション）・制動距離",["brkA","brkB"]],
- ["ブレーキトルク",["trqA","trqB","trqC","trqD","trqE"]],
- ["ブレーキ・コンタクタ作動時間",["timeA","timeM","timeB"]],
- ["特定距離感知装置（表示モード）",["dispA","dispB","dispC"]],
- ["制御基板",["interlock"]],
- ["ロープブレーキ（MPS-211A,B,C,E）",["rbOpen","rbClose","rbLube","rbRun","rbBolt","rbSense","rbSpeed","rbBrake"]],
- ["調速機・非常止め（MPS-311A）",["gov13","govA","govB","govReset"]]
-];
-function renderProc(){
-  const q=(S.q||"").trim();
-  let h=`<div class="search"><input type="text" id="pq" placeholder="検索（例：SET1、MON0、7SEG、ロープブレーキ）" value="${esc(q)}"></div>`;
-  h+=`<div class="card"><h2>早見表：型名ごとの検査項目</h2>
-  <table class="t"><tr><th>型名</th><th>特記</th></tr>
-  <tr><td>MPR 一般</td><td>型名・認定番号／制御基板(P1)／特定距離(有る場合)／制動距離(付表C欄の手順)／油排出場所／ブレーキ動作感知／かご・乗場戸SW／エプロン(G欄)。ブレーキトルク・作動時間は付表H・K・N欄で要否。</td></tr>
-  <tr><td>MPR-011DA/KA/H2A</td><td>ドアゾーン160mm。ブレーキトルク手順オ。作動時間手順ア（#5・#LB・ブレーキ1/2、MELDは#M5）。</td></tr>
-  <tr><td>MPR-023形</td><td>ドアゾーン160mm。</td></tr>
-  <tr><td>MPR-022AC/BC/DC/E/F/G/H</td><td>ブレーキトルク手順ア/イ（%表示、記録表例 80%/20%）。022E・022Gはブレーキ4個。022G/Hは作動時間手順イ（85ms/10ms、#LB 60ms）。</td></tr>
-  <tr><td>MPR-111AE〜115EA</td><td>ブレーキトルク手順ウ/エ（中間急停止の減速度）。</td></tr>
-  <tr><td>MPR-116A/B/C</td><td>斜行。制動距離 150×sinθ。かごの戸全開感知(10/15mm)、エプロン垂直・水平、転落防止板(片開き)を 6-1-18 で判定。</td></tr>
-  <tr><td>MPR-012A/B/J</td><td>#LB を SD-N21→SD-T21 に交換すると型名・認定番号が変わる（AB/BB/JA）。銘板変更・火花消去器・報告書備考欄。</td></tr>
-  <tr><td>MPS-211A/B/C/E</td><td>ロープブレーキ式。6-1-12（本体A〜D、パッド動作感知、SFP1、速度監視±0.8m/min、制動力）。巻上機ブレーキ確認は不要。</td></tr>
-  <tr><td>MPS-311A</td><td>調速機・非常止め式。型名・P1基板・戸SW・調速機(係り代2mm超)・非常止め。巻上機ブレーキ・動作感知・特定距離・エプロン・インターロック外しは不要。</td></tr>
-  </table></div>`;
-  h+=`<div class="card"><h2>判定基準の早見</h2><table class="t">
-  <tr><th>項目</th><th>要是正になる条件</th></tr>
-  <tr><td>制動距離</td><td>付表D欄を超える／前回からの増加が付表E欄を超える<br>制動距離＝150mm（MPR-011・023は160mm）−段差、行過ぎは＋段差。3回平均。</td></tr>
-  <tr><td>ブレーキトルク</td><td>付表I欄未満／前回からの減少が付表J欄を超える</td></tr>
-  <tr><td>ブレーキ作動時間</td><td>付表L欄を超える／増加が付表M欄を超える／円滑でない・異常音・異常振動</td></tr>
-  <tr><td>コンタクタ作動時間</td><td>付表O欄を超える／増加が付表Q欄を超える（Q欄が斜線なら判定不要）</td></tr>
-  <tr><td>P1/SFP1基板</td><td>付表B欄の型式でない／使用20年超／電源OFF→ONで立ち上がらない／インターロックを外して急停止しない・ブザーが鳴らない</td></tr>
-  <tr><td>特定距離感知装置</td><td>上昇停止 0→1→2→3→4、下降停止 0→6→2→5→4 以外／着床段差が ±10mm を超える</td></tr>
-  <tr><td>かご・乗場の戸SW</td><td>全閉から25mm（上げ戸・上下戸50mm）を超えた位置で接点が閉じている</td></tr>
-  <tr><td>戸全開感知SW</td><td>上げ戸：全開から25mm、上下戸：30mmを超えた位置で接点が開いている（MPR-116：かご戸10mm・乗場戸15mm）</td></tr>
-  <tr><td>エプロン</td><td>破損・腐食・著しい変形／取付部の緩み／長さが付表G欄未満</td></tr>
-  <tr><td>ロープブレーキ パッド間</td><td>φ10:6.0／φ12:7.5／φ14:9.0／φ16:10.5mm 未満</td></tr>
-  <tr><td>速度監視装置</td><td>回転計との誤差が ±0.8m/min を超える</td></tr>
-  <tr><td>ロープブレーキ制動距離</td><td>3回平均が基準値を超える／増加量が「許容増加量」も「基準値−平均」も超える</td></tr>
-  <tr><td>調速機（MPS-311A）</td><td>ピンとカムの係り代が2mm以下／ソレノイドが円滑に作動しない</td></tr>
-  </table></div>`;
-  PROC_GROUPS.forEach(([g,ids])=>{
-    const list = ids.filter(id=> !q || JSON.stringify(P[id]).toLowerCase().includes(q.toLowerCase()));
-    if(!list.length) return;
-    h+=`<div class="card"><h2>${g}</h2>${list.map(id=>proc(id,null)).join("")}</div>`;
-  });
-  $main.innerHTML=h;
-  if(q){ $main.querySelectorAll("details.proc").forEach(d=>d.open=true); }
-}
-
-/* ---------- 記録タブ ---------- */
-function recordText(u){
-  const L=[]; const c=cat(u.model);
-  L.push("戸開走行保護装置 検査記録");
-  L.push(`検査日：${u.rec.date||""}　検査者：${u.rec.inspector||""}`);
-  L.push(`物件：${u.site||""} ${u.name||""}`);
-  L.push(`型名：${u.model||""}　大臣認定番号：${u.cert||""}${c!=="mps211"&&c!=="mps311"?"　巻上機型式："+(u.hoist||""):""}`);
-  L.push("");
-  ITEMS.forEach(it=>{
-    const st=itemState(u,it); if(!st.on) return;
-    const r=it.calc(u);
-    L.push(`${it.no} ${it.t}：${r.verdict==="ok"?"良":r.verdict==="ng"?"否（要是正）":"未完了"}`);
-    r.lines.forEach(l=>L.push("　"+l.replace(/<[^>]+>/g,"")));
-    const ngs = Object.keys(u.rec.v).filter(k=>u.rec.v[k]==="ng" && it.body && it.body(u).includes(`data-ok="${k}"`));
-    ngs.forEach(k=>{ const m=it.body(u).match(new RegExp(`<div class="q">([^<]*)(?:<small>[^<]*</small>)?</div><div class="okng" data-ok="${k}"`)); if(m) L.push("　否："+m[1]); });
-  });
-  return L.join("\n");
-}
-function renderRec(){
-  const u=cu();
-  if(!u){ $main.innerHTML=`<div class="card"><p>号機を選んでください。</p></div>`; return; }
-  let h=`<div class="card"><h2>今回の記録（${esc(u.rec.date)}）</h2><pre class="out" id="recOut">${esc(recordText(u))}</pre>
-  <div class="row noprint"><button class="b p" id="copyRec">テキストをコピー</button><button class="b" id="printRec">印刷</button></div></div>
-  <div class="card noprint"><h2>次の検査へ</h2><p class="small muted">今回の測定値（制動距離・ブレーキトルク・作動時間）を「前回の測定値」に入れ、今回の記録を履歴に残して入力を空にします。</p>
-  <button class="b p" id="carry">今回の値を前回値にして新しい検査を始める</button></div>`;
-  if(u.history.length){
-    h+=`<div class="card"><h2>履歴</h2>`+u.history.slice().reverse().map((x,i)=>`<details class="proc"><summary>${esc(x.date)}　${esc(x.inspector||"")}</summary><div class="pb"><pre class="out">${esc(x.text)}</pre></div></details>`).join("")+`</div>`;
-  }
-  h+=`<div class="card noprint"><h2>データ</h2><p class="small muted">記録はこの端末のブラウザにだけ保存されます。機種変更などの時は書き出して保存してください。</p>
-  <div class="row"><button class="b" id="exportAll">全データを書き出す（JSON）</button><label class="b" style="cursor:pointer">読み込む<input type="file" id="importAll" accept=".json,application/json" hidden></label></div></div>`;
+const PROC_GROUPS=[["制動力（C欄）",["brkA","brkB"]],["ブレーキトルク（H欄）",["trqA","trqB","trqC","trqD","trqE"]],["作動時間（K・N欄）",["timeA","timeM","timeB"]],["着床センサー表示モード（F欄）",["dispA","dispB","dispC"]],["制御基板",["interlock"]],["ロープブレーキ（MPS-211A,B,C,E）",["rbOpen","rbClose","rbLube","rbRun","rbBolt","rbSense","rbSpeed","rbBrake"]],["調速機・非常止め（MPS-311A）",["gov13","govA","govB","govReset"]]];
+function renderProcTab(){
+  const q=(S.q||"").trim().toLowerCase();
+  let h=`<div class="search"><input type="text" id="pq" placeholder="検索（例：SET1、MON0、7SEG、ロープブレーキ）" value="${esc(S.q||"")}"></div>`;
+  PROC_GROUPS.forEach(([g,ids])=>{ const l=ids.filter(id=>!q||JSON.stringify(P[id]).toLowerCase().includes(q)); if(l.length) h+=`<div class="card"><h2>${g}</h2>${l.map(id=>proc(id,!!q)).join("")}</div>`; });
   $main.innerHTML=h;
 }
-function carryOver(u){
-  const v=u.rec.v, c=cat(u.model);
-  if(c==="mps211"){ const ds=[1,2,3].map(i=>{ const a=num(v["rbd_m"+i]), b=num(v["rbd_s"+i]); return (a===null&&b===null)?null:Math.max(a??-Infinity,b??-Infinity); }); const a=avg(ds); if(a!==null) u.prev.rb=+f1(a); }
-  else if(c!=="mps311"){
-    let Z=zoneMM(u); if(c==="mpr116"){ const sp=spec116(u); if(sp) Z=150*Math.sin(sp[4]*Math.PI/180); }
-    const ds=[1,2,3].map(i=>{ const s=num(v["bk_s"+i]); return s===null?null:(v["bk_d"+i]==="over"?Z+s:Z-s); }); const a=avg(ds); if(a!==null) u.prev.brk=+f1(a);
-    const pr = prTrq(u);
-    if(pr==="オ"){ const I=fh(u,"I"); [1,2].forEach(b=>{ const ra=avg([1,2,3].map(i=>num(v[`te${b}_${i}`]))); if(ra!==null&&I!==null) u.prev["trq"+b]=+f1(I*ra/100,2); }); }
-    else if(pr==="ア"||pr==="イ"){ [1,2].forEach(b=>{ const x=num(v["ta"+b]); if(x!==null) u.prev["trq"+b]=x; }); }
-    timeRows(u, prTime(u)).forEach(r=>{ const a=threeAvg("tm_"+r.k); if(a!==null) u.prev["tm_"+r.k]=+f1(a); });
-  }
-  u.history.push({date:u.rec.date, inspector:u.rec.inspector, text:recordText(u), v:u.rec.v});
-  u.rec={date:today(), inspector:u.rec.inspector, v:{}};
+function renderFuhyo(){
+  let h=`<div class="card"><h2>付表の一覧表（1〜2ページ）</h2>${[1,2].map(n=>`<a href="fuhyo/p0${n}.png" target="_blank"><img loading="lazy" src="fuhyo/p0${n}.png" alt="付表 ${n}ページ"></a>`).join("")}</div><div class="card"><h2>表・別紙</h2>`;
+  h+=Object.keys(REF).map(k=>`<details class="fref" id="ref-${k}"><summary>${k}${REF_TITLE[k]?"　"+REF_TITLE[k]:""}<span class="ref">　${REF[k].length}ページ</span></summary><div class="pb">${REF_SUM[k]?`<div class="sum">${REF_SUM[k](S.model)}</div>`:""}${pages(k)}</div></details>`).join("");
+  $main.innerHTML=h+`</div>`;
 }
 
 /* ===================== イベント ===================== */
-document.querySelector("nav").addEventListener("click", e=>{ const b=e.target.closest("button[data-tab]"); if(!b) return; S.tab=b.dataset.tab; save(); render(); window.scrollTo(0,0); });
-
-$main.addEventListener("input", e=>{
-  const t=e.target, u=cu();
-  if(t.id==="pq"){ S.q=t.value; const pos=t.selectionStart; renderProc(); const n=document.getElementById("pq"); n.focus(); n.setSelectionRange(pos,pos); return; }
-  if(!u) return;
-  if(t.dataset.k){ u.rec.v[t.dataset.k]=t.value; save(); refreshInsp(); return; }
-  if(t.dataset.r){ u.rec[t.dataset.r]=t.value; save(); refreshInsp(); return; }
-  if(t.dataset.fh){ u.fh[t.dataset.fh]=t.value; save(); return; }
-  if(t.dataset.pv){ u.prev[t.dataset.pv]=t.value; save(); return; }
-  if(t.dataset.u && t.type!=="checkbox" && t.tagName!=="SELECT"){
-    u[t.dataset.u]=t.value; save();
-    if(t.dataset.u==="model"){ const ci=document.getElementById("catInfo"); if(ci) ci.innerHTML=catInfo(u); }
-    document.getElementById("hdrUnit").textContent = `${u.site?u.site+" ":""}${u.name||"(名称なし)"}　${u.model||"型名未入力"}`;
-  }
+document.querySelector("nav").addEventListener("click",e=>{ const b=e.target.closest("button[data-tab]"); if(!b) return; S.tab=b.dataset.tab; save(); render(); scrollTo(0,0); });
+$main.addEventListener("change",e=>{
+  const t=e.target;
+  if(t.id==="modelSel"){ S.model=t.value; S.spec=""; save(); render(); return; }
+  if(t.dataset.s){ S[t.dataset.s]= t.type==="checkbox"? t.checked : t.value; save(); const y=scrollY; render(); scrollTo(0,y); }
 });
-$main.addEventListener("change", e=>{
-  const t=e.target, u=cu(); if(!u) return;
-  if(t.dataset.u && (t.type==="checkbox"||t.tagName==="SELECT")){ u[t.dataset.u]= t.type==="checkbox"? t.checked : t.value; save(); render(); }
-  if(t.dataset.u==="model"){ u.model=norm(t.value); save(); render(); }
-  if(t.id==="modelSel"){ if(t.value==="__other"){ u.modelOther=true; } else { u.modelOther=false; u.model=t.value; } save(); render(); }
-  if(t.dataset.k && t.tagName==="SELECT"){ u.rec.v[t.dataset.k]=t.value; save(); refreshInsp(); }
-  if(t.id==="importAll" && t.files[0]){
-    const fr=new FileReader(); fr.onload=()=>{ try{ const d=JSON.parse(fr.result); if(!d.units) throw 0; if(confirm("今のデータを読み込んだデータで置き換えますか？")){ S=d; save(); render(); } }catch(err){ alert("読み込めませんでした"); } }; fr.readAsText(t.files[0]);
-  }
+$main.addEventListener("input",e=>{ if(e.target.id==="pq"){ S.q=e.target.value; const pos=e.target.selectionStart; renderProcTab(); const n=document.getElementById("pq"); n.focus(); n.setSelectionRange(pos,pos); } });
+$main.addEventListener("toggle",e=>{ const d=e.target; if(d.classList && d.classList.contains("item")){ S.open=S.open||{}; S.open[S.model+d.dataset.i]=d.open; save(); } },true);
+$main.addEventListener("click",e=>{
+  const t=e.target;
+  const li=t.closest("li[data-st]"); if(li){ const [id,i]=li.dataset.st.split(":"); const a=S.done[id]||(S.done[id]=[]); const n=+i, x=a.indexOf(n); x>=0?a.splice(x,1):a.push(n); li.classList.toggle("done"); save(); return; }
+  const cl=t.closest("[data-clear]"); if(cl){ delete S.done[cl.dataset.clear]; save(); cl.closest(".pb").querySelectorAll("li.done").forEach(x=>x.classList.remove("done")); return; }
+  const j=t.closest("[data-jump]"); if(j){ e.preventDefault(); S.tab="fuhyo"; save(); render(); const d=document.getElementById("ref-"+j.dataset.jump); if(d){ d.open=true; d.scrollIntoView(); } return; }
+  const a=t.closest('a[href^="#it"]'); if(a){ const d=document.querySelector(a.getAttribute("href")); if(d){ e.preventDefault(); d.open=true; d.scrollIntoView({behavior:"smooth"}); } }
 });
-$main.addEventListener("toggle", e=>{ const d=e.target; if(d.dataset && d.dataset.item){ S.open=S.open||{}; S.open[d.dataset.item]=d.open; save(); } }, true);
-$main.addEventListener("click", e=>{
-  const u=cu(); const t=e.target;
-  const pick=t.closest("[data-pick]"); if(pick){ S.cur=pick.dataset.pick; save(); render(); return; }
-  if(t.id==="addUnit"){ const n=newUnit(); S.units.push(n); S.cur=n.id; save(); render(); return; }
-  if(t.id==="delUnit" && u){ if(confirm(`「${u.name||"(名称なし)"}」を削除しますか？記録も消えます。`)){ S.units=S.units.filter(x=>x.id!==u.id); S.cur=S.units[0]?.id||null; save(); render(); } return; }
-  const on=t.closest(".okng button"); if(on && u){ const k=on.parentElement.dataset.ok; const v=on.dataset.v; u.rec.v[k] = u.rec.v[k]===v? "" : v; on.parentElement.querySelectorAll("button").forEach(b=>b.classList.toggle("on", u.rec.v[k]===b.dataset.v)); save(); refreshInsp(); return; }
-  const li=t.closest("li[data-st]"); if(li && u){ const [id,i]=li.dataset.st.split(":"); const key="st:"+id; const arr=u.rec.v[key]||[]; const n=+i; const ix=arr.indexOf(n); if(ix>=0) arr.splice(ix,1); else arr.push(n); u.rec.v[key]=arr; li.classList.toggle("done"); save(); return; }
-  if(li && !u){ li.classList.toggle("done"); return; }
-  const ps=t.closest("[data-proc-set]"); if(ps && u){ u.proc[ps.dataset.procSet]=ps.dataset.val; save(); render(); return; }
-  const ov=t.closest("[data-over]"); if(ov && u){ const v=ov.dataset.val; if(v) u.over[ov.dataset.over]=v; else delete u.over[ov.dataset.over]; S.open=S.open||{}; S.open[ov.dataset.over]=true; save(); render(); return; }
-  if(t.id==="copyRec" && u){ const txt=recordText(u); (navigator.clipboard?navigator.clipboard.writeText(txt):Promise.reject()).then(()=>{ t.textContent="コピーしました"; setTimeout(()=>t.textContent="テキストをコピー",1500); }).catch(()=>{ const r=document.createRange(); r.selectNode(document.getElementById("recOut")); getSelection().removeAllRanges(); getSelection().addRange(r); document.execCommand("copy"); }); return; }
-  if(t.id==="goInsp"){ S.tab="insp"; S.open=S.open||{}; ["brake","torque","time","sdd","rbbrk","gov"].forEach(k=>S.open[k]=true); save(); render(); window.scrollTo(0,0); return; }
-  if(t.id==="printRec"){ window.print(); return; }
-  if(t.id==="carry" && u){ if(confirm("今回の値を前回値にして、入力を空にしますか？（記録は履歴に残ります）")){ carryOver(u); save(); render(); } return; }
-  if(t.id==="exportAll"){ const b=new Blob([JSON.stringify(S,null,1)],{type:"application/json"}); const a=document.createElement("a"); a.href=URL.createObjectURL(b); a.download="ucmp-navi-"+today()+".json"; a.click(); return; }
-});
-
-if(!S.cur && S.units[0]) S.cur=S.units[0].id;
-if(!S.units.length) S.tab="unit";
 render();
+
 </script>
 </body>
 </html>
