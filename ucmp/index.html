@@ -104,7 +104,6 @@ ol.toc{margin:6px 0;padding-left:20px}ol.toc a{color:var(--acc);text-decoration:
   <nav>
     <button data-tab="how">型名からやり方</button>
     <button data-tab="proc">手順書</button>
-    <button data-tab="fuhyo">付表</button>
   </nav>
 </header>
 <main id="main"></main>
@@ -711,7 +710,8 @@ const $main=document.getElementById("main");
 const GROUPS=[["MPR-001〜007（機械室なし系）",/^MPR-00/],["MPR-011 / 012",/^MPR-01[12]/],["MPR-021〜023",/^MPR-02/],["MPR-101",/^MPR-10/],["MPR-111 / 112 / 114",/^MPR-11[124]/],["MPR-113 / 115",/^MPR-11[35]/],["MPR-116（斜行）",/^MPR-116/],["MPS",/^MPS/]];
 function render(){
   document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("on",b.dataset.tab===S.tab));
-  ({how:renderHow, proc:renderProcTab, fuhyo:renderFuhyo})[S.tab]();
+  if(S.tab!=="proc") S.tab="how";
+  ({how:renderHow, proc:renderProcTab})[S.tab]();
 }
 function picker(){
   let h=`<label class="f"><span>戸開走行保護装置 型名（制御盤の表示）</span><select id="modelSel"><option value="">選んでください</option>`;
@@ -727,7 +727,7 @@ function picker(){
   return h;
 }
 function rowTable(r){
-  const v=(c,w)=> r[c]? (c==="E"&&r[c]==="ROPE"?"1:1ローピング⇒15mm以下／2:1⇒20mm以下":(REF[r[c]]?`<a href="#" data-jump="${esc(r[c])}">${esc(r[c])}</a>`:esc(r[c]==="116"?"6-1-18":r[c]))) : `<span class="muted">／</span>`;
+  const v=(c,w)=> r[c]? (c==="E"&&r[c]==="ROPE"?"1:1ローピング⇒15mm以下／2:1⇒20mm以下":(REF[r[c]]?esc(r[c]):esc(r[c]==="116"?"6-1-18":r[c]))) : `<span class="muted">／</span>`;
   const p=(c)=> r[c]? "手順"+esc(r[c]).replace("/","・") : `<span class="muted">／</span>`;
   return `<table class="t fh"><tr><th>A 巻上機</th><td colspan="3">${esc(r.hoist)}</td></tr><tr><th>B 基板</th><td colspan="3">${esc(r.B||"")}</td></tr>
   <tr><th>C 制動力</th><td>${p("C")}</td><th>D / E</th><td>${v("D")} / ${v("E")}</td></tr>
@@ -755,12 +755,6 @@ function renderProcTab(){
   PROC_GROUPS.forEach(([g,ids])=>{ const l=ids.filter(id=>!q||JSON.stringify(P[id]).toLowerCase().includes(q)); if(l.length) h+=`<div class="card"><h2>${g}</h2>${l.map(id=>proc(id,!!q)).join("")}</div>`; });
   $main.innerHTML=h;
 }
-function renderFuhyo(){
-  let h=`<div class="card"><h2>付表の一覧表（1〜2ページ）</h2>${[1,2].map(n=>`<a href="fuhyo/p0${n}.png" target="_blank"><img loading="lazy" src="fuhyo/p0${n}.png" alt="付表 ${n}ページ"></a>`).join("")}</div><div class="card"><h2>表・別紙</h2>`;
-  h+=Object.keys(REF).map(k=>`<details class="fref" id="ref-${k}"><summary>${k}${REF_TITLE[k]?"　"+REF_TITLE[k]:""}<span class="ref">　${REF[k].length}ページ</span></summary><div class="pb">${REF_SUM[k]?`<div class="sum">${REF_SUM[k](S.model)}</div>`:""}${pages(k)}</div></details>`).join("");
-  $main.innerHTML=h+`</div>`;
-}
-
 /* ===================== イベント ===================== */
 document.querySelector("nav").addEventListener("click",e=>{ const b=e.target.closest("button[data-tab]"); if(!b) return; S.tab=b.dataset.tab; save(); render(); scrollTo(0,0); });
 $main.addEventListener("change",e=>{
@@ -774,7 +768,6 @@ $main.addEventListener("click",e=>{
   const t=e.target;
   const li=t.closest("li[data-st]"); if(li){ const [id,i]=li.dataset.st.split(":"); const a=S.done[id]||(S.done[id]=[]); const n=+i, x=a.indexOf(n); x>=0?a.splice(x,1):a.push(n); li.classList.toggle("done"); save(); return; }
   const cl=t.closest("[data-clear]"); if(cl){ delete S.done[cl.dataset.clear]; save(); cl.closest(".pb").querySelectorAll("li.done").forEach(x=>x.classList.remove("done")); return; }
-  const j=t.closest("[data-jump]"); if(j){ e.preventDefault(); S.tab="fuhyo"; save(); render(); const d=document.getElementById("ref-"+j.dataset.jump); if(d){ d.open=true; d.scrollIntoView(); } return; }
   const a=t.closest('a[href^="#it"]'); if(a){ const d=document.querySelector(a.getAttribute("href")); if(d){ e.preventDefault(); d.open=true; d.scrollIntoView({behavior:"smooth"}); } }
 });
 render();
