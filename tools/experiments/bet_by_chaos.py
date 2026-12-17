@@ -62,6 +62,7 @@ wf = json.load(gzip.open(os.path.join(HERE, "..", "..", "keiba", "model_wf.json.
 wb = D["win_base"]
 key = lambda typ, c: "-".join(str(x) for x in (c if typ in ("馬単", "3連単") else sorted(c)))
 recs = []          # (年, 荒れ度, 選び方, 券種, 払戻, rid)
+P1 = {}            # rid -> ◎の3着内の確率(印)
 for g, (s0, n) in enumerate(zip(st, sizes)):
     if g not in CH:
         continue
@@ -86,6 +87,7 @@ for g, (s0, n) in enumerate(zip(st, sizes)):
         ax = [u for u in hs if u not in ng]
         if len(hs) >= 5 and len(ax) >= 2:
             picks["印"] = ax[:2] + [u for u in hs if u not in ax[:2]]
+            P1[rid] = pr[ax[0]]
     lv = lvl(CH[g])
     for nm, pk in list(picks.items()):
         picks[nm + "(1番人気を外す)"] = [u for u in pk if u != fav]
@@ -150,4 +152,40 @@ for nm in METHODS:
         hitr = np.mean([per[r][0] > 0 for r in per])
         print("  {:6s} {:52s} {:6.1f}% [{}] 幅 {:.0f}〜{:.0f}% {}R 当たり {:.1%}".format(
             nm, lab, tot, " ".join("{:.0f}".format(v) for v in ys), lo, hi, len(per), hitr))
+# ---------------------------------------------------------------- 結果を見てから足した確かめ: アプリのモデルの買い目の条件(◎80%以上)のレースだけ
+print("\n■ 印・◎の3着内の確率 80%以上のレースだけ(アプリのモデルの買い目 3連複◎○▲ の条件。結果を見てから足した)")
+for L_ in LV:
+    xs = {typ: [x for x in A[("印", L_, typ)] if P1.get(x[2], 0) >= .8] for typ in TYPES}
+    yrs = sorted({x[0] for x in xs["単勝"]})
+    print("  荒れ度 {} {}R: ".format(L_, len(xs["単勝"])) + " / ".join("{} {:.1f}%({:.1%}) [{}]".format(
+        typ, roi(xs[typ]), np.mean([v > 0 for _, v, _ in xs[typ]]) if xs[typ] else 0,
+        " ".join("{:.0f}".format(roi([x for x in xs[typ] if x[0] == y])) for y in yrs)) for typ in TYPES))
+# ---------------------------------------------------------------- 結果を見てから足した確かめ: 後押しの買い目(1番人気の後押しが弱いレースの x × 2番人気)を単勝・馬単にしたら
+import keiba_logic as KL
+m20 = h["odds"] <= 20
+fcut = float(np.quantile(w[m20], float(KL.OSHI2["fav_q"]))); xcut = float(np.quantile(q[m20], float(KL.OSHI2["x_q"])))
+OB = defaultdict(list); lvc = defaultdict(int)
+for g, (s0, n) in enumerate(zip(st, sizes)):
+    us = h["u"][s0:s0 + n].astype(int); od = {int(u): float(o) for u, o in zip(us, h["odds"][s0:s0 + n])}
+    pw = {int(u): float(v) for u, v in zip(us, w[s0:s0 + n])}; p2 = {int(u): float(v) for u, v in zip(us, q[s0:s0 + n])}
+    pks = KL.oshi2_picks(pw, p2, od, fcut, xcut)
+    if not pks:
+        continue
+    pay = D["info"][D["rid"][g]]["result"].get("payout") or {}
+    lv = lvl(CH[g]) if g in CH else "-"
+    for pk in pks:
+        lvc[lv] += 1
+        x, mt, fv = pk["u"], pk["mate"], pk["fav"]
+        for typ, combo in (("馬連 x-2番人気(今)", ("馬連", (x, mt))), ("ワイド x-2番人気(今)", ("ワイド", (x, mt))), ("単勝 x", ("単勝", (x,))),
+                           ("馬単 x→2番人気", ("馬単", (x, mt))), ("馬単 2番人気→x", ("馬単", (mt, x))), ("3連単 x→2番人気→1番人気", ("3連単", (x, mt, fv)))):
+            OB[(lv, typ)].append((D["year"][g], (pay.get(combo[0]) or {}).get(key(*combo), 0)))
+print("\n■ 後押しの買い目の x(1番人気の後押しが弱いレース。その年を除いて作った式・確定オッズ。結果を見てから足した)")
+print("  x の数 荒れ度ごと: " + " / ".join("{} {}".format(k, lvc[k]) for k in ("低", "中", "高", "-") if lvc[k]))
+for typ in ("馬連 x-2番人気(今)", "ワイド x-2番人気(今)", "単勝 x", "馬単 x→2番人気", "馬単 2番人気→x", "3連単 x→2番人気→1番人気"):
+    xs = [v for k_, l in OB.items() if k_[1] == typ for v in l]
+    yrs = sorted({y for y, _ in xs})
+    print("  {:22s} {}点 {:.1f}%(的中 {:.1%}) [{}] / 荒れ度 高 {}点 {:.1f}%".format(
+        typ, len(xs), np.mean([v for _, v in xs]), np.mean([v > 0 for _, v in xs]),
+        " ".join("{:.0f}".format(np.mean([v for y, v in xs if y == yy])) for yy in yrs),
+        len(OB[("高", typ)]), np.mean([v for _, v in OB[("高", typ)]]) if OB[("高", typ)] else float("nan")))
 print("\nかかった時間 {:.0f}分".format((time.time() - t0) / 60))
