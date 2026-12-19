@@ -1248,20 +1248,25 @@ function pushTop5(h, ho) {
   const x = (((state.push || {}).cuts || {}).pair_top || {})[OSHI2.x_q], o = ho && ho.odds;
   return x != null && !!h && h.push2 != null && !KOCHI && o > 0 && o <= OSHI2.max_odds && h.push2 >= x;
 }
-// 後押しが強い馬のマーク(2026-12-19): 2 = 後押し(3着内)が上5%(濃い「押」)、1 = 後押し(1着)が上1割(薄い「押」。「後押し強」の札と同じ)、0 = 付けない。
-// どちらも単勝20倍以下の馬だけなので、オッズを取り直すと付け直す(updateOddsDom)
-const pushMk = (h, ho) => pushTop5(h, ho) ? 2 : pushLv(h, ho) > 0 ? 1 : 0;
+// 後押しが強い馬のマーク(2026-12-19): 2 = 後押し(3着内)が上5%(濃い「押」)、1 = 後押し(1着)が上1割(薄い「押」)、0 = 付けない。
+// 境目は後押しの買い目の x・「後押し強」の札と同じだが、利用者の希望で単勝オッズに関係なく付ける(札と買い目は20倍以下だけ。
+// 20倍より上の人気薄は、過去の成績が見劣りする馬が多く、後押しの数字が大きく出やすい)
+function pushMk(h) {
+  const c = (state.push || {}).cuts || {}, x = (c.pair_top || {})[OSHI2.x_q], w = (c.win_top || {})["0.9"];
+  if (!h || KOCHI) return 0;
+  return x != null && h.push2 != null && h.push2 >= x ? 2 : w != null && h.push != null && h.push >= w ? 1 : 0;
+}
 const PMK_T = ["", "後押し(1着)が上1割", "後押し(3着内)が上5%"];
 const pmb = lv => lv ? `<b class="pmb l${lv}" title="${PMK_T[lv]}">押</b>` : "";
-// マークと札で見る単勝オッズ: 結果が出たら確定オッズ(全頭そろっていなければ発走前のオッズ)、それまではいまのオッズ。
-// 後押しの買い目の箱(oshiOf)と同じ(2026-12-19。発走前に最後に取ったオッズで見ていて、確定オッズで20倍以下になった x にマークが付かなかった)
+// 「後押し強」「後押し弱」の札で見る単勝オッズ: 結果が出たら確定オッズ(全頭そろっていなければ発走前のオッズ)、それまではいまのオッズ。
+// 後押しの買い目の箱(oshiOf)と同じ(2026-12-19)
 function markOdds(r) {
   const done = !!(r.result && (r.result.order || []).length >= 3), fo = (r.result || {}).odds || {};
   const runners = (r.horses || []).filter(h => !h.scratched).length, po = {};
   for (const h of r.horses || []) if (!h.scratched && h.odds) po[h.umaban] = h.odds;
   return done && Object.values(fo).filter(v => v).length >= runners - 1 ? fo : po;
 }
-const pushMark = (r, u) => pmb(pushMk((((r.pred || {}).horses) || []).find(h => h.umaban === u), {odds: markOdds(r)[u]}));
+const pushMark = (r, u) => ((r.horses || []).find(h => h.umaban === u) || {}).scratched ? "" : pmb(pushMk((((r.pred || {}).horses) || []).find(h => h.umaban === u)));
 const PMK_LG = `<span>${pmb(2)}後押しがとても強い(3着内 上5%)</span><span>${pmb(1)}強い(1着 上1割)</span>`;
 function pushTag(h, ho) {
   const lv = pushLv(h, ho);
@@ -1573,7 +1578,7 @@ function table(r) {
       <td class="odds num"><span class="oc">${oddsCell(ho, win)}</span></td></tr>`;
   }).join("");
   return `<div class="pickhint">馬の行を押すと選べます(◎○▲の行も)。選んだ馬は下の帯の「買い目を作る」でそのまま入ります</div>
-    ${p.horses.some(h => h.push2 != null) ? `<div class="pickhint pmlg" style="padding-top:2px">${PMK_LG}<span>どちらも単勝20倍以下の馬だけ</span></div>` : ""}
+    ${p.horses.some(h => h.push2 != null) ? `<div class="pickhint pmlg" style="padding-top:2px">${PMK_LG}<span>オッズに関係なく付ける</span></div>` : ""}
     <div style="overflow-x:auto;padding:0 8px" data-pr="${esc(r.id)}"><table class="hs"><thead><tr><th></th><th>番</th><th>馬 / 減点・加点</th>
     <th style="text-align:right;white-space:nowrap">${p.model ? "3着内" : "評価"}</th><th class="odds">人気</th></tr></thead><tbody>${rows}</tbody></table></div>`;
 }
@@ -2899,7 +2904,7 @@ function drawBuilder() {
   const live = r.horses.filter(h => !h.scratched), mo = markOdds(r);
   // 馬ごとの判断材料(3着内の確率・単勝オッズと人気・後押し)。決めるときに表と行き来しなくてよいように(2026-11-22)
   const info = h => {
-    const e = ph[h.umaban] || {}, lv = pushLv(e, {odds: mo[h.umaban]}), pk = pushMk(e, {odds: mo[h.umaban]});
+    const e = ph[h.umaban] || {}, lv = pushLv(e, {odds: mo[h.umaban]}), pk = pushMk(e);
     return [e.p3 != null ? `<b>${Math.round(e.p3 * 100)}%</b>` : e.score != null ? `評価${e.score}` : "",
             h.odds ? `${h.odds}倍${h.ninki ? `(${h.ninki}人)` : ""}` : "",
             pk ? pmb(pk) : lv < 0 ? `<em class="pm">押弱</em>` : ""].filter(Boolean).join(" ");
@@ -3131,8 +3136,9 @@ function pushRule() {
         モデルの◎は過去の成績で選ぶので、買われすぎの側に寄りやすい。後押しは、その寄りを直す向きに働く</li>
       <li><b>出る場所</b>後押しの買い目(上)は、この後押しが上5%の馬で作る。モデルの買い目の箱に「評価値の後押し: 強い / ふつう / 弱い」(買い目の中で3等分)。
         全馬の評価の札に「後押し強」(上1割)・「後押し弱」(下2割。どちらも単勝20倍以下の馬だけ)。<b>弱いときは見送る、強いときだけ買う</b>、という使い方。
-        馬名の前の「押」のマーク: ${pmb(2)}濃い = 後押し(3着内の式)が上5%(後押しの買い目の馬になる強さ)、${pmb(1)}薄い = 後押し(1着の式)が上1割(「後押し強」の札と同じ)。
-        ◎○▲の行・たたんだカード・期待値の表・全馬の表・買い目を作る に出す。どちらも単勝20倍以下の馬だけなので、オッズを取り直すと付け直す</li>
+        馬名の前の「押」のマーク: ${pmb(2)}濃い = 後押し(3着内の式)が上5%(後押しの買い目の馬になる強さ)、${pmb(1)}薄い = 後押し(1着の式)が上1割(「後押し強」の札と同じ境目)。
+        ◎○▲の行・たたんだカード・後押しの買い目の箱・期待値の表・全馬の表・買い目を作る に出す。<b>マークは単勝オッズに関係なく付ける</b>
+        (札と後押しの買い目は20倍以下の馬だけ。20倍より上の人気薄は後押しの数字が大きく出やすく、確かめたのは20倍以下の馬)</li>
       <li><b>ワイドの的中率を上げても、3連複の回収率は上がらない</b>今の買うレースで◎○を「オッズでいちばん来そうな組」に替えると、
         2頭とも3着内は 44.5% → 50.7% に上がるが、ワイドの回収率は 90% → 85%、3連複は 85% → 84% と変わらない(当たりやすい組は配当が安い)。
         回収率を動かすのは的中率ではなく、<b>買われすぎていない馬を買うこと</b></li>
