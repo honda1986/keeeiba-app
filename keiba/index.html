@@ -1060,8 +1060,8 @@ function oshiInner(r) {
   const rows = so.picks.map((x, i) => {
     const st = so.done ? (x.ret ? `<span class="pk-r good">的中 ${yen(x.ret)}</span>` : `<span class="pk-r neg">外れ</span>`) : `<span class="pk-r muted">発走前</span>`;
     // x ごとに、馬と2番人気の行 → 馬連・ワイド → 足す相手の行 → そのワイド
-    const head = x.add ? `<div class="pk-n">＋ ${x.mate} ${esc(hname(r, x.mate))}(${x.mnk ? x.mnk + "番人気 " : ""}${x.mod}倍・${x.x}番と組むと式がいちばん強い)</div>`
-      : i === 0 || so.picks[i - 1].x !== x.x ? `<div class="pk-n">${x.x} ${esc(hname(r, x.x))}(後押しが強い・単勝 ${x.od}倍)・ ${x.mate} ${esc(hname(r, x.mate))}(${x.mnk}番人気 ${x.mod}倍)</div>${naviPick(r, [x.x])}` : "";
+    const head = x.add ? `<div class="pk-n">＋ ${pushMark(r, x.mate)}${x.mate} ${esc(hname(r, x.mate))}(${x.mnk ? x.mnk + "番人気 " : ""}${x.mod}倍・${x.x}番と組むと式がいちばん強い)</div>`
+      : i === 0 || so.picks[i - 1].x !== x.x ? `<div class="pk-n">${pushMark(r, x.x)}${x.x} ${esc(hname(r, x.x))}(後押しが強い・単勝 ${x.od}倍)・ ${pushMark(r, x.mate)}${x.mate} ${esc(hname(r, x.mate))}(${x.mnk}番人気 ${x.mod}倍)</div>${naviPick(r, [x.x])}` : "";
     return `${head}<div class="pk-b"><span class="ty">${x.type}</span><span class="cb num">${x.c.join("-")}</span>
       <span class="od num">${x.wo ? (x.wo[0] === x.wo[1] ? x.wo[0] : x.wo[0] + "〜" + x.wo[1]) + "倍" : ""}</span>${st}</div>
       ${!so.done && buyBtn(r, x.type, x.c) ? `<div class="pk-a">${buyBtn(r, x.type, x.c)}</div>` : ""}`;
@@ -1253,7 +1253,15 @@ function pushTop5(h, ho) {
 const pushMk = (h, ho) => pushTop5(h, ho) ? 2 : pushLv(h, ho) > 0 ? 1 : 0;
 const PMK_T = ["", "後押し(1着)が上1割", "後押し(3着内)が上5%"];
 const pmb = lv => lv ? `<b class="pmb l${lv}" title="${PMK_T[lv]}">押</b>` : "";
-const pushMark = (r, u) => pmb(pushMk((((r.pred || {}).horses) || []).find(h => h.umaban === u), (r.horses || []).find(h => h.umaban === u)));
+// マークと札で見る単勝オッズ: 結果が出たら確定オッズ(全頭そろっていなければ発走前のオッズ)、それまではいまのオッズ。
+// 後押しの買い目の箱(oshiOf)と同じ(2026-12-19。発走前に最後に取ったオッズで見ていて、確定オッズで20倍以下になった x にマークが付かなかった)
+function markOdds(r) {
+  const done = !!(r.result && (r.result.order || []).length >= 3), fo = (r.result || {}).odds || {};
+  const runners = (r.horses || []).filter(h => !h.scratched).length, po = {};
+  for (const h of r.horses || []) if (!h.scratched && h.odds) po[h.umaban] = h.odds;
+  return done && Object.values(fo).filter(v => v).length >= runners - 1 ? fo : po;
+}
+const pushMark = (r, u) => pmb(pushMk((((r.pred || {}).horses) || []).find(h => h.umaban === u), {odds: markOdds(r)[u]}));
 const PMK_LG = `<span>${pmb(2)}後押しがとても強い(3着内 上5%)</span><span>${pmb(1)}強い(1着 上1割)</span>`;
 function pushTag(h, ho) {
   const lv = pushLv(h, ho);
@@ -1549,7 +1557,7 @@ const oddsCell = (ho, win) => `${ho.ninki ? ho.ninki + "人" : "-"}<br><span cla
   (win && win[ho.umaban] && ho.odds ? `<br><span class="${evCls(win[ho.umaban] * ho.odds)}">期${(win[ho.umaban] * ho.odds).toFixed(2)}</span>` : "");
 function table(r) {
   const p = r.pred;
-  const win = evProbs(r);
+  const win = evProbs(r), mo = markOdds(r);
   const rows = p.horses.map(h => {
     const ho = r.horses.find(x => x.umaban === h.umaban) || {};
     const tags = h.minus.map(m => `<span class="tag m">${esc(m.t)} ${m.p}</span>`).join("")
@@ -1557,7 +1565,7 @@ function table(r) {
       + (h.axis_ng.length ? `<span class="tag o">軸不可: ${esc(h.axis_ng.join("・"))}</span>` : "")
       + (h.cut ? `<span class="tag m">${esc(h.cut_reason || "負け要因が多い")}</span>` : "")
       + (h.odds_note ? `<span class="tag o">${esc(h.odds_note)}</span>` : "")
-      + `<span data-pt="${h.umaban}">${pushTag(h, ho)}</span>` + jockeyTag(r, h) + `<span class="nv" data-u="${h.umaban}">${naviTag(r, h.umaban)}</span>`;
+      + `<span data-pt="${h.umaban}">${pushTag(h, {odds: mo[h.umaban]})}</span>` + jockeyTag(r, h) + `<span class="nv" data-u="${h.umaban}">${naviTag(r, h.umaban)}</span>`;
     return `<tr data-u="${h.umaban}" ${ho.scratched ? "" : `data-pu="${h.umaban}"`} class="${pickedIn(r, h.umaban) ? "picked" : ""}"><td class="mk">${h.mark && h.mark !== "×" ? h.mark : ""}</td>
       <td class="num un">${h.umaban}</td>
       <td class="nm"><span data-pm="${h.umaban}">${pushMark(r, h.umaban)}</span><b>${esc(ho.name)}</b> <span class="muted">${esc(h.style || "")}</span><br>${tags}</td>
@@ -2500,9 +2508,10 @@ function updateOddsDom(r) {
   const mk3 = box.querySelector(".mk3");
   if (mk3) mk3.outerHTML = marks(r);                         // 後押しのマークは単勝20倍以下の馬だけなので、オッズで替わる
   box.querySelectorAll("[data-pm]").forEach(el => { el.innerHTML = pushMark(r, +el.dataset.pm); });
+  const mo = markOdds(r);
   box.querySelectorAll("[data-pt]").forEach(el => {
     const u = +el.dataset.pt, e = ((r.pred || {}).horses || []).find(h => h.umaban === u);
-    el.innerHTML = pushTag(e, r.horses.find(h => h.umaban === u));
+    el.innerHTML = pushTag(e, {odds: mo[u]});
   });
   box.querySelectorAll(".czl").forEach(el => { el.innerHTML = chaosLine(r); });
   box.querySelectorAll(".czs").forEach(el => { el.innerHTML = chaosTag(r, true); });
@@ -2887,10 +2896,10 @@ function drawBuilder() {
   const closed = !!r.result || (untilClose(b.d, r) ?? 1) <= 0;
   const marks = {}, ph = {};
   for (const h of (r.pred || {}).horses || []) { ph[h.umaban] = h; if (h.mark && h.mark !== "×") marks[h.umaban] = h.mark; }
-  const live = r.horses.filter(h => !h.scratched);
+  const live = r.horses.filter(h => !h.scratched), mo = markOdds(r);
   // 馬ごとの判断材料(3着内の確率・単勝オッズと人気・後押し)。決めるときに表と行き来しなくてよいように(2026-11-22)
   const info = h => {
-    const e = ph[h.umaban] || {}, lv = pushLv(e, h), pk = pushMk(e, h);
+    const e = ph[h.umaban] || {}, lv = pushLv(e, {odds: mo[h.umaban]}), pk = pushMk(e, {odds: mo[h.umaban]});
     return [e.p3 != null ? `<b>${Math.round(e.p3 * 100)}%</b>` : e.score != null ? `評価${e.score}` : "",
             h.odds ? `${h.odds}倍${h.ninki ? `(${h.ninki}人)` : ""}` : "",
             pk ? pmb(pk) : lv < 0 ? `<em class="pm">押弱</em>` : ""].filter(Boolean).join(" ");
