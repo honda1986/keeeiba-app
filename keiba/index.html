@@ -123,6 +123,12 @@ details>summary::-webkit-details-marker{display:none}
 .tag.p{background:var(--good-bg);color:var(--good)}
 .tag.o{background:var(--accent-bg);color:var(--accent)}
 .tag.n{background:var(--surface2);color:var(--ink2)}
+/* 後押しが強い馬のマーク(2026-12-19)。濃い = 後押し(3着内)が上5%、薄い = 後押し(1着)が上1割 */
+.pmb{display:inline-grid;place-items:center;flex:none;width:17px;height:17px;border-radius:5px;font-size:10.5px;font-weight:800;font-style:normal;line-height:1;vertical-align:1px;margin-right:3px;box-sizing:border-box}
+.pmb.l2{background:var(--good);color:var(--surface)}
+.pmb.l1{border:1.5px solid var(--good);color:var(--good)}
+.rcs .mi .pmb{width:15px;height:15px;font-size:9.5px;margin-right:0}
+.pmlg{display:flex;flex-wrap:wrap;align-items:center;gap:2px 10px;font-size:11px;color:var(--muted);padding:5px 0 2px}
 a.ext{color:var(--pos);text-decoration:underline;text-underline-offset:2px}
 .skip{display:flex;gap:10px;align-items:baseline;padding:9px 14px;font-size:13px}
 .skip .r{flex:1;color:var(--muted);min-width:0}
@@ -1237,9 +1243,22 @@ function pushLv(h, ho) {           // 1 = 後押し強 / -1 = 後押し弱 / 0 =
   if (!c || !h || h.push == null || KOCHI || !(o > 0 && o <= 20)) return 0;
   return h.push >= c["0.9"] ? 1 : h.push <= c["0.2"] ? -1 : 0;
 }
+// 後押し(2頭とも3着内の式。push2)が上5%か(後押しの買い目の馬 x と同じ基準: cuts.pair_top["0.95"] 以上・単勝20倍以下)
+function pushTop5(h, ho) {
+  const x = (((state.push || {}).cuts || {}).pair_top || {})[OSHI2.x_q], o = ho && ho.odds;
+  return x != null && !!h && h.push2 != null && !KOCHI && o > 0 && o <= OSHI2.max_odds && h.push2 >= x;
+}
+// 後押しが強い馬のマーク(2026-12-19): 2 = 後押し(3着内)が上5%(濃い「押」)、1 = 後押し(1着)が上1割(薄い「押」。「後押し強」の札と同じ)、0 = 付けない。
+// どちらも単勝20倍以下の馬だけなので、オッズを取り直すと付け直す(updateOddsDom)
+const pushMk = (h, ho) => pushTop5(h, ho) ? 2 : pushLv(h, ho) > 0 ? 1 : 0;
+const PMK_T = ["", "後押し(1着)が上1割", "後押し(3着内)が上5%"];
+const pmb = lv => lv ? `<b class="pmb l${lv}" title="${PMK_T[lv]}">押</b>` : "";
+const pushMark = (r, u) => pmb(pushMk((((r.pred || {}).horses) || []).find(h => h.umaban === u), (r.horses || []).find(h => h.umaban === u)));
+const PMK_LG = `<span>${pmb(2)}後押しがとても強い(3着内 上5%)</span><span>${pmb(1)}強い(1着 上1割)</span>`;
 function pushTag(h, ho) {
   const lv = pushLv(h, ho);
-  return lv > 0 ? `<span class="tag p">後押し強</span>` : lv < 0 ? `<span class="tag m">後押し弱</span>` : "";
+  return (pushTop5(h, ho) ? `<span class="tag p">後押し強 3着内上5%</span>` : lv > 0 ? `<span class="tag p">後押し強</span>` : "")
+    + (lv < 0 ? `<span class="tag m">後押し弱</span>` : "");
 }
 // モデルの買い目(3連複◎-○-▲、▲が延長ならワイド◎-○)。always なら見送りのときも理由を出す
 function modelPick(r, always) {
@@ -1271,13 +1290,14 @@ function marks(r) {
     const e = p.horses.find(h => h.umaban === u) || {}, ho = r.horses.find(h => h.umaban === u) || {};
     const rk = done ? res.order.indexOf(u) + 1 : 0, od = fo[u] || ho.odds;
     return `<div class="mkr ${pickedIn(r, u) ? "picked" : ""}" ${ho.scratched ? "" : `data-pu="${u}"`}><span class="m">${m}</span><span class="u num">${u}</span>
-      <span class="n">${esc(ho.name || "")}<small>${esc(e.style || "")} <span class="nv" data-u="${u}">${naviTag(r, u)}</span></small></span>
+      <span class="n">${pushMark(r, u)}${esc(ho.name || "")}<small>${esc(e.style || "")} <span class="nv" data-u="${u}">${naviTag(r, u)}</span></small></span>
       <span class="p num">${e.p3 != null ? Math.round(e.p3 * 100) + "%" : ""}</span>
       <span class="o num" data-mo="${u}">${od ? od + "倍" : ""}</span>
       ${done ? `<span class="rk ${rk && rk <= 3 ? "in" : ""}">${rk ? rk + "着" : "-"}</span>` : ""}</div>`;
   };
+  const rows = row("◎", p.honmei) + row("○", p.taikou) + row("▲", (p.aite || [])[0]);
   return `<div class="mk3 ${done ? "d" : ""}" data-pr="${esc(r.id)}"><div class="mkh"><span></span><span></span><span>馬</span><span>3着内</span><span>単勝</span>${done ? "<span>結果</span>" : ""}</div>
-    ${row("◎", p.honmei)}${row("○", p.taikou)}${row("▲", (p.aite || [])[0])}</div>`;
+    ${rows}${rows.includes('class="pmb') ? `<div class="pmlg">${PMK_LG}</div>` : ""}</div>`;
 }
 function resLine(r) {
   const res = r.result;
@@ -1309,7 +1329,7 @@ function rcSumInner(r) {
     if (!u) return "";
     const e = (p.horses || []).find(h => h.umaban === u) || {}, rk = done ? res.order.indexOf(u) + 1 : 0;
     const v = done ? (rk ? rk + "着" : "-") : e.p3 != null ? Math.round(e.p3 * 100) + "%" : "";
-    return `<span class="mi${nm ? " hm" : ""}${done && rk && rk <= 3 ? " in" : ""}"><b class="m">${mk}</b>${evU(r, u)}${nm ? `<span class="n">${esc(hname(r, u))}</span>` : ""}<span class="p">${v}</span></span>`;
+    return `<span class="mi${nm ? " hm" : ""}${done && rk && rk <= 3 ? " in" : ""}"><b class="m">${mk}</b>${evU(r, u)}${pushMark(r, u)}${nm ? `<span class="n">${esc(hname(r, u))}</span>` : ""}<span class="p">${v}</span></span>`;
   };
   const l2 = p.honmei ? `<div class="l2">${mi("◎", p.honmei, true)}${mi("○", p.taikou)}${mi("▲", (p.aite || [])[0])}</div>` : "";
   // 買い目の札。発走前は 後押しの 馬連・ワイド を1枚に。結果が出たら券種ごとに 的中(払戻)/外れ
@@ -1537,14 +1557,15 @@ function table(r) {
       + (h.axis_ng.length ? `<span class="tag o">軸不可: ${esc(h.axis_ng.join("・"))}</span>` : "")
       + (h.cut ? `<span class="tag m">${esc(h.cut_reason || "負け要因が多い")}</span>` : "")
       + (h.odds_note ? `<span class="tag o">${esc(h.odds_note)}</span>` : "")
-      + pushTag(h, ho) + jockeyTag(r, h) + `<span class="nv" data-u="${h.umaban}">${naviTag(r, h.umaban)}</span>`;
+      + `<span data-pt="${h.umaban}">${pushTag(h, ho)}</span>` + jockeyTag(r, h) + `<span class="nv" data-u="${h.umaban}">${naviTag(r, h.umaban)}</span>`;
     return `<tr data-u="${h.umaban}" ${ho.scratched ? "" : `data-pu="${h.umaban}"`} class="${pickedIn(r, h.umaban) ? "picked" : ""}"><td class="mk">${h.mark && h.mark !== "×" ? h.mark : ""}</td>
       <td class="num un">${h.umaban}</td>
-      <td class="nm"><b>${esc(ho.name)}</b> <span class="muted">${esc(h.style || "")}</span><br>${tags}</td>
+      <td class="nm"><span data-pm="${h.umaban}">${pushMark(r, h.umaban)}</span><b>${esc(ho.name)}</b> <span class="muted">${esc(h.style || "")}</span><br>${tags}</td>
       <td class="sc num">${h.p3 != null ? Math.round(h.p3 * 100) + "%" : h.score}</td>
       <td class="odds num"><span class="oc">${oddsCell(ho, win)}</span></td></tr>`;
   }).join("");
   return `<div class="pickhint">馬の行を押すと選べます(◎○▲の行も)。選んだ馬は下の帯の「買い目を作る」でそのまま入ります</div>
+    ${p.horses.some(h => h.push2 != null) ? `<div class="pickhint pmlg" style="padding-top:2px">${PMK_LG}<span>どちらも単勝20倍以下の馬だけ</span></div>` : ""}
     <div style="overflow-x:auto;padding:0 8px" data-pr="${esc(r.id)}"><table class="hs"><thead><tr><th></th><th>番</th><th>馬 / 減点・加点</th>
     <th style="text-align:right;white-space:nowrap">${p.model ? "3着内" : "評価"}</th><th class="odds">人気</th></tr></thead><tbody>${rows}</tbody></table></div>`;
 }
@@ -2377,7 +2398,7 @@ function evInner(r, D = evData(r)) {
   const bar = (p, mx) => `<span class="bar"><i style="width:${Math.max(4, Math.round(p / mx * 100))}%"></i></span>`;
   const tans = evPick(D.tan, EV_N.tan[EVV.more ? 1 : 0], sk), tmx = Math.max(...tans.map(x => x.p));
   const tHtml = head("単勝") + tans.map(x => `<div class="evr${np}${x.mk === "◎" ? " hm" : ""}"><div class="evl">
-      <div class="evn">${evU(r, x.u)}<span class="nm">${esc(hname(r, x.u))}</span>${x.mk ? `<b class="mkc">${x.mk}</b>` : ""}${x.rk && x.rk <= 3 ? `<span class="evtag hit">${x.rk}着</span>` : ""}</div>
+      <div class="evn">${evU(r, x.u)}${pushMark(r, x.u)}<span class="nm">${esc(hname(r, x.u))}</span>${x.mk ? `<b class="mkc">${x.mk}</b>` : ""}${x.rk && x.rk <= 3 ? `<span class="evtag hit">${x.rk}着</span>` : ""}</div>
       <div class="evm">${bar(x.p, tmx)}<span>${pctS(x.p)}</span><span>${x.o}倍${x.ninki ? `(${x.ninki}人気)` : ""}</span></div></div>
       ${evP(x.ev)}${D.hasP ? evP(x.pev) : ""}</div>`).join("");
   let wHtml = `<div class="evmsg">ワイドのオッズはまだ取っていません(次のオッズの更新で取ります)。</div>`;
@@ -2388,7 +2409,7 @@ function evInner(r, D = evData(r)) {
                     x.ret ? `<span class="evtag hit">的中</span>` : ""].filter(Boolean);
       const nm = u => tags.length >= 2 ? "" : `<span class="nm s">${esc(hname(r, u))}</span>`;      // 札が多いときは馬番だけ
       return `<div class="evr${np}"><div class="evl">
-      <div class="evn">${x.c.map(u => evU(r, u) + nm(u)).join("")}${tags.join("")}</div>
+      <div class="evn">${x.c.map(u => evU(r, u) + pushMark(r, u) + nm(u)).join("")}${tags.join("")}</div>
       <div class="evm">${bar(x.p, wmx)}<span>${pctS(x.p)}</span><span>${x.o[0] === x.o[1] ? x.o[0] : x.o[0] + "〜" + x.o[1]}倍</span>${x.ret ? `<span class="good">${yen(x.ret)}</span>` : ""}</div></div>
       ${evP(x.ev)}${D.hasP ? evP(x.pev) : ""}</div>`;
     }).join("");
@@ -2476,6 +2497,13 @@ function updateOddsDom(r) {
     if (es) es.innerHTML = evSummary(r, D);
     if (ek) ek.textContent = evKind(r, D);
   }
+  const mk3 = box.querySelector(".mk3");
+  if (mk3) mk3.outerHTML = marks(r);                         // 後押しのマークは単勝20倍以下の馬だけなので、オッズで替わる
+  box.querySelectorAll("[data-pm]").forEach(el => { el.innerHTML = pushMark(r, +el.dataset.pm); });
+  box.querySelectorAll("[data-pt]").forEach(el => {
+    const u = +el.dataset.pt, e = ((r.pred || {}).horses || []).find(h => h.umaban === u);
+    el.innerHTML = pushTag(e, r.horses.find(h => h.umaban === u));
+  });
   box.querySelectorAll(".czl").forEach(el => { el.innerHTML = chaosLine(r); });
   box.querySelectorAll(".czs").forEach(el => { el.innerHTML = chaosTag(r, true); });
   box.querySelectorAll("[data-mo]").forEach(el => {
@@ -2862,10 +2890,10 @@ function drawBuilder() {
   const live = r.horses.filter(h => !h.scratched);
   // 馬ごとの判断材料(3着内の確率・単勝オッズと人気・後押し)。決めるときに表と行き来しなくてよいように(2026-11-22)
   const info = h => {
-    const e = ph[h.umaban] || {}, lv = pushLv(e, h);
+    const e = ph[h.umaban] || {}, lv = pushLv(e, h), pk = pushMk(e, h);
     return [e.p3 != null ? `<b>${Math.round(e.p3 * 100)}%</b>` : e.score != null ? `評価${e.score}` : "",
             h.odds ? `${h.odds}倍${h.ninki ? `(${h.ninki}人)` : ""}` : "",
-            lv > 0 ? `<em class="pp">押強</em>` : lv < 0 ? `<em class="pm">押弱</em>` : ""].filter(Boolean).join(" ");
+            pk ? pmb(pk) : lv < 0 ? `<em class="pm">押弱</em>` : ""].filter(Boolean).join(" ");
   };
   const opts = waku
     ? [...new Set(live.map(h => h.waku))].sort(byNum).map(w => ({u: w, w, nm: live.filter(h => h.waku === w).map(h => h.umaban).join("・") + "番", sub: ""}))
@@ -2920,7 +2948,7 @@ function drawBuilder() {
     ${b.method === "ながし" ? `<div class="chips">${[["axis", "軸を選ぶ"], ["aite", "相手を選ぶ"]].map(([m, l]) =>
       `<button class="chip" data-bn="${m}" aria-pressed="${b.mode === m}">${l}</button>`).join("")}</div>` : ""}
     <div class="bsec">${esc(hint)}</div>
-    ${waku ? "" : `<div class="blg">% 3着内の確率 · 倍 単勝(人気) · 押強/押弱 後押し</div>`}
+    ${waku ? "" : `<div class="blg">% 3着内の確率 · 倍 単勝(人気) · 後押し ${pmb(2)}3着内上5% ${pmb(1)}1着上1割 押弱 下2割</div>`}
     <div class="bgrid">${opts.map(o => { const c = WAKU_C[o.w] || ["var(--surface2)", "var(--ink)"];
       return `<button class="hb" data-bu="${o.u}" aria-pressed="${on(o.u)}" ${o.off ? "disabled" : ""}>
         <span class="u" style="background:${c[0]};color:${c[1]}">${o.u}</span>
@@ -3093,7 +3121,9 @@ function pushRule() {
       <li><b>向き</b>過去の成績(着順・着差・3着内率・能力)が<b>良く見える馬は買われすぎ</b>で、見劣りするのに売れている馬の方が、同じオッズなら来る。
         モデルの◎は過去の成績で選ぶので、買われすぎの側に寄りやすい。後押しは、その寄りを直す向きに働く</li>
       <li><b>出る場所</b>後押しの買い目(上)は、この後押しが上5%の馬で作る。モデルの買い目の箱に「評価値の後押し: 強い / ふつう / 弱い」(買い目の中で3等分)。
-        全馬の評価の札に「後押し強」(上1割)・「後押し弱」(下2割。どちらも単勝20倍以下の馬だけ)。<b>弱いときは見送る、強いときだけ買う</b>、という使い方</li>
+        全馬の評価の札に「後押し強」(上1割)・「後押し弱」(下2割。どちらも単勝20倍以下の馬だけ)。<b>弱いときは見送る、強いときだけ買う</b>、という使い方。
+        馬名の前の「押」のマーク: ${pmb(2)}濃い = 後押し(3着内の式)が上5%(後押しの買い目の馬になる強さ)、${pmb(1)}薄い = 後押し(1着の式)が上1割(「後押し強」の札と同じ)。
+        ◎○▲の行・たたんだカード・期待値の表・全馬の表・買い目を作る に出す。どちらも単勝20倍以下の馬だけなので、オッズを取り直すと付け直す</li>
       <li><b>ワイドの的中率を上げても、3連複の回収率は上がらない</b>今の買うレースで◎○を「オッズでいちばん来そうな組」に替えると、
         2頭とも3着内は 44.5% → 50.7% に上がるが、ワイドの回収率は 90% → 85%、3連複は 85% → 84% と変わらない(当たりやすい組は配当が安い)。
         回収率を動かすのは的中率ではなく、<b>買われすぎていない馬を買うこと</b></li>
