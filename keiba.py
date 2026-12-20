@@ -1501,12 +1501,26 @@ def diag(d):
         print(" {} {} {}B race_id={} kaisai_id={}".format(path, st, len(b),
               len(set(re.findall(r"race_id=(\d{12})", t))), sorted(set(re.findall(r"kaisai_id=(\d+)", t)))[:8]))
         print("  links:", sorted(set(re.findall(r'href="([^"]*race[^"]*)"', t)))[:12])
+    def show_baba(rid, label):
+        """出馬表の見出し(RaceData01)と「馬場」の前後(2026-12-20。10/31 から馬場・天候が取れなくなっていたのを調べる)"""
+        st, b = raw(SITE[center_of(rid)] + "/race/shutuba.html", {"race_id": rid})
+        t = decode(b)
+        sp = BeautifulSoup(t, "html.parser")
+        print("==== {} 出馬表の見出し {} status {} {}B".format(label, rid, st, len(b)))
+        print("   RaceData01:", L.nfkc(txt(sp.select_one(".RaceData01")))[:240])
+        for w in ("馬場", "天候"):
+            i = t.find(w)
+            print("   {}の前後:".format(w), t[max(0, i - 300):i + 300].replace("\n", " ") if i >= 0 else "無い")
+        print("   parse_header:", {k: v for k, v in parse_header(sp, rid).items() if k in ("start", "surface", "dist", "baba", "tenko")})
+
     print("==== 中央の一覧", d)
     ids = race_ids(d) or []
     print(" ", len(ids), ids[:3], ids[-3:])
     jra = [x for x in ids if center_of(x) == "jra"]
     nar = [x for x in ids if center_of(x) == "nar"]
     nar = [x for x in nar if venue_of(x) != "帯広"]
+    for rid in jra[:1] + jra[-1:]:
+        show_baba(rid, "この日")
     for rid in (jra[:1] + nar[:1]):
         c = center_of(rid)
         print("==== 馬柱", rid)
