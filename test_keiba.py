@@ -746,6 +746,19 @@ class Parse(unittest.TestCase):
         self.assertEqual(K.parse_wide_odds(None), {})
         self.assertEqual(K.parse_wide_odds({"data": {"odds": []}}), {})
 
+    def test_header_baba(self):
+        """出馬表の見出しの馬場(2026-12-20。「馬場:」の無い今の形と、前の形)"""
+        from bs4 import BeautifulSoup
+        def hd(d1):
+            html = '<div class="RaceName">2歳未勝利</div><div class="RaceData01">' + d1 + '</div><div class="RaceData02">2回 中山 1日目</div>'
+            r = K.parse_header(BeautifulSoup(html, "html.parser"), "202606050601")
+            return r["baba"], r["baba_yoho"], r["surface"], r["dist"]
+        self.assertEqual(hd("09:50発走 / ダ1200m 右 / 重 / 直線:中向風"), ("重", False, "ダ", 1200))
+        self.assertEqual(hd("16:25発走 / 芝1400m 右 A / 予報 稍 / 直線:弱横風"), ("稍", True, "芝", 1400))
+        self.assertEqual(hd("15:30発走 / 芝2000m (右 A) / 不良"), ("不", False, "芝", 2000))
+        self.assertEqual(hd("10:05発走 / ダ1800m (右) / 天候:晴 / 馬場:稍重"), ("稍", False, "ダ", 1800))
+        self.assertEqual(hd("10:05発走 / ダ1800m 右 / 直線:中向風"), (None, False, "ダ", 1800))
+
     def test_past_skips_training_rows(self):
         oikiri = PAST_HTML.replace("</table>", """<tr class="OikiriDataHead3 HorseList">
 <td class="Waku2">2</td><td class="Umaban">3</td><td class="Horse_Info">前走</td></tr></table>""")

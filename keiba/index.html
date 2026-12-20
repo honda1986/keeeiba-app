@@ -926,7 +926,7 @@ function head(r) {
 }
 function meta(r) {
   return [r.surface ? (r.surface === "ダ" ? "ダート" : r.surface) + (r.dist || "") : "", r.direction ? r.direction + "回り" : "",
-          BABA[r.baba] || "", r.n ? r.n + "頭" : "", r.name].filter(Boolean).map(esc).join(" · ");
+          BABA[r.baba] ? (r.baba_yoho ? "予報 " : "") + BABA[r.baba] : "", r.n ? r.n + "頭" : "", r.name].filter(Boolean).map(esc).join(" · ");
 }
 function hname(r, u) { return (r.horses.find(h => h.umaban === u) || {}).name || ""; }
 

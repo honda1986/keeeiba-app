@@ -232,8 +232,12 @@ def parse_header(soup, rid):
     vi = L.VENUES.get(race["venue"])
     race["direction"] = m.group(1) if m else (vi[1] if vi else None)
     race["slope"] = vi[2] if vi else None
+    # 馬場。前は「天候:晴 / 馬場:良」。2026-10-26〜31 ごろから「ダ1200m 右 / 重 / 直線:中向風」「芝1400m 右 A / 予報 稍 / 直線:弱横風」の形
+    # (「馬場:」「天候:」が無くなり、前日までは JRA の予報に「予報」が付く)で、10/31〜12/20 は取れずに全部良として計算していた
     m = re.search(r"馬場\s*:\s*(良|稍重|稍|重|不良|不)", d1)
-    race["baba"] = m.group(1)[0] if m else None
+    m2 = None if m else re.search(r"/\s*(予報\s*)?(良|稍重|稍|重|不良|不)\s*(?=/|$)", d1)
+    race["baba"] = m.group(1)[0] if m else m2.group(2)[0] if m2 else None
+    race["baba_yoho"] = bool(m2 and m2.group(1))            # 予報(当日の発表の前)
     m = re.search(r"天候\s*:\s*(晴|曇|小雨|雨|小雪|雪)", d1)
     race["tenko"] = m.group(1) if m else None
     grade = None
@@ -777,6 +781,36 @@ def put_weights(rc, wts, now):
     if n:
         rc["wt_at"] = now.isoformat(timespec="seconds")
     return n
+
+
+def repair_baba(now, days=10):
+    """馬場が入っていない終わったレース(中央)の馬場を、出馬表を取り直して見出しから入れる(2026-12-20)。
+    出馬表の見出しの形が変わって 2026-10-31〜12-20 は馬場が取れていなかった(parse_header)。直近 days 日だけ見る
+    (それより前は tools/backfill_baba.py で後の馬柱から埋めた)。予想・結果はそのまま。見出しに馬場が無ければ baba_none を付けて次からは取りに行かない"""
+    for k in range(days, -1, -1):
+        d = (now - timedelta(days=k)).strftime("%Y%m%d")
+        if not os.path.exists(day_path(d)):
+            continue
+        day = load_day(d)
+        miss = [rid for rid, rc in sorted(day["races"].items())
+                if center_of(rid) == "jra" and target(rid) and not rc.get("baba") and not rc.get("baba_none")
+                and len((rc.get("result") or {}).get("order") or []) >= 3]
+        if not miss:
+            continue
+
+        def one(rid):
+            html = get(SITE[center_of(rid)] + "/race/shutuba.html", {"race_id": rid})
+            if not html:
+                return 0
+            hd, rc = parse_header(BeautifulSoup(html, "html.parser"), rid), day["races"][rid]
+            if not hd.get("baba"):
+                rc["baba_none"] = True
+                return 0
+            rc["baba"], rc["baba_yoho"], rc["baba_src"] = hd["baba"], hd["baba_yoho"], "出馬表(後で)"
+            return 1
+        n = sum(pmap(one, miss))
+        save_day(d, day)
+        print("{} 馬場を入れた {} / {}".format(d, n, len(miss)), flush=True)
 
 
 def refetch_weight(d, now):
@@ -1716,6 +1750,10 @@ def main():
             repair_results(now)
         except Exception as e:                 # 直せなくても、ふつうの更新は続ける
             print("結果の取り直しに失敗(次の更新でまたやる):", e)
+        try:
+            repair_baba(now)
+        except Exception as e:
+            print("馬場の取り直しに失敗(次の更新でまたやる):", e)
         # 中央の出馬表は木・金に出る(土曜は木曜、日曜は金曜)。明日・明後日の開催も先に予想しておく
         for k in range(1, AHEAD_DAYS + 1):
             nd = (datetime.strptime(d, "%Y%m%d") + timedelta(days=k)).strftime("%Y%m%d")
