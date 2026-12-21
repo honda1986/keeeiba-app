@@ -1349,6 +1349,41 @@ def oshi2_history(pre=False):
     return out
 
 
+def favp_history(pre=False):
+    """1番人気に押があるときの1番人気の単勝(2026-12-21〜。候補。L.favp_pick)の日ごとの成績 [日付, 点数, 的中, 払戻(100円あたりの合計)]。
+    PUSH_FROM より前の日は push_model.json の days_fav(その年を除いて作った式で再現。tools/train_push.py)、PUSH_FROM からは予想に入っている push・push2。
+    1番人気は確定オッズ(全頭そろっていなければ発走前のオッズ。pre なら発走前に最後に取ったオッズ。PUSH_FROM からの日だけ)。
+    境目は push_model.json の cuts(アプリの「押」のマークと同じ)"""
+    import keiba_push as PU
+    m = PU.load()
+    cuts = (m or {}).get("cuts") or {}
+    wcut, xcut = (cuts.get("win_top") or {}).get(L.FAVP["w_q"]), (cuts.get("pair_top") or {}).get(L.FAVP["x_q"])
+    if not m or wcut is None or xcut is None or "jra" not in CENTERS:
+        return []
+    out = [] if pre else [r for r in m.get("days_fav") or [] if r[0] < PUSH_FROM]
+    for f in sorted(glob.glob(OUT + "/days/*.json")):
+        if os.path.basename(f)[:8] < PUSH_FROM:
+            continue
+        day = load(f, None)
+        row = [(day or {}).get("date"), 0, 0, 0]
+        for rid, rc in ((day or {}).get("races") or {}).items():
+            res = rc.get("result") or {}
+            tan = (res.get("payout") or {}).get("単勝")
+            if center_of(rid) != "jra" or not target(rid) or len(res.get("order") or []) < 3 or not tan:
+                continue
+            hs = (rc.get("pred") or {}).get("horses") or []
+            pw = {h["umaban"]: h.get("push") for h in hs}; p2 = {h["umaban"]: h.get("push2") for h in hs}
+            od = res.get("odds") if not (pre or result_partial(rc)) else {h["umaban"]: h.get("odds") for h in rc.get("horses") or [] if not h.get("scratched")}
+            pk = L.favp_pick(pw, p2, od, wcut, xcut)
+            if not pk or pk["u"] in {h["umaban"] for h in rc.get("horses") or [] if h.get("scratched")}:
+                continue
+            v = tan.get(str(pk["u"]), 0)
+            row[1] += 1; row[2] += v > 0; row[3] += v
+        if row[1]:
+            out.append(row)
+    return out
+
+
 def oshi2_pair_probs(rc, od, gone, p2, model, pre=False):
     """後押しの買い目の足す相手を決める組の確率(keiba_push.pair_probs)。終わったレースは確定オッズ(od・trio_pair_final・wide_final)、
     pre なら発走前に取ったオッズ(単勝・trio_pair・wide_odds)。取消の馬は除く。アプリの oshi2PairProbs と同じ"""
@@ -1501,7 +1536,7 @@ def build_history():
         days.append(row)
     evw, evw_out = ev_wide_history(split=True)        # 期待値ワイド(買い目)と、後押しの式で外れた組(参考。2026-11-27〜)
     hist = {"updated": datetime.now(JST).isoformat(timespec="seconds"), "unit": L.UNIT,
-            "days": days, "races": races, "oshi2": oshi2_history(), "oshi2_pre": oshi2_history(pre=True), "evw": evw, "evw_out": evw_out, "push": push_history()}
+            "days": days, "races": races, "oshi2": oshi2_history(), "oshi2_pre": oshi2_history(pre=True), "favp": favp_history(), "favp_pre": favp_history(pre=True), "evw": evw, "evw_out": evw_out, "push": push_history()}
     save(OUT + "/history.json", hist)
     return hist
 

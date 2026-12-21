@@ -212,6 +212,31 @@ def tab(lv, hit, pay, years):
     return out
 
 
+def favp_stats(D, w, q, cuts, ys):
+    """1番人気に押があるときの1番人気の単勝(L.favp_pick。境目は cuts の win_top・pair_top)の5年の成績と日ごとの成績。
+    人気は確定オッズ。単勝の払戻が無いレースは数えない"""
+    h = D["H"]; sizes = D["sizes"]; st = np.concatenate([[0], np.cumsum(sizes)[:-1]])
+    wc, xc = cuts["win_top"][L.FAVP["w_q"]], cuts["pair_top"][L.FAVP["x_q"]]
+    days = {}; oy = {y: [0, 0, 0] for y in ys}
+    for g, (s0, n) in enumerate(zip(st, sizes)):
+        tan = (D["info"][D["rid"][g]]["result"].get("payout") or {}).get("単勝")
+        if not tan:
+            continue
+        us = h["u"][s0:s0 + n].astype(int)
+        pk = L.favp_pick({int(u): float(v) for u, v in zip(us, w[s0:s0 + n])}, {int(u): float(v) for u, v in zip(us, q[s0:s0 + n])},
+                         {int(u): float(o) for u, o in zip(us, h["odds"][s0:s0 + n])}, wc, xc)
+        if not pk:
+            continue
+        v = int(tan.get(str(pk["u"]), 0))
+        d = days.setdefault(D["date"][g], [D["date"][g], 0, 0, 0])
+        d[1] += 1; d[2] += int(v > 0); d[3] += v
+        t = oy[D["year"][g]]; t[0] += 1; t[1] += v > 0; t[2] += v
+    tn = sum(t[0] for t in oy.values())
+    res = {"n": int(tn), "hit": round(sum(t[1] for t in oy.values()) / max(tn, 1), 4), "roi": round(sum(t[2] for t in oy.values()) / max(tn, 1), 1),
+           "yn": [int(oy[y][0]) for y in ys], "yr": [round(oy[y][2] / max(oy[y][0], 1), 1) for y in ys]}
+    return res, [days[k] for k in sorted(days)]
+
+
 def stats(D, w, q, log=print):
     """境目と成績(その年を除いて作った式の後押しで)"""
     h, p = D["H"], D["P"]; sizes = D["sizes"]; st = np.concatenate([[0], np.cumsum(sizes)[:-1]])
@@ -296,6 +321,8 @@ def stats(D, w, q, log=print):
                             "x_hit": round(sum(t[8] for t in oy2.values()) / max(tn, 1), 4)}
     out["_days2"] = [days2[k] for k in sorted(days2)]
     out["_past"]["x2"] = past2
+    # 1番人気に押があるときの1番人気の単勝(2026-12-21〜。候補。L.favp_pick)。日ごとの成績 [日付, 点数, 的中, 払戻] と5年の成績
+    out["favp"], out["_days_fav"] = favp_stats(D, w, q, cuts, ys)
     # モデルの買い目(記録に残っている予想。3連複◎-○-▲ は3頭、ワイド◎-○ は2頭の push2 の平均)。
     # アプリの収支と同じく HISTORY_FROM から(それより前の日の予想は、その日より前だけで学んだモデルのものではない)
     pos = {}; _date = dict(zip(D["rid"], D["date"]))
@@ -419,9 +446,9 @@ def main():
     if "--chaos-only" in sys.argv:
         return
     cuts, st = stats(D, w, q)
-    days = st.pop("_days"); past = st.pop("_past"); days2 = st.pop("_days2", [])
+    days = st.pop("_days"); past = st.pop("_past"); days2 = st.pop("_days2", []); days_fav = st.pop("_days_fav", [])
     out = {"updated": datetime.now(timezone(timedelta(hours=9))).isoformat(timespec="seconds"), "races": len(D["rid"]), "l2": L2,
-           "features": D["names"], "win": [round(float(v), 5) for v in bw], "pair": [round(float(v), 5) for v in bp], "cuts": cuts, "stats": st, "days": days, "days2": days2,
+           "features": D["names"], "win": [round(float(v), 5) for v in bw], "pair": [round(float(v), 5) for v in bp], "cuts": cuts, "stats": st, "days": days, "days2": days2, "days_fav": days_fav,
            # 組の式の土台の重み(keiba_push.pair_probs・アプリの pushPairProbs が使う。2026-11-27)
            "pair_base": [round(float(v), 6) for v in D["pair_base"]],
            "pair_base_x": ["1", "logit(pt)", "logit(pt)^2", "logit(0.775/中)", "logit(0.775/中)^2", "zq の和", "log q の和"],

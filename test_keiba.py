@@ -639,6 +639,46 @@ class Parse(unittest.TestCase):
         # 発走前のオッズ: 2番人気は 3 → 後押しの馬 2(相手 3)・4(相手 3)→ 2-3(外れ)・3-4(ワイド 500)。
         #   足す相手は 2 には 1(外れ)、4 には 2(2-4 ワイド 300)
         self.assertEqual(pre, [["20261115", 2, 0, 0, 1, 500, 2, 1, 300]])
+    def test_favp_pick(self):
+        # 1番人気に押があるときの1番人気の単勝(2026-12-21〜。候補): 押 = 2頭とも3着内の式が上5%(濃い 2)か、1着の式が上1割(薄い 1)
+        od = {1: 3.0, 2: 2.5, 3: 6.0, 4: 12.0, 5: 25.0}
+        self.assertEqual(L.favp_pick({2: 0.0}, {2: 0.2}, od, 0.14, 0.15), {"u": 2, "lv": 2, "odds": 2.5})
+        self.assertEqual(L.favp_pick({2: 0.14}, {2: 0.1}, od, 0.14, 0.15)["lv"], 1)          # ちょうど境目は入る
+        self.assertIsNone(L.favp_pick({2: 0.1, 1: 0.9}, {2: 0.1, 1: 0.9}, od, 0.14, 0.15))     # 押は2番人気だけ
+        self.assertIsNone(L.favp_pick({}, {}, od, 0.14, 0.15))                                 # 後押しが無い
+        self.assertEqual(L.favp_pick({"2": 0.2}, {}, {str(u): o for u, o in od.items()}, 0.14, 0.15)["u"], 2)   # 文字の馬番(確定オッズ)
+        self.assertEqual(L.favp_pick({1: 0.2, 2: 0.2}, {}, {**od, 1: 2.5}, 0.14, 0.15)["u"], 1)   # 同じオッズなら馬番の小さい方
+        self.assertIsNone(L.favp_pick({2: 0.2}, {}, {2: 2.5, 3: 4.0}, 0.14, 0.15))            # 5頭いない
+        self.assertIsNone(L.favp_pick({2: 0.2}, {}, od, None, 0.15))
+        # アプリの数字(index.html の FAVP)と同じ
+        html = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "keiba", "index.html"), encoding="utf-8").read()
+        m = re.search(r'const FAVP = \{x_q: "([\d.]+)", w_q: "([\d.]+)", max_odds: (\d+)\};', html)
+        self.assertEqual((m.group(1), m.group(2), float(m.group(3))), (L.FAVP["x_q"], L.FAVP["w_q"], L.FAVP["max_odds"]))
+
+    def test_favp_history(self):
+        # 日ごとの成績 [日付, 点数, 的中, 払戻]: PUSH_FROM より前は push_model.json の days_fav、そこからは予想の push・push2 と確定オッズ(pre なら発走前のオッズ)
+        import tempfile, keiba_push as PU
+        hs = [{"umaban": u, "odds": o} for u, o in ((1, 2.5), (2, 3.0), (3, 6.0), (4, 9.0), (5, 20.0), (6, 30.0, ))]
+        hs.append({"umaban": 7, "odds": 1.5, "scratched": True})
+        ph = [{"umaban": 1, "push": 0.0, "push2": 0.0}, {"umaban": 2, "push": 0.2, "push2": 0.0}] + [{"umaban": u, "push": 0.0, "push2": 0.0} for u in (3, 4, 5, 6)]
+        res = {"order": [2, 4, 1], "odds": {"1": 3.2, "2": 2.8, "3": 6.0, "4": 9.0, "5": 20.0, "6": 30.0}, "payout": {"単勝": {"2": 280}}}
+        race = {"horses": hs, "result": res, "pred": {"verdict": "見送り", "horses": ph}}
+        with tempfile.TemporaryDirectory() as tmp:
+            os.makedirs(os.path.join(tmp, "days"))
+            json.dump({"date": "20261115", "races": {"202605050811": race}}, open(os.path.join(tmp, "days", "20261115.json"), "w"))
+            keep = K.OUT
+            K.OUT = tmp
+            PU._M["m"] = {"cuts": {"win_top": {"0.9": 0.14}, "pair_top": {"0.95": 0.15}},
+                          "days_fav": [["20261107", 2, 1, 330], ["20261115", 9, 9, 9]]}
+            try:
+                out, pre = K.favp_history(), K.favp_history(pre=True)
+            finally:
+                K.OUT = keep
+                PU._M.clear()
+        # 確定オッズの1番人気は 2(薄い。1着 280円)。発走前のオッズの1番人気は 1(押なし。取消の 7 は数えない)→ 数えない
+        self.assertEqual(out, [["20261107", 2, 1, 330], ["20261115", 1, 1, 280]])
+        self.assertEqual(pre, [])
+
     def test_pair_probs(self):
         # 後押しの式の組の確率(keiba_push.pair_probs): 土台(オッズ)+ 2頭の後押し。後押しが大きいほど高い。式が無ければ {}
         import math

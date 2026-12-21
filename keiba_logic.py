@@ -383,6 +383,30 @@ def oshi_picks(push, odds, cut):
             if u != fav and od[u] <= OSHI["max_odds"] and u in pu and pu[u] >= cut]
 
 
+# 1番人気に押があるときの1番人気の単勝(2026-12-21〜。候補として記録を取る段階。買い方は変えていない)。
+# 押 = アプリの「押」のマークと同じ: 後押し(2頭とも3着内の式)が上5%(濃い)か、後押し(1着の式)が上1割(薄い)。単勝 max_odds 倍以下。
+# 5年(その年を除いて作った式・確定オッズ)で 486R・的中 39.3%・単勝 106.0%(117・91・109・103・106。大きい3つを除くと 103.1%)。
+# 1番人気全部は 79.9%、1番人気の後押しが弱いと 72.5%。先に決めた 34 通りのうち、決まりを満たした1つ(tools/experiments/mark_use.py)なので、
+# 偶然のこともある。記録で確かめていく
+FAVP = {"x_q": "0.95", "w_q": "0.9", "max_odds": 50.0}
+
+
+def favp_pick(push, push2, odds, w_cut, x_cut):
+    """1番人気に押があれば {"u": 1番人気, "lv": 2(濃い)|1(薄い), "odds": 単勝}、無ければ None。
+    push・push2 = 馬番 -> 後押し(1着の式・2頭とも3着内の式)、odds = 馬番 -> 単勝オッズ(取消を除く)、
+    w_cut = 1着の式の上1割の境目、x_cut = 2頭とも3着内の式の上5%の境目。馬が5頭いない・境目が無いなら None"""
+    od = {int(u): float(o) for u, o in (odds or {}).items() if o and float(o) > 1.0}
+    if len(od) < 5 or w_cut is None or x_cut is None:
+        return None
+    fav = min(od, key=lambda u: (od[u], u))
+    pw = {int(u): v for u, v in (push or {}).items() if v is not None}.get(fav)
+    p2 = {int(u): v for u, v in (push2 or {}).items() if v is not None}.get(fav)
+    if od[fav] > FAVP["max_odds"]:
+        return None
+    lv = 2 if p2 is not None and p2 >= x_cut else 1 if pw is not None and pw >= w_cut else 0
+    return {"u": fav, "lv": lv, "odds": od[fav]} if lv else None
+
+
 # ---------------------------------------------------------------- 文字の整理
 def nfkc(s):
     return unicodedata.normalize("NFKC", s or "")
