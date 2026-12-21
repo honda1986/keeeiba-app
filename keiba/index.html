@@ -216,7 +216,7 @@ body.picking{padding-bottom:calc(140px + env(safe-area-inset-bottom))}
 .card.flash,.skipd.flash,.waitr.flash{outline:2px solid var(--pos);outline-offset:2px}
 /* 場×レース番号の表(v24 と同じ考え方。押すとそのレースへ飛ぶ) */
 .map{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:8px 8px 6px;margin-bottom:10px;overflow-x:auto;box-shadow:var(--shadow)}
-table.grid{border-collapse:separate;border-spacing:2px}
+table.grid{border-collapse:separate;border-spacing:2px 6px}
 table.grid th{font-size:10px;color:var(--muted);font-weight:600;padding:0 1px;text-align:center}
 table.grid th.v{text-align:right;white-space:nowrap;font-size:12px;color:var(--ink2);padding-right:5px}
 .cell{width:23px;height:24px;border-radius:6px;border:1px solid var(--line);background:var(--surface2);color:var(--muted);
@@ -236,6 +236,30 @@ table.grid th.v{text-align:right;white-space:nowrap;font-size:12px;color:var(--i
 .legend .g-lose i{background:var(--neg-bg);border-color:var(--neg)}
 .legend .g-ref i{background:var(--pos-bg);border-color:var(--pos)}
 .legend .g-wait i{border-style:dashed;background:none}
+/* 後押しの馬(後押しの買い目の x)がいるレース(2026-12-21): 表のマスの角・上の一覧・カードの帯に「押」 */
+.cell.push{position:relative}
+.cell.push::after{content:"押";position:absolute;top:-8px;right:-4px;width:14px;height:14px;border-radius:4px;background:var(--good);color:var(--surface);
+  font-size:9.5px;font-weight:800;line-height:14px;text-align:center}
+.legend .g-push .pmb{width:14px;height:14px;font-size:9.5px;border-radius:4px;margin-right:4px}
+.pushr{background:var(--surface);border:1px solid var(--good);border-radius:14px;margin:0 0 12px;box-shadow:var(--shadow);overflow:hidden}
+.pushr .hd{display:flex;align-items:center;gap:4px;padding:8px 12px;font-size:13px;font-weight:800;background:var(--good-bg);color:var(--good)}
+.pushr .hd span{margin-left:auto;font-variant-numeric:tabular-nums}
+.pushr .no{padding:8px 12px;font-size:12.5px;color:var(--muted)}
+.pushr.none{border-color:var(--line)}
+.pushr.none .hd{background:none;color:var(--ink2);padding-bottom:0}
+.pushr button{display:flex;align-items:center;gap:8px;width:100%;min-height:42px;padding:6px 12px;border-top:1px solid var(--line);text-align:left;font-size:13px;white-space:nowrap}
+.pushr .tm{flex:none;color:var(--ink2);font-variant-numeric:tabular-nums}
+.pushr .ti{flex:none;font-weight:800;font-size:15px}
+.pushr .hn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;font-weight:600}
+.pushr .od{flex:none;color:var(--ink2);font-variant-numeric:tabular-nums}
+.pushr .rs{flex:none;min-width:52px;text-align:right;font-size:12px;font-weight:700;color:var(--muted);font-variant-numeric:tabular-nums}
+.pushr .rs small{display:block;font-size:10.5px;font-weight:500;color:var(--muted);line-height:1.2}
+.pushr button + .no{border-top:1px solid var(--line);font-size:11.5px}
+.pushr .rs.soon{color:var(--accent)} .pushr .rs.hit{color:var(--good)}
+.rcs .pw{display:flex;flex-wrap:wrap;align-items:center;gap:2px 10px;margin-top:7px;padding:5px 9px;border-radius:8px;background:var(--good-bg);font-size:13px}
+.rcs .pw .lb{white-space:nowrap;font-size:11.5px;font-weight:800;color:var(--good)}
+.rcs .pw b{font-variant-numeric:tabular-nums}
+.rcs .pw small{font-size:12px;color:var(--ink2);font-variant-numeric:tabular-nums}
 .tools{display:flex;gap:6px;margin-bottom:8px}
 .tools input{flex:1;min-width:0;background:var(--surface);color:var(--ink);border:1px solid var(--line2);border-radius:10px;
   padding:8px 10px;font:inherit;font-size:14px}
@@ -361,7 +385,7 @@ dialog.sheet .close{display:block;width:100%;margin-top:10px;padding:9px;border-
 details.rc>summary.rcs{list-style:none;cursor:pointer}
 details.rc>summary.rcs::-webkit-details-marker{display:none}
 .rcs{padding:9px 12px 10px 13px}
-.rcs .l1{display:flex;align-items:center;gap:7px;min-width:0;white-space:nowrap}
+.rcs>.l1{display:flex;align-items:center;gap:7px;min-width:0;white-space:nowrap}
 .rcs .tm{flex:none;font-size:13px;color:var(--ink2);font-variant-numeric:tabular-nums}
 .rcs .ti{flex:none;font-size:16px;font-weight:800}
 .rcs .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:12px;color:var(--ink2)}
@@ -374,7 +398,7 @@ details.rc>summary.rcs::-webkit-details-marker{display:none}
 .rcs .chev{flex:none;color:var(--muted);font-size:12px;transition:transform .15s}
 details.rc[open]>summary .chev{transform:rotate(180deg)}
 .rc.wait .rcs .st{color:var(--muted)}
-.rcs .l2{display:flex;gap:8px;margin-top:6px;min-width:0}
+.rcs>.l2{display:flex;gap:8px;margin-top:6px;min-width:0}
 .rcs .mi{flex:none;display:flex;align-items:center;gap:3px;font-size:12.5px;white-space:nowrap}
 .rcs .mi.hm{flex:1 1 auto;min-width:0}
 .rcs .mi .n{font-weight:600}
@@ -397,6 +421,7 @@ details.rc[open]>summary .chev{transform:rotate(180deg)}
 .sv.nr{background:var(--good-bg);color:var(--good)!important}
 .rcb{border-top:1px solid var(--line);padding-top:8px}
 .rcb>.rc-m{padding:0 14px 6px}
+.rc{scroll-margin-top:64px}
 .rc.flash{outline:2px solid var(--pos);outline-offset:2px}
 .rc-h{display:flex;align-items:baseline;gap:8px;padding:13px 14px 0}
 .rc-h .ti{font-size:18px;font-weight:800}
@@ -727,18 +752,64 @@ function raceMap(rs) {
   }
   const maxR = Math.max(12, ...rs.map(r => r.rno || 0));
   const cols = Array.from({length: maxR}, (_, i) => i + 1);
+  let anyPush = false;
   const rows = venues.map(v => `<tr><th class="v" scope="row">${esc(v)}</th>${cols.map(i => {
     const r = byV.get(v).get(i);
     if (!r) return `<td></td>`;
-    const k = raceKind(r);
-    return `<td><button class="cell ${k}" data-rid="${esc(r.id)}"
-      aria-label="${esc(v)}${i}R ${esc(r.start || "")} ${KIND[k]}">${i}</button></td>`;
+    const k = raceKind(r), pu = k !== "wait" && pushHorses(r).length > 0;
+    anyPush = anyPush || pu;
+    return `<td><button class="cell ${k}${pu ? " push" : ""}" data-rid="${esc(r.id)}"
+      aria-label="${esc(v)}${i}R ${esc(r.start || "")} ${KIND[k]}${pu ? " 後押しの馬あり" : ""}">${i}</button></td>`;
   }).join("")}</tr>`).join("");
   const seen = new Set(rs.map(raceKind));
   const lg = ["buy", "hit", "lose", "skip", "wait"].filter(k => seen.has(k))
     .map(k => `<span class="g-${k}"><i></i>${KIND[k]}</span>`).join("");
   return `<div class="map"><table class="grid"><thead><tr><th></th>${cols.map(i => `<th scope="col">${i}</th>`).join("")}</tr></thead>
-    <tbody>${rows}</tbody></table><div class="legend">${lg}<span>押すとそのレースへ</span></div></div>`;
+    <tbody>${rows}</tbody></table><div class="legend">${anyPush ? `<span class="g-push">${pmb(2)}後押しの馬がいる</span>` : ""}${lg}<span>押すとそのレースへ</span></div></div>`;
+}
+
+// 後押しの馬(後押しの買い目の x)がいるレースの目印(2026-12-21)。[{u, od(単勝), rk(着順。無ければ 0), ret(その馬の買い目の払戻の合計), by}]。
+// 終わったレースは確定オッズで選び直すので、発走前に出ていた馬とずれることがある。どちらかに入っていれば出して by で分かるようにする
+// ("確定で対象" = 発走前のオッズでは出ていなかった、"発走前だけ" = 確定オッズでは外れた。両方なら "")。
+// 「押」のマーク(濃い)は1日の半分のレースに付くので、買い目になる馬がいるレース(1日 0〜6)だけに付ける。買い目の箱と同じ oshiOf から出す
+function pushHorses(r) {
+  const so = oshiOf(r), m = new Map();
+  if (!so) return [];
+  const add = (xs, by) => {
+    for (const x of xs) {
+      if (!m.has(x.x)) m.set(x.x, {u: x.x, od: x.od, done: so.done, rk: so.done ? r.result.order.indexOf(x.x) + 1 : 0, ret: 0, by: by(x)});
+      m.get(x.x).ret += x.ret || 0;
+    }
+  };
+  add(so.picks, x => so.pre && !so.pre.some(y => y.x === x.x) ? "確定で対象" : "");
+  add((so.pre || []).filter(y => !so.picks.some(x => x.x === y.x)), () => "発走前だけ");
+  return [...m.values()];
+}
+// 上の一覧。押すとそのレースへ飛ぶ
+function pushRacesInner() {
+  if (KOCHI || !state.push || state.center === "nar") return "";
+  const rs = races().filter(r => centerOkR(r) && r.center === "jra");
+  if (!rs.length) return "";
+  const xs = rs.flatMap(r => pushHorses(r).map(x => ({r, x}))), left = rs.some(r => !r.result);
+  if (!xs.length)
+    return `<div class="pushr none"><div class="hd">${pmb(2)}後押しの馬がいるレース</div><div class="no">${!left ? "この日はありません。"
+      : rs.some(r => r.horses.some(h => h.odds)) ? "いまのオッズではありません(オッズが動くと出ることがあります)。" : "オッズが出ると、ここに出ます。"}</div></div>`;
+  return `<div class="pushr"><div class="hd">${pmb(2)}後押しの馬がいるレース<span>${new Set(xs.map(x => x.r.id)).size}レース</span></div>${xs.map(({r, x}) => {
+    const m = x.done ? null : untilClose(state.day.date, r);
+    const [c, t] = x.done ? (x.ret ? ["hit", "的中 " + yen(x.ret)] : ["", "外れ"]) : m == null ? ["", ""] : m <= 0 ? ["", "締切"] : m < 120 ? ["soon", `締切 ${m}分`] : ["", ""];
+    return `<button data-rid="${esc(r.id)}"><span class="tm">${esc(r.start || "")}</span><span class="ti">${esc(r.venue)} ${r.rno}R</span>
+      <span class="hn">${x.u} ${esc(hname(r, x.u))}</span><span class="od">${x.od}倍</span><span class="rs ${c}">${t}${x.by ? `<small>${x.by}</small>` : ""}</span></button>`;
+  }).join("")}${xs.some(({x}) => x.by) ? `<div class="no">「確定で対象」は発走前のオッズでは出ていなかった馬、「発走前だけ」は確定オッズでは外れた馬です。</div>` : ""}</div>`;
+}
+// 一覧と表を描く(オッズを取り直すと後押しの馬が替わるので、買い目のまとめと一緒に描き直す。中身が同じなら触らない)
+function drawPushRaces() {
+  for (const [id, html] of [["#pushraces", pushRacesInner()], ["#rmap", raceMap(allRaces().filter(centerOkR))]]) {
+    const el = $(id);
+    if (!el || el._h === html) continue;
+    const cur = el.querySelector(".cell.cur");
+    el._h = html; el.innerHTML = html;
+    el.querySelectorAll("[data-rid]").forEach(b => { b.onclick = () => jumpRace(b.dataset.rid); if (cur && cur.dataset.rid === b.dataset.rid) b.classList.add("cur"); });
+  }
 }
 
 // 名前と、中央・高知の切り替え
@@ -800,6 +871,7 @@ function daySumInner() {
 function drawDaySum() {
   const el = $("#daysum");
   if (el) el.innerHTML = daySumInner();
+  drawPushRaces();
 }
 
 function renderRace() {
@@ -834,11 +906,12 @@ function renderRace() {
     <div id="nextbuy"></div>
     ${state.noRace && d.date === state.noRace.pick ? `<div class="srcnote">今日 ${fmtD(state.noRace.today).slice(5)} は${KOCHI ? "高知" : "中央"}の開催がありません。
       ${state.noRace.next ? "次の開催の予想を出しています(出馬表は土曜分が木曜、日曜分が金曜に出ます)。" : "最後の開催を出しています。"}</div>` : ""}
+    <div id="pushraces"></div>
     <div class="daysum" id="daysum">${daySumInner()}</div>
     ${CENTERS.length > 1 ? `<div class="chips" role="group" aria-label="中央・地方">
       ${[["all","中央+地方"],["jra","中央"],["nar","地方"]].map(([k,t]) => `<button class="chip" data-c="${k}" aria-pressed="${state.center===k}">${t}</button>`).join("")}
     </div>` : ""}
-    ${raceMap(mapRs)}
+    <div id="rmap"></div>
     <div class="chips k" role="group" aria-label="レースの状態">
       ${kinds.map(([k, t]) => `<button class="chip" data-f="${k}" aria-pressed="${state.filter===k}">${t}<b>${cnt[k]}</b></button>`).join("")}
     </div>
@@ -854,11 +927,11 @@ function renderRace() {
   $("#next").onclick = () => goDay(1);
   drawOddsBar();
   drawNextBuy();
+  drawPushRaces();
   $("#pick").onclick = () => { state.calMonth = d.date.slice(0, 6); openCalendar(); };
   el.querySelectorAll("[data-f]").forEach(b => b.onclick = () => { state.filter = b.dataset.f; saveRace(); renderRace(); });
   el.querySelectorAll("[data-c]").forEach(b => b.onclick = () => { state.center = b.dataset.c; saveRace(); renderRace(); });
   el.querySelectorAll("[data-vn]").forEach(b => b.onclick = () => { state.venue = b.dataset.vn; saveRace(); renderRace(); });
-  el.querySelectorAll(".cell[data-rid]").forEach(b => b.onclick = () => jumpRace(b.dataset.rid));
   $("#q").oninput = e => { state.q = e.target.value; drawList(); };
   $("#qclr").onclick = () => { state.q = ""; $("#q").value = ""; drawList(); };
   drawList();
@@ -922,7 +995,8 @@ function jumpRace(rid, smooth = true) {
   const node = document.getElementById("r-" + rid);
   if (!node) return;
   if (node.tagName === "DETAILS") node.open = true;
-  node.scrollIntoView({behavior: smooth ? "smooth" : "auto", block: "center"});
+  // 開いたカードは画面より長いので、頭(レース名・後押しの馬)が見える所に合わせる
+  node.scrollIntoView({behavior: smooth ? "smooth" : "auto", block: node.offsetHeight > innerHeight * 0.7 ? "start" : "center"});
   node.classList.add("flash"); setTimeout(() => node.classList.remove("flash"), 1600);
   document.querySelectorAll(".cell.cur").forEach(c => c.classList.remove("cur"));
   const c = document.querySelector(`.cell[data-rid="${rid}"]`);
@@ -1402,6 +1476,9 @@ function rcSumInner(r) {
     return `<span class="mi${nm ? " hm" : ""}${done && rk && rk <= 3 ? " in" : ""}"><b class="m">${mk}</b>${evU(r, u)}${pushMark(r, u)}${nm ? `<span class="n">${esc(hname(r, u))}</span>` : ""}<span class="p">${v}</span></span>`;
   };
   const l2 = p.honmei ? `<div class="l2">${mi("◎", p.honmei, true)}${mi("○", p.taikou)}${mi("▲", (p.aite || [])[0])}</div>` : "";
+  // 後押しの馬の帯(後押しの買い目があるレースだけ)
+  const ph = pushHorses(r);
+  const lp = ph.length ? `<div class="pw"><span class="lb">${pmb(2)}後押しの馬</span>${ph.map(x => `<span><b>${x.u} ${esc(hname(r, x.u))}</b> <small>${x.od}倍${x.done ? " · " + (x.rk ? x.rk + "着" : "着外") : ""}${x.by ? " · " + x.by : ""}</small></span>`).join("")}</div>` : "";
   // 買い目の札。発走前は 後押しの 馬連・ワイド を1枚に。結果が出たら券種ごとに 的中(払戻)/外れ
   const chips = [], chip = (lb, t, x, cls) => chips.push(`<span class="bc ${cls}"><i>${lb}</i>${t}${x ? ` <em>${x}</em>` : ""}</span>`);
   const res3 = (dn, ret) => dn ? (ret > 0 ? ["hit", yen(ret)] : ["lose", "外れ"]) : ["", ""];
@@ -1428,7 +1505,7 @@ function rcSumInner(r) {
   const l3 = chips.length ? `<div class="l3">${chips.join("")}</div>` : "";
   const D = r.horses && r.horses.some(h => h.odds) ? evData(r) : null;
   const l4 = D ? `<div class="l4"><span class="lb">${D.hasP ? "後押し込み" : "期待値"}</span>${evSummary(r, D)}</div>` : "";
-  return l1 + l2 + l3 + l4;
+  return l1 + lp + l2 + l3 + l4;
 }
 // 開いているカード(描き直しても開いたまま。このタブのあいだだけ覚える)
 const RC_OPEN = new Set((() => { try { const v = JSON.parse(sessionStorage.getItem("keiba-rc-open") || "[]"); return Array.isArray(v) ? v : []; } catch (e) { return []; } })());
@@ -2260,7 +2337,7 @@ async function myTotal(votes) {
       <tr><td>収支</td><td class="${rt >= st ? "good" : "neg"}"><b>${yen(rt - st)}(${pct(rt, st)})</b></td></tr></tbody></table>`
     : `結果待ち ${wait}点`;
 }
-setInterval(() => { if (!$("#v-vote").hidden) renderVote(); if (!$("#v-race").hidden) drawNextBuy(); }, 60000);
+setInterval(() => { if (!$("#v-vote").hidden) renderVote(); if (!$("#v-race").hidden) { drawNextBuy(); drawPushRaces(); } }, 60000);
 
 // ---------------------------------------------------------------- オッズ(アプリでその場で取る)
 // Androidアプリは netkeiba から直接オッズを取れる(KeibaApp.fetch)。開いたとき・「オッズ更新」で、発走前のレースを取り直す。
@@ -3274,7 +3351,8 @@ function oshiRule() {
         当たりを増やすために足す。足したワイドだけではほぼ100%で、3点にするともうけの割合は少し下がる(2点 118% → 3点 112%)が、当たる回数は倍近くになる</li>
       <li><b>条件</b>1番人気の後押し(1着の式)が、単勝20倍以下の馬の中で下20%(過去の成績が良く見えて買われすぎ)で、1番人気が ${OSHI2.fav_min_odds.toFixed(1)}倍より上
         (${OSHI2.fav_min_odds.toFixed(1)}倍以下は1番人気が 74% 3着内に来て、馬連 94%・ワイド 108% だったので買わない。2026-11-28〜)。
-        後押しの馬は、1番人気でない・単勝 ${OSHI2.max_odds}倍以下・後押し(2頭とも3着内の式)が上5%。後押しの馬が2番人気なら、相手は3番人気。年に約300頭</li>
+        後押しの馬は、1番人気でない・単勝 ${OSHI2.max_odds}倍以下・後押し(2頭とも3着内の式)が上5%。後押しの馬が2番人気なら、相手は3番人気。年に約300頭。
+        この馬がいるレースは、レースの画面の上の一覧・表の<b class="pmb l2">押</b>・カードの緑の帯で分かる(「押」のマークだけの馬は1日の半分ほどのレースにいるので、目印は買い目になる馬だけ)</li>
       <li><b>なぜ</b>後押し(2頭とも3着内の式)が強い馬は、オッズの見込みより3着内に来る。1番人気が買われすぎのレースでは、相手は1番人気より2番人気の方が良い
         (相手を1番人気・3〜6番人気にすると 90〜95%。1番人気によらず全部のレースでも、2番人気と組むと 馬連 108%・ワイド 102%)</li>
       <li><b>当たりは少ない</b>的中は 馬連 5%・ワイド 14% ほど。年ごとに上下する(下の表)。約170の組み合わせから見つけた形なので、これからの記録で確かめる</li>
