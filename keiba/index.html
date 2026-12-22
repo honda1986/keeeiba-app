@@ -315,6 +315,27 @@ dialog.sheet .close{display:block;width:100%;margin-top:10px;padding:9px;border-
 
 .evbox .evs small{font-size:11px;margin-left:1px}
 .evin{padding:0 14px 12px}
+/* 馬のレーティング(2026-12-22)。たたみ方は期待値の欄と同じ */
+.rtbox{border-top:1px solid var(--line)}
+.rtbox>summary{display:flex;align-items:center;gap:8px;padding:10px 14px;font-size:13px;font-weight:600;color:var(--ink2)}
+.rtbox>summary::after{content:"▾";color:var(--muted)}
+.rtbox[open]>summary::after{content:"▴"}
+.rts{margin-left:auto;min-width:0;display:flex;gap:9px;font-size:12px;font-weight:500;color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
+.rts b{font-size:13.5px;color:var(--ink);margin-left:3px}
+.rtin{padding:0 14px 12px}
+.rtr{display:grid;grid-template-columns:18px 24px minmax(0,1fr) 52px 30px;gap:7px;align-items:center;padding:7px 0;border-top:1px solid var(--line)}
+.rtr.d{grid-template-columns:18px 24px minmax(0,1fr) 38px 30px 34px}
+.rtr .k{font-size:11.5px;color:var(--muted);text-align:right}
+.rtr .n{min-width:0;font-size:14px;font-weight:600;line-height:1.3;overflow-wrap:anywhere}
+.rtr .n small{display:block;white-space:nowrap;font-size:11px;font-weight:500;color:var(--muted);font-variant-numeric:tabular-nums}
+.rtr .n small b{font-weight:700;color:var(--good)}
+.rtr .n small i{font-style:normal;color:var(--neg)}
+.rtr .bar{height:7px;border-radius:4px;background:var(--line);overflow:hidden}
+.rtr .bar i{display:block;height:100%;background:var(--s1);border-radius:4px}
+.rtr .v{text-align:right;font-size:15.5px;font-weight:800}
+.rtr .rk{font-size:12px;font-weight:700;text-align:center;padding:1px 0;border-radius:6px;background:var(--surface2);color:var(--muted)}
+.rtr .rk.in{background:var(--good-bg);color:var(--good)}
+.rtnote{font-size:11.5px;color:var(--muted);line-height:1.65;padding-top:8px;border-top:1px solid var(--line)}
 .evc{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 0 6px}
 .evc::-webkit-scrollbar{display:none}
 .evc .chip{padding:4px 11px;font-size:12px;white-space:nowrap}
@@ -1520,7 +1541,7 @@ function card(r) {
   const k = raceKind(r);
   return `<details class="rc k-${k}" id="r-${esc(r.id)}"${RC_OPEN.has(r.id) ? " open" : ""}><summary class="rcs">${rcSumInner(r)}</summary>
     <div class="rcb"><div class="rc-m">${meta(r)} <span class="czs">${chaosTag(r, true)}</span></div>${marks(r)}
-    <div class="oshiw">${oshiInner(r)}</div><div class="fpw">${favpInner(r)}</div><div class="evww">${evWideInner(r)}</div>${modelPick(r, true)}${evBox(r)}
+    <div class="oshiw">${oshiInner(r)}</div><div class="fpw">${favpInner(r)}</div><div class="evww">${evWideInner(r)}</div>${modelPick(r, true)}${rtBox(r)}${evBox(r)}
     <details class="more"><summary>くわしく(理由・コース・全馬の評価)</summary>${detailInner(r)}</details></div></details>`;
 }
 
@@ -1645,7 +1666,7 @@ function skipRow(r) {
     <b>${esc(r.venue)} ${r.rno}R</b><span class="tm num">${esc(r.start || "")}</span>
     <span class="r">${esc(shortReason(r.pred.reason))}</span><span class="czs">${chaosTag(r, true)}</span>
     ${done ? `<span class="rs num">${res.order.slice(0, 3).join("-")}</span>` : ""}</summary>
-    <div class="rc-m" style="padding-top:2px">${meta(r)}</div>${marks(r)}<div class="oshiw">${oshiInner(r)}</div><div class="fpw">${favpInner(r)}</div><div class="evww">${evWideInner(r)}</div>${evBox(r)}${detailInner(r)}</details>`;
+    <div class="rc-m" style="padding-top:2px">${meta(r)}</div>${marks(r)}<div class="oshiw">${oshiInner(r)}</div><div class="fpw">${favpInner(r)}</div><div class="evww">${evWideInner(r)}</div>${rtBox(r)}${evBox(r)}${detailInner(r)}</details>`;
 }
 
 const evCls = v => v >= 1 ? "ev up" : "ev";
@@ -2589,6 +2610,37 @@ function evInner(r, D = evData(r)) {
       <br>「当たりやすい順」は確率の高い順。「期待値の順」なども、確率の高い ${EV_N.tan[0]}頭・${EV_N.wide[0]}組(もっと見るなら ${EV_N.tan[1]}頭・${EV_N.wide[1]}組)の中で並べる。
     </div></details>`;
 }
+// 馬のレーティング(2026-12-22 利用者の希望)= モデルの3着内の確率(合計3にそろえる)と後押し(1着の式)から出したレースの中の1着の見込み p を、
+// 50 + 10 × log2(p ÷ レースの p の幾何平均)にしたもの。平均的な馬が 50、10点上なら勝つ見込みが2倍。オッズは使わない(前日から出る)。
+// 重みは tools/experiments/horse_rating.py(中央 2022〜2026年の条件つきロジット)。後押しの無いレース(11/14 まで・高知)は出さない
+const RATE = {l: 0.8840, l2: -0.0761, push: 0.4751, unit: 10 / Math.LN2};
+const RTV = {open: store.get("keiba-rt-open") === "1"};
+function ratings(r) {
+  const gone = new Set((r.horses || []).filter(h => h.scratched).map(h => h.umaban));
+  const hs = ((r.pred || {}).horses || []).filter(h => h.p3 != null && !gone.has(h.umaban));
+  if (KOCHI || hs.length < 5 || !hs.some(h => h.push != null)) return [];
+  const tot = hs.reduce((a, h) => a + h.p3, 0), mean = xs => xs.reduce((a, v) => a + v, 0) / xs.length;
+  const m = hs.map(h => { const p = Math.min(Math.max(h.p3 * 3 / tot, 1e-3), 0.99), l = Math.log(p / (1 - p)); return RATE.l * l + RATE.l2 * l * l; });
+  const w = hs.map(h => RATE.push * (h.push || 0)), mm = mean(m), mw = mean(w);
+  return hs.map((h, i) => ({u: h.umaban, r: 50 + RATE.unit * (m[i] - mm + w[i] - mw), push: RATE.unit * (w[i] - mw), p3: h.p3})).sort((a, b) => b.r - a.r || a.u - b.u);
+}
+const rtSummary = xs => xs.slice(0, 3).map(x => `<span>${x.u}番<b>${Math.round(x.r)}</b></span>`).join("");
+function rtInner(r, xs) {
+  const res = r.result, done = !!(res && (res.order || []).length >= 3), pr = r.pred || {};
+  const mk = {[(pr.aite || [])[0]]: "▲", [pr.taikou]: "○", [pr.honmei]: "◎"};
+  return xs.map((x, i) => {
+    const rk = done ? res.order.indexOf(x.u) + 1 : 0, d = Math.round(x.push);
+    return `<div class="rtr${done ? " d" : ""}"><span class="k num">${i + 1}</span><span class="evu">${x.u}</span>
+      <span class="n">${pushMark(r, x.u)}${esc(hname(r, x.u))}${mk[x.u] ? ` <span class="mkc">${mk[x.u]}</span>` : ""}<small>3着内 ${Math.round(x.p3 * 100)}%・後押し ${d > 0 ? `<b>+${d}</b>` : d < 0 ? `<i>−${-d}</i>` : "0"}</small></span>
+      <span class="bar"><i style="width:${Math.max(0, Math.min(100, x.r)).toFixed(0)}%"></i></span><span class="v num">${Math.round(x.r)}</span>
+      ${done ? `<span class="rk ${rk && rk <= 3 ? "in" : ""}">${rk ? rk + "着" : "-"}</span>` : ""}</div>`;
+  }).join("") + `<div class="rtnote">このレースの平均的な馬が50。10点上なら、勝つ見込みが約2倍。成績などのモデルの見立てに後押しを足したもので、<b>オッズは入っていません</b>。「後押し」は、後押しで動いた点数(レースの平均との差)。
+    レースの中での比べ方なので、ほかのレースの数字とは比べられません。強い順の目安で、数字が高い馬を買えばもうかるわけではありません(過去5年で、1位の馬の単勝の回収率は 82%)。</div>`;
+}
+function rtBox(r) {
+  const xs = ratings(r);
+  return xs.length ? `<details class="rtbox"${RTV.open ? " open" : ""}><summary><span>レーティング</span><span class="rts">${rtSummary(xs)}</span></summary><div class="rtin">${rtInner(r, xs)}</div></details>` : "";
+}
 function evBox(r) {
   if (!r.horses || !r.horses.some(h => h.odds)) return "";
   const D = evData(r);
@@ -2613,6 +2665,7 @@ document.addEventListener("click", e => {
 document.addEventListener("toggle", e => {
   const d = e.target;
   if (d && d.matches && d.matches("details.evbox")) { EVV.open = d.open; store.set("keiba-ev-open", d.open ? "1" : "0"); }
+  if (d && d.matches && d.matches("details.rtbox")) { RTV.open = d.open; store.set("keiba-rt-open", d.open ? "1" : "0"); }
 }, true);
 
 const oddsState = {at: 0, day: "", busy: false, ok: 0, ng: 0};
@@ -2653,6 +2706,8 @@ function updateOddsDom(r) {
     if (es) es.innerHTML = evSummary(r, D);
     if (ek) ek.textContent = evKind(r, D);
   }
+  const rt = box.querySelector(".rtin"), xr = rt ? ratings(r) : [];
+  if (xr.length) { rt.innerHTML = rtInner(r, xr); box.querySelector(".rts").innerHTML = rtSummary(xr); }      // 取消と「押」のマークが替わる
   const mk3 = box.querySelector(".mk3");
   if (mk3) mk3.outerHTML = marks(r);                         // 後押しのマークは単勝50倍以下の馬だけなので、オッズで替わる
   box.querySelectorAll("[data-pm]").forEach(el => { el.innerHTML = pushMark(r, +el.dataset.pm); });
@@ -3285,6 +3340,9 @@ function pushRule() {
         ◎○▲の行・たたんだカード・後押しの買い目の箱・期待値の表・全馬の表・買い目を作る に出す。<b>マークは単勝${PMK_MAX}倍以下の馬だけ</b>(札と後押しの買い目は20倍以下の馬だけ)。
         それより上の人気薄は、過去の成績が見劣りするので後押しの数字が大きく出るが、実際は市場の見立てどおり来ない
         (11/15〜12/20: 押のマークの馬は 50倍以下 533頭で 単勝 101%・複勝 103%、50倍超え 837頭は同じオッズの他の馬よりも来なかった)</li>
+      <li><b>レーティング</b>(レースのカードの欄)モデルの3着内の確率に、この後押しを足して、レースの中の強さを1つの数字にしたもの。平均的な馬が50で、10点上なら勝つ見込みが約2倍。
+        オッズは使わない。後押しで動くのは、ほとんどの馬で3点まで。過去5年の1位の馬は 勝率 29.6%・3着内 61.5%・単勝 82%・複勝 86%。
+        1位が2位を15点以上はなしていると 勝率 47.8%・3着内 78.2% だが、単勝は 81% で、<b>強い順は分かっても、もうけにはならない</b></li>
       <li><b>ワイドの的中率を上げても、3連複の回収率は上がらない</b>今の買うレースで◎○を「オッズでいちばん来そうな組」に替えると、
         2頭とも3着内は 44.5% → 50.7% に上がるが、ワイドの回収率は 90% → 85%、3連複は 85% → 84% と変わらない(当たりやすい組は配当が安い)。
         回収率を動かすのは的中率ではなく、<b>買われすぎていない馬を買うこと</b></li>
