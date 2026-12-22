@@ -91,13 +91,13 @@ def main():
             te = yr == y
             for k, tr, drop in (("先の年なし", yr < y, {z for z in ys if z >= y}), ("その年を除く", ~te, {y})):
                 X = np.hstack([Z, zrace(Q.cols(drop), st, sizes)]); b = TP.fit_win(BW[tr], X[tr], win[tr], sizes[(ry < y) if k == "先の年なし" else ry != y], l2=L2, full=True)
-                v = X @ b[kb:]; a = te & m; hi = a & (v >= np.quantile(v[a], .9)); lo = a & (v <= np.quantile(v[a], .2)); T_[k].append([y] + [(int(s.sum()), round(float(tan[s].mean()), 1), round(float(fuku[s].mean()), 1)) for s in (hi, lo, lo & (h["odds"] <= 5))])
+                v = X @ b[kb:]; w[te] = v[te] if k == "先の年なし" else w[te]; a = te & m; hi = a & (v >= np.quantile(v[a], .9)); lo = a & (v <= np.quantile(v[a], .2)); T_[k].append([y] + [(int(s.sum()), round(float(tan[s].mean()), 1), round(float(fuku[s].mean()), 1)) for s in (hi, lo, lo & (h["odds"] <= 5))])
         for k, t in T_.items():
             print(k)
             for r in t:
                 print("  {} 狙 {} 弱い {} 5倍以下で弱い {}".format(*r))
             print("  計", *["単勝 {:.1f}% 複勝 {:.1f}%".format(*(sum(r[i][0] * r[i][c] for r in t) / sum(r[i][0] for r in t) for c in (1, 2))) for i in (1, 2, 3)], sep=" / ")
-        return None
+        return D, w                                       # w は3年目からだけ入っている
     for y in sorted(set(ry)):
         te = yr == y; X = np.hstack([Z, zrace(Q.cols({y}), st, sizes)]); b = TP.fit_win(BW[~te], X[~te], win[~te], sizes[ry != y], l2=L2, full=True); w[te] = X[te] @ b[kb:]
         b0 = TP.fit_win(BW[~te], X[~te][:, :0], win[~te], sizes[ry != y], full=True); s2 = sizes[ry == y]; t2 = np.concatenate([[0], np.cumsum(s2)[:-1]]); W = win[te] == 1
