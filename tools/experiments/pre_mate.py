@@ -14,7 +14,8 @@
   買い目は 馬連とワイドを1点ずつ
 入れる決まり(穴狙い・「押」の使い方の実験と同じ): 馬連+ワイドの合計で 5年の回収率 100%以上・どの年も 90%以上・大きい払戻3つを除いても 100%以上・300点以上。
   今の買い目から替えるのは、さらに今より下がらないときだけ。確定オッズで選ぶ形は、発走前には分からない確定の人気を使うぶん甘めに出る。
-  「前日」で全部決める形は、選んだとおりに買えるので甘くならない"""
+  「前日」で全部決める形は、選んだとおりに買えるので甘くならない
+結果(README「相手を、事前に決められるか」): 相手を事前に決めると 81〜104%(今 118%)で、どれも決まりを満たさない。替えない"""
 import os, pickle, sys, time
 from collections import defaultdict
 import numpy as np
@@ -76,6 +77,11 @@ for Y in YS:
         b = np.linalg.lstsq(Zy, v[m], rcond=None)[0]
         assert np.abs(Zy @ b - v[m]).max() < 1e-6
         v0[m] = v[m] - Zy[:, ji] @ b[ji]
+hi, hi0 = m20 & (q >= X2), m20 & (q0 >= X2)          # 濃い「押」(単勝20倍以下)が、馬体重の有る無しで替わる数
+wk = [(w[s0 + j] <= W2, w0[s0 + j] <= W2) for s0, n in zip(st, sizes) for j in [int(np.argmin(odds[s0:s0 + n]))]]
+print("馬体重なしの後押し: 濃い馬 あり {}頭・なし {}頭・両方 {}頭 / 1番人気が弱い あり {}R・なし {}R・両方 {}R / 後押しの相関 {:.3f}・{:.3f}".format(
+    hi.sum(), hi0.sum(), (hi & hi0).sum(), sum(a for a, _ in wk), sum(b for _, b in wk), sum(a and b for a, b in wk),
+    np.corrcoef(q, q0)[0, 1], np.corrcoef(w, w0)[0, 1]))
 B = defaultdict(list); same = defaultdict(list); NR = defaultdict(set)
 
 
