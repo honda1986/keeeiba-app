@@ -1491,14 +1491,14 @@ const nrTag = (r, u) => { const v = nrLv(r, u); return v > 0 ? `<span class="tag
 const nrStat = () => (state.nerai || {}).stats || null;
 // カードの「狙い目」の箱: 強い馬と、人気(5倍以下)なのに弱い馬
 function nrInner(r) {
-  const st = nrStat(), {hi, lo} = nrHorses(r);
+  const st = nrStat(), {hi, lo} = nrHorses(r), hs = (r.pred || {}).horses || [], nodata = hs.filter(h => h.nruns === 0).length > hs.length / 2;
   if (!st || !(hi.length || lo.length)) return "";
   const row = (x, mk) => `<div class="x">${mk}<span class="n">${x.u} ${esc(hname(r, x.u))}</span><span class="o num">${x.od}倍</span>${x.rk == null ? ""
     : `<span class="r ${x.rk && x.rk <= 3 ? "good" : ""}">${x.rk ? x.rk + "着" : "着外"}${x.pay ? "・単勝 " + yen(x.pay) : ""}</span>`}</div>`;
   const t = [hi.length ? `狙 ${st.strong.tan.toFixed(0)}%(20倍以下の全部は ${st.all.tan.toFixed(0)}%)` : "", lo.length ? `弱 ${st.weak5.tan.toFixed(0)}%(5倍以下の全部は ${st.all5.tan.toFixed(0)}%)` : ""].filter(Boolean);
   return `<div class="nrb"><div class="h">狙い目<small>後押しとは別の式。買い目には使わない</small></div>
     ${hi.map(x => row(x, nrb)).join("")}${lo.map(x => row(x, nrw)).join("")}
-    <div class="nt">${hi.length ? "狙 = オッズのわりに来やすい馬。" : ""}${lo.length ? "弱 = 人気(5倍以下)なのに、オッズのわりに来にくい馬。" : ""}過去5年の単勝の回収率は ${t.join("、")}</div></div>`;
+    <div class="nt">${nodata ? "<b>新馬戦など、過去のレースが無い馬が多いレース。</b>走りの成績が使えないので、おもに血統・騎手・厩舎から出しています。<br>" : ""}${hi.length ? "狙 = オッズのわりに来やすい馬。" : ""}${lo.length ? "弱 = 人気(5倍以下)なのに、オッズのわりに来にくい馬。" : ""}過去5年の単勝の回収率は ${t.join("、")}</div></div>`;
 }
 const pushMark = (r, u) => ((r.horses || []).find(h => h.umaban === u) || {}).scratched ? ""
   : pmb(pushMk((((r.pred || {}).horses) || []).find(h => h.umaban === u), +markOdds(r)[u])) + nrMk(r, u);       // 「押」と「狙」「弱」
@@ -3531,6 +3531,7 @@ function nrRule() {
     <ul class="rules">
       <li><b>何か</b>オッズのわりに来やすい馬に付ける、もう1つの印 ${nrb}。後押しの材料に、騎手・厩舎・血統(父・母の父)・枠などが<b>これまでオッズの見込みよりどれだけ多く来たか</b>の「癖」を足した別の式。
         オッズは点数に使わない。単勝${NR_MAX}倍以下の馬の上1割に「狙」、下2割は全馬の表に「狙い目 弱」。そのうち人気(単勝${NR_POP}倍以下)の馬には ${nrw} のマークも付く。
+        新馬戦では走りの成績が無いので、おもに血統・騎手・厩舎の癖で付く。
         「狙」の馬がいるレースは、レースの画面の上の一覧・場ごとの表・カードの帯で分かる(1日の半分ほどのレースにいる)</li>
       <li><b>後押しとのちがい</b>単勝の見分けは狙い目の方が良い。でも後押しの買い目(馬連・ワイド)を狙い目の式で選ぶと、回収率は上がらなかった(114% → 106%)。
         だから<b>後押しの買い目・「押」のマークは今までの式のまま</b>で、狙い目は馬を見るときの目安として別に出す</li>

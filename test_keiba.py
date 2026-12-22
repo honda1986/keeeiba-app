@@ -1077,6 +1077,27 @@ class Nerai(unittest.TestCase):
         self.assertEqual(N.level(0.5, 3, None), 0)
 
 
+class NeraiShinba(unittest.TestCase):
+    """見送るレース(新馬など)にも狙い目だけは付ける。確率・後押しは出さない(2026-12-22)"""
+    def test_skipped_race(self):
+        from unittest import mock
+        import keiba_model as KM
+        race = {"id": "202606050605", "center": "jra", "venue": "中山", "surface": "芝", "dist": 1600, "baba": "良", "name": "2歳新馬", "cls": 1,
+                "horses": [{"umaban": i, "waku": (i + 1) // 2, "name": "馬%d" % i, "jockey": "J", "trainer": "T", "sex_age": "牡2", "kinryo": 56.0, "past": []} for i in range(1, 9)]}
+        def fake(rc, out, rows):
+            self.assertEqual([u for u, _ in rows], list(range(1, 9)))
+            for h in out["horses"]:
+                h["nr"] = 0.1
+        with mock.patch("keiba_nerai.add", side_effect=fake) as m:
+            p = L.predict(race, "20261220")
+            self.assertEqual((p["verdict"], m.call_count), ("見送り", 1))
+            self.assertIn("過去走のない馬", p["reason"])
+            self.assertTrue(all(h["nr"] == 0.1 and "push" not in h and "p3" not in h for h in p["horses"]))
+            L.predict(race, "20261220", use_model=False)                     # 学ぶときの材料作りでは呼ばない
+            L.predict(dict(race, center="kochi"), "20261220")                 # 高知は出さない
+            self.assertEqual(m.call_count, 1)
+
+
 class CarryOver(unittest.TestCase):
     """出馬表を取り直しても、馬柱・オッズ・血統は消えない(2026-12-22。血統が消えていた)"""
 

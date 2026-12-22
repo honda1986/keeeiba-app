@@ -371,11 +371,26 @@ def add_push(race, out, rows):
     if TAG or race.get("center", "jra") != "jra":      # 高知のモデル(TAG)では出さない
         return
     PU.add(out, rows)
+    _nerai(race, out, rows)
+
+
+def _nerai(race, out, rows):
     try:                                  # 狙い目(後押しとは別の式。keiba_nerai.py)。出せなくても予想は続ける
         import keiba_nerai as N
         N.add(race, out, rows)
     except Exception as e:
         print("狙い目を出せない", type(e).__name__, e)
+
+
+def add_nerai_only(race, today, out):
+    """予想を見送るレース(新馬など過去走のない馬が多い・頭数が少ない)に、狙い目だけを足す(中央だけ。2026-12-22)。
+    過去の日の狙い目はこのレースも含めて数えているので、これからの日も同じにそろえる。確率・後押しは今までどおり出さない"""
+    if TAG or race.get("center", "jra") != "jra":
+        return
+    bst, meta = load()
+    if bst:
+        sp = SP.load() if any(k.startswith(("spd_", "l3fig_")) for k in meta["features"]) else None
+        _nerai(race, out, race_rows(race, today, out, meta["l3f_norm"], meta.get("jt"), sp))
 
 
 def model_files(meta):

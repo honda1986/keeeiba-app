@@ -837,16 +837,19 @@ def predict(race, today=None, use_model=True, probs=None):
     rb = {r["umaban"]: r for r in res}
 
     # 規則 1・4: まず買うレースか
+    live = use_model and probs is None
     nodata = sum(1 for e in evs if e["nruns"] == 0)
     if n < TH["min_runners"]:
         out["reason"] = "{}頭立て(配当妙味なし)".format(n)
-        return out
-    if nodata / n > TH["max_nodata"]:
+    elif nodata / n > TH["max_nodata"]:
         out["reason"] = "過去走のない馬が多い(新馬・能力不明)"
+    if out.get("reason"):
+        if live:                                # 見送るレースにも、狙い目(血統・騎手などの「癖」が主な材料)だけは付ける
+            import keiba_model as KM
+            KM.add_nerai_only(race, today, out)
         return out
 
     # 3着以内の確率モデル(手作りの評価・加減点も材料にしている)
-    live = use_model and probs is None
     keep = {}
     if live:
         import keiba_model as KM            # keiba_model は keiba_logic を読むので、ここで読む
