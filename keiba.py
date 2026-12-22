@@ -1438,6 +1438,45 @@ def oshi_history(pre=False):
     return out
 
 
+NERAI_FROM = "20261223"       # 予想に狙い目(nr)が入り始めた日
+
+
+def nerai_history(pre=False):
+    """狙い目(keiba_nerai.py。後押しとは別の式)の印が付いた馬を単勝・複勝で買ったときの日ごとの成績。
+    [日付, 強い馬の数, 1着, 単勝の払戻, 3着内, 複勝の払戻, 弱い馬の数, 1着, 単勝の払戻](払戻は100円あたりの合計)。
+    NERAI_FROM より前の日は nerai_model.json の days(その年を除いて作った式で再現。tools/train_nerai.py)、NERAI_FROM からは予想に入っている nr。
+    20倍以下は確定オッズ(pre なら発走前に最後に取ったオッズ。NERAI_FROM からの日だけ)で決める。境目は nerai_model.json の cuts(アプリの「狙」と同じ)"""
+    import keiba_nerai as N
+    m = N.load(N.APP_FILE)
+    if not m or "jra" not in CENTERS:
+        return []
+    out = [] if pre else [r for r in m.get("days") or [] if r[0] < NERAI_FROM]
+    for f in sorted(glob.glob(OUT + "/days/*.json")):
+        if os.path.basename(f)[:8] < NERAI_FROM:
+            continue
+        day = load(f, None)
+        row = [(day or {}).get("date")] + [0] * 8
+        for rid, rc in ((day or {}).get("races") or {}).items():
+            res = rc.get("result") or {}
+            order, pay = res.get("order") or [], res.get("payout") or {}
+            if center_of(rid) != "jra" or not target(rid) or len(order) < 3 or not pay.get("単勝") or not pay.get("複勝"):
+                continue
+            gone = {h["umaban"] for h in rc.get("horses") or [] if h.get("scratched")}
+            od = res.get("odds") if not (pre or result_partial(rc)) else {h["umaban"]: h.get("odds") for h in rc.get("horses") or []}
+            od = {int(u): o for u, o in (od or {}).items()}
+            for h in (rc.get("pred") or {}).get("horses") or []:
+                u = h["umaban"]
+                lv = 0 if u in gone else N.level(h.get("nr"), od.get(u), m.get("cuts"))
+                if lv:
+                    k = 1 if lv == 1 else 6
+                    row[k] += 1; row[k + 1] += order[0] == u; row[k + 2] += pay["単勝"].get(str(u), 0)
+                    if lv == 1:
+                        row[4] += u in order[:3]; row[5] += pay["複勝"].get(str(u), 0)
+        if row[1] or row[6]:
+            out.append(row)
+    return out
+
+
 def push_history():
     """モデルの買い目の、後押しの強さ(弱い・ふつう・強い)ごとの成績。予想に push が入った日からの記録。
     -> {"from": 最初の日, "model": [[点数, 的中, 払戻] × 3]}(払戻は100円あたり)。
@@ -1544,7 +1583,7 @@ def build_history():
         days.append(row)
     evw, evw_out = ev_wide_history(split=True)        # 期待値ワイド(買い目)と、後押しの式で外れた組(参考。2026-11-27〜)
     hist = {"updated": datetime.now(JST).isoformat(timespec="seconds"), "unit": L.UNIT,
-            "days": days, "races": races, "oshi2": oshi2_history(), "oshi2_pre": oshi2_history(pre=True), "favp": favp_history(), "favp_pre": favp_history(pre=True), "evw": evw, "evw_out": evw_out, "push": push_history()}
+            "days": days, "races": races, "oshi2": oshi2_history(), "oshi2_pre": oshi2_history(pre=True), "favp": favp_history(), "favp_pre": favp_history(pre=True), "nerai": nerai_history(), "nerai_pre": nerai_history(pre=True), "evw": evw, "evw_out": evw_out, "push": push_history()}
     save(OUT + "/history.json", hist)
     return hist
 

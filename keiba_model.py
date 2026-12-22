@@ -371,6 +371,11 @@ def add_push(race, out, rows):
     if TAG or race.get("center", "jra") != "jra":      # 高知のモデル(TAG)では出さない
         return
     PU.add(out, rows)
+    try:                                  # 狙い目(後押しとは別の式。keiba_nerai.py)。出せなくても予想は続ける
+        import keiba_nerai as N
+        N.add(race, out, rows)
+    except Exception as e:
+        print("狙い目を出せない", type(e).__name__, e)
 
 
 def model_files(meta):

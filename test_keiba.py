@@ -1042,6 +1042,41 @@ RESULT_WT = """<table class="RaceTable01 RaceCommon_Table ResultRefund"><tr><th>
 <tr class="HorseList"><td>3</td><td>6</td><td>8</td><td>C</td><td>1:35.5</td><td class="Weight">計不</td></tr></table>"""
 
 
+class Nerai(unittest.TestCase):
+    """狙い目(後押しとは別の式。2026-12-22)"""
+    race = {"venue": "中山", "surface": "芝", "dist": 1600, "baba": "重", "cls": "未勝利", "horses": [
+        {"umaban": 1, "waku": 1, "jockey": "A", "trainer": "美浦 X", "sex_age": "牡3", "ped": ["父1", "母1", "母父1"],
+         "past": [{"venue": "中山", "surface": "芝", "dist": 1600, "rank": 2, "n": 10, "pass": [3, 8, 5]}, {"venue": "中山", "surface": "障", "dist": 1600, "rank": 1}]},
+        {"umaban": 2, "waku": 3, "jockey": "B", "trainer": "美浦 X", "sex_age": "牝3",
+         "past": [{"venue": "中山", "surface": "芝", "dist": 1600, "rank": 9, "n": 10, "pass": [5]}]},
+        {"umaban": 3, "waku": 8, "jockey": "C", "trainer": "栗東 Y", "sex_age": "セ5", "ped": ["父2", None, "母父1"]}]}
+
+    def test_feats_keys(self):
+        import keiba_nerai as N
+        hs = self.race["horses"]
+        self.assertEqual(N.past_feats(hs[0], self.race), {"course_top3": 1, "course_miss": 0, "drop_last": 0.5})
+        self.assertEqual(N.past_feats(hs[1], self.race), {"course_top3": 0, "course_miss": 1, "drop_last": None})
+        self.assertEqual(N.past_feats(hs[2], self.race), {"course_top3": 0, "course_miss": 0, "drop_last": None})
+        k = N.keys(self.race, hs[0], 70, 3)
+        self.assertEqual(set(k), set(N.ENTS))
+        self.assertEqual([k[e] for e in ("騎手", "父x芝ダ", "父x距離", "父x道悪", "厩舎x休み明け", "コースx枠", "条件x性", "場x芝ダx馬番")],
+                         ["A", "父1|芝", "父1|1", "父1|w", "美浦 X|1", "中山|芝|1600|0", "芝|1|牡|未勝利", "中山|芝|1|0"])
+        k = N.keys(self.race, hs[1], None, 3)                            # 血統が無い・初めて走る
+        self.assertEqual([k["父"], k["母父"], k["父x芝ダ"], k["厩舎x休み明け"]], [None, None, None, "美浦 X|n"])
+
+    def test_score_level(self):
+        import keiba_nerai as N
+        m = {"features": ["a", "course_top3"], "win": [1.0, 0.0], "ent_w": {"騎手": [0.5, 0.0], "父": [0.0, 1.0]},
+             "ents": {"騎手": {"A": [0.1, 0], "B": [-0.1, 0]}, "父": {"父1": [0, 0.2]}}}
+        rows = [(1, {"a": 1.0}), (2, {"a": 1.0}), (3, {"a": 1.0})]        # a はみんな同じ -> 0
+        z = (1.5 ** .5)                                                   # -0.1・0(表に無い)・0.1 をそろえた値
+        self.assertEqual(N.score(self.race, rows, m), {1: round(0.5 * z + 1, 4), 2: round(-0.5 * z, 4), 3: -1.0})
+        self.assertEqual(N.score(self.race, [(9, {})], m), {})           # 出馬表に無い馬
+        c = {"hi": 0.15, "lo": -0.28}
+        self.assertEqual([N.level(v, o, c) for v, o in ((0.15, 20), (0.15, 20.1), (-0.28, 2), (0, 3), (None, 3), (0.2, None))], [1, 0, -1, 0, 0, 0])
+        self.assertEqual(N.level(0.5, 3, None), 0)
+
+
 class CarryOver(unittest.TestCase):
     """出馬表を取り直しても、馬柱・オッズ・血統は消えない(2026-12-22。血統が消えていた)"""
 

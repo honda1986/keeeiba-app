@@ -72,6 +72,7 @@ button.tile{width:100%;text-align:left}
 button.tile .k::after{content:" ›"}
 button.tile[aria-pressed="true"]{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
 .tbl.nw td,.tbl.nw th{white-space:nowrap}
+.tbl.nt5 td,.tbl.nt5 th{padding-left:5px;padding-right:5px}
 .chips{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 12px}
 .chip{padding:5px 12px;border-radius:999px;border:1px solid var(--line2);font-size:13px;font-weight:600;color:var(--ink2);background:var(--surface)}
 .chip[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
@@ -127,6 +128,19 @@ details>summary::-webkit-details-marker{display:none}
 .pmb{display:inline-grid;place-items:center;flex:none;width:17px;height:17px;border-radius:5px;font-size:10.5px;font-weight:800;font-style:normal;line-height:1;vertical-align:1px;margin-right:3px;box-sizing:border-box}
 .pmb.l2{background:var(--good);color:var(--surface)}
 .pmb.l1{border:1.5px solid var(--good);color:var(--good)}
+.pmb.nr{background:var(--accent);color:var(--surface)}          /* 狙い目(後押しとは別の式) */
+.rcs .ln small{margin-left:3px}
+.rcs .ln .nq.in small{color:var(--good);font-weight:700}
+.nrb{margin:10px 14px 0;border:1px solid var(--line2);border-radius:12px;padding:9px 12px 10px}
+.nrb .h{display:flex;align-items:baseline;gap:8px;font-size:12.5px;font-weight:700;color:var(--ink2)}
+.nrb .h small{margin-left:auto;font-weight:500;font-size:11px;color:var(--muted)}
+.nrb .x{display:flex;align-items:center;gap:6px;padding:6px 0 0;font-size:14px;font-weight:600;min-width:0}
+.nrb .x .n{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nrb .x .o{flex:none;font-size:12.5px;font-weight:500;color:var(--muted)}
+.nrb .x .r{flex:none;margin-left:auto;font-size:12.5px;font-weight:700;color:var(--muted)}
+.nrb .x .r.good{color:var(--good)}
+.nrb .wk{padding-top:7px;font-size:12.5px;color:var(--ink2);line-height:1.5}
+.nrb .nt{padding-top:6px;font-size:11.5px;color:var(--muted);line-height:1.6}
 .rcs .mi .pmb{width:15px;height:15px;font-size:9.5px;margin-right:0}
 .pmlg{display:flex;flex-wrap:wrap;align-items:center;gap:2px 10px;font-size:11px;color:var(--muted);padding:5px 0 2px}
 a.ext{color:var(--pos);text-decoration:underline;text-underline-offset:2px}
@@ -143,7 +157,7 @@ a.ext{color:var(--pos);text-decoration:underline;text-underline-offset:2px}
 .tbl td{padding:7px 8px;border-top:1px solid var(--line);text-align:right;font-variant-numeric:tabular-nums}
 .empty{padding:40px 10px;text-align:center;color:var(--muted)}
 .rules li{margin:0 0 8px 20px;font-size:14px}
-.rules b{display:block}
+.rules li>b:first-child:not(.pmb){display:block}       /* 見出しだけ改行する(文の途中の太字・印はそのまま続ける) */
 .flow{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 14px;font-size:14px}
 .flow div{padding:4px 0}
 .flow div+div::before{content:"↓ ";color:var(--muted)}
@@ -629,6 +643,8 @@ async function boot() {
   drawBrand();
   const chaosP = KOCHI ? null : getJSON("chaos_model.json").catch(() => null);      // 荒れ度の式(中央)
   const pushP = KOCHI ? null : getJSON("push_model.json").catch(() => null);        // 後押しの境目と成績(中央)
+  const nrP = KOCHI ? null : getJSON("nerai_model.json").catch(() => null);         // 狙い目(後押しとは別の式)の境目と成績
+  const nrpP = KOCHI ? null : getJSON("nerai_past.json").catch(() => null);         // 過去のレースの狙い目の馬(予想に狙い目が入る前の日)
   const pastP = KOCHI ? null : getJSON("oshi_past.json").catch(() => null);         // 過去のレースの後押しの買い目(予想に後押しが入る前の日)
   try { state.hist = await getJSON(DATA + "history.json"); } catch (e) { state.hist = null; }
   state.days = (state.hist?.days || []).filter(d => d.races).map(d => d.date);
@@ -653,6 +669,8 @@ async function boot() {
   chaosState.model = cmj.chaos || null;
   chaosState.push = cmj.chaos_push || null;
   state.push = (pushP && await pushP) || null;
+  state.nerai = (nrP && await nrP) || null;
+  state.neraiPast = (nrpP && await nrpP) || null;
   state.oshiPast = (pastP && await pastP) || null;
   renderRace(); renderMoney(); renderRule(); renderVote();
   autoOdds(); autoNavi(); loadPcOdds(true);
@@ -1417,9 +1435,36 @@ function markOdds(r) {
   for (const h of r.horses || []) if (!h.scratched && h.odds) po[h.umaban] = h.odds;
   return done && Object.values(fo).filter(v => v).length >= runners - 1 ? fo : po;
 }
+// 狙い目(2026-12-22 利用者の希望で、後押しとは別物として足した)= 後押しの材料に、騎手・厩舎・血統・枠の「オッズのわりに来る・来ない癖」を足した別の式
+// (keiba_nerai.py・tools/train_nerai.py)。1 = 強い(単勝20倍以下の馬の上1割。「狙」)、-1 = 弱い(下2割)、0 = どちらでもない。keiba_nerai.level と同じ。
+// 予想に狙い目(nr)が入る前の日は nerai_past.json(その年を除いて作った式・確定オッズ)。買い目には使わない
+const NR_MAX = 20;
+function nrLv(r, u) {
+  const c = (state.nerai || {}).cuts, h = ((r.pred || {}).horses || []).find(x => x.umaban === u);
+  if (KOCHI || !c || !h || ((r.horses || []).find(x => x.umaban === u) || {}).scratched) return 0;
+  if (h.nr == null) { const p = (state.neraiPast || {})[r.id]; return !p ? 0 : p[0].includes(u) ? 1 : p[1].includes(u) ? -1 : 0; }
+  const o = +markOdds(r)[u];
+  return !(o > 0 && o <= NR_MAX) ? 0 : h.nr >= c.hi ? 1 : h.nr <= c.lo ? -1 : 0;
+}
+const nrb = `<b class="pmb nr" title="狙い目(オッズのわりに来やすい)">狙</b>`;
+const nrTag = (r, u) => { const v = nrLv(r, u); return v > 0 ? `<span class="tag p">狙い目 強</span>` : v < 0 ? `<span class="tag m">狙い目 弱</span>` : ""; };
+const nrStat = () => (state.nerai || {}).stats || null;
+// カードの「狙い目」の箱: 強い馬と、人気(5倍以下)なのに弱い馬
+function nrInner(r) {
+  const us = ((r.pred || {}).horses || []).map(h => h.umaban), st = nrStat(), od = markOdds(r), res = r.result, done = !!(res && (res.order || []).length >= 3);
+  const by = (a, b) => (+od[a] || 999) - (+od[b] || 999), hi = us.filter(u => nrLv(r, u) > 0).sort(by), lo = us.filter(u => nrLv(r, u) < 0 && +od[u] <= 5).sort(by);
+  if (!st || !(hi.length || lo.length)) return "";
+  const rk = u => { const k = res.order.indexOf(u) + 1; return k ? k + "着" : "着外"; }, pay = u => ((res.payout || {})["単勝"] || {})[u];
+  return `<div class="nrb"><div class="h">狙い目<small>オッズのわりに来やすい馬(後押しとは別の式)</small></div>
+    ${hi.map(u => `<div class="x">${nrb}<span class="n">${u} ${esc(hname(r, u))}</span><span class="o num">${od[u] ? od[u] + "倍" : ""}</span>${done ? `<span class="r ${res.order.indexOf(u) >= 0 && res.order.indexOf(u) < 3 ? "good" : ""}">${rk(u)}${pay(u) ? "・単勝 " + yen(pay(u)) : ""}</span>` : ""}</div>`).join("")}
+    ${lo.length ? `<div class="wk">人気のわりに来にくい: ${lo.map(u => `<b>${u} ${esc(hname(r, u))}</b> ${od[u]}倍${done ? "(" + rk(u) + ")" : ""}`).join("、")}</div>` : ""}
+    <div class="nt">過去5年の単勝の回収率: ${hi.length ? `狙 ${st.strong.tan.toFixed(0)}%(20倍以下の全部は ${st.all.tan.toFixed(0)}%)` : ""}${hi.length && lo.length ? "、" : ""}${lo.length ? `人気で来にくい馬 ${st.weak5.tan.toFixed(0)}%(5倍以下の全部は ${st.all5.tan.toFixed(0)}%)` : ""}。目安で、買い目には使っていません</div></div>`;
+}
 const pushMark = (r, u) => ((r.horses || []).find(h => h.umaban === u) || {}).scratched ? ""
-  : pmb(pushMk((((r.pred || {}).horses) || []).find(h => h.umaban === u), +markOdds(r)[u]));
-const PMK_LG = `<span>${pmb(2)}後押しがとても強い(3着内 上5%)</span><span>${pmb(1)}強い(1着 上1割)</span>`;
+  : pmb(pushMk((((r.pred || {}).horses) || []).find(h => h.umaban === u), +markOdds(r)[u])) + (nrLv(r, u) > 0 ? nrb : "");       // 「押」と「狙」
+// マークの説明。html に出ているマークの分だけ
+const pmLegend = html => [["pmb l2", pmb(2), "後押しがとても強い(3着内 上5%)"], ["pmb l1", pmb(1), "後押しが強い(1着 上1割)"], ["pmb nr", nrb, "狙い目(オッズのわりに来やすい)"]]
+  .filter(x => html.includes(`class="${x[0]}"`)).map(x => `<span>${x[1]}${x[2]}</span>`).join("");
 function pushTag(h, ho) {
   const lv = pushLv(h, ho);
   return (pushTop5(h, ho) ? `<span class="tag p">後押し強 3着内上5%</span>` : lv > 0 ? `<span class="tag p">後押し強</span>` : "")
@@ -1462,7 +1507,7 @@ function marks(r) {
   };
   const rows = row("◎", p.honmei) + row("○", p.taikou) + row("▲", (p.aite || [])[0]);
   return `<div class="mk3 ${done ? "d" : ""}" data-pr="${esc(r.id)}"><div class="mkh"><span></span><span></span><span>馬</span><span>3着内</span><span>単勝</span>${done ? "<span>結果</span>" : ""}</div>
-    ${rows}${rows.includes('class="pmb') ? `<div class="pmlg">${PMK_LG}</div>` : ""}</div>`;
+    ${rows}${rows.includes('class="pmb') ? `<div class="pmlg">${pmLegend(rows)}</div>` : ""}</div>`;
 }
 function resLine(r) {
   const res = r.result;
@@ -1524,9 +1569,11 @@ function rcSumInner(r) {
     }
   }
   const l3 = chips.length ? `<div class="l3">${chips.join("")}</div>` : "";
+  const nu = (p.horses || []).map(h => h.umaban).filter(u => nrLv(r, u) > 0).sort((a, b) => a - b);          // 狙い目の馬(買い目ではないので、札とは別の行)
+  const ln = nu.length ? `<div class="l4 ln"><span class="lb">狙い目</span>${nu.map(u => { const k = done ? res.order.indexOf(u) + 1 : 0; return `<span class="nq${k && k <= 3 ? " in" : ""}">${evU(r, u)}${done ? `<small>${k ? k + "着" : "着外"}</small>` : ""}</span>`; }).join("")}</div>` : "";
   const D = r.horses && r.horses.some(h => h.odds) ? evData(r) : null;
   const l4 = D ? `<div class="l4"><span class="lb">${D.hasP ? "後押し込み" : "期待値"}</span>${evSummary(r, D)}</div>` : "";
-  return l1 + lp + l2 + l3 + l4;
+  return l1 + lp + l2 + l3 + ln + l4;
 }
 // 開いているカード(描き直しても開いたまま。このタブのあいだだけ覚える)
 const RC_OPEN = new Set((() => { try { const v = JSON.parse(sessionStorage.getItem("keiba-rc-open") || "[]"); return Array.isArray(v) ? v : []; } catch (e) { return []; } })());
@@ -1541,7 +1588,7 @@ function card(r) {
   const k = raceKind(r);
   return `<details class="rc k-${k}" id="r-${esc(r.id)}"${RC_OPEN.has(r.id) ? " open" : ""}><summary class="rcs">${rcSumInner(r)}</summary>
     <div class="rcb"><div class="rc-m">${meta(r)} <span class="czs">${chaosTag(r, true)}</span></div>${marks(r)}
-    <div class="oshiw">${oshiInner(r)}</div><div class="fpw">${favpInner(r)}</div><div class="evww">${evWideInner(r)}</div>${modelPick(r, true)}${rtBox(r)}${evBox(r)}
+    <div class="oshiw">${oshiInner(r)}</div><div class="fpw">${favpInner(r)}</div><div class="nrw">${nrInner(r)}</div><div class="evww">${evWideInner(r)}</div>${modelPick(r, true)}${rtBox(r)}${evBox(r)}
     <details class="more"><summary>くわしく(理由・コース・全馬の評価)</summary>${detailInner(r)}</details></div></details>`;
 }
 
@@ -1666,7 +1713,7 @@ function skipRow(r) {
     <b>${esc(r.venue)} ${r.rno}R</b><span class="tm num">${esc(r.start || "")}</span>
     <span class="r">${esc(shortReason(r.pred.reason))}</span><span class="czs">${chaosTag(r, true)}</span>
     ${done ? `<span class="rs num">${res.order.slice(0, 3).join("-")}</span>` : ""}</summary>
-    <div class="rc-m" style="padding-top:2px">${meta(r)}</div>${marks(r)}<div class="oshiw">${oshiInner(r)}</div><div class="fpw">${favpInner(r)}</div><div class="evww">${evWideInner(r)}</div>${rtBox(r)}${evBox(r)}${detailInner(r)}</details>`;
+    <div class="rc-m" style="padding-top:2px">${meta(r)}</div>${marks(r)}<div class="oshiw">${oshiInner(r)}</div><div class="fpw">${favpInner(r)}</div><div class="nrw">${nrInner(r)}</div><div class="evww">${evWideInner(r)}</div>${rtBox(r)}${evBox(r)}${detailInner(r)}</details>`;
 }
 
 const evCls = v => v >= 1 ? "ev up" : "ev";
@@ -1727,7 +1774,7 @@ function table(r) {
       + (h.axis_ng.length ? `<span class="tag o">軸不可: ${esc(h.axis_ng.join("・"))}</span>` : "")
       + (h.cut ? `<span class="tag m">${esc(h.cut_reason || "負け要因が多い")}</span>` : "")
       + (h.odds_note ? `<span class="tag o">${esc(h.odds_note)}</span>` : "")
-      + `<span data-pt="${h.umaban}">${pushTag(h, {odds: mo[h.umaban]})}</span>` + jockeyTag(r, h) + `<span class="nv" data-u="${h.umaban}">${naviTag(r, h.umaban)}</span>`;
+      + `<span data-pt="${h.umaban}">${pushTag(h, {odds: mo[h.umaban]})}${nrTag(r, h.umaban)}</span>` + jockeyTag(r, h) + `<span class="nv" data-u="${h.umaban}">${naviTag(r, h.umaban)}</span>`;
     return `<tr data-u="${h.umaban}" ${ho.scratched ? "" : `data-pu="${h.umaban}"`} class="${pickedIn(r, h.umaban) ? "picked" : ""}"><td class="mk">${h.mark && h.mark !== "×" ? h.mark : ""}</td>
       <td class="num un">${h.umaban}</td>
       <td class="nm"><span data-pm="${h.umaban}">${pushMark(r, h.umaban)}</span><b>${esc(ho.name)}</b> <span class="muted">${esc(h.style || "")}</span><br>${tags}</td>
@@ -1735,7 +1782,7 @@ function table(r) {
       <td class="odds num"><span class="oc">${oddsCell(ho, win)}</span></td></tr>`;
   }).join("");
   return `<div class="pickhint">馬の行を押すと選べます(◎○▲の行も)。選んだ馬は下の帯の「買い目を作る」でそのまま入ります</div>
-    ${p.horses.some(h => h.push2 != null) ? `<div class="pickhint pmlg" style="padding-top:2px">${PMK_LG}<span>単勝${PMK_MAX}倍以下の馬だけ</span></div>` : ""}
+    ${rows.includes('class="pmb') ? `<div class="pickhint pmlg" style="padding-top:2px">${pmLegend(rows)}<span>押は単勝${PMK_MAX}倍以下、狙は${NR_MAX}倍以下の馬だけ</span></div>` : ""}
     <div style="overflow-x:auto;padding:0 8px" data-pr="${esc(r.id)}"><table class="hs"><thead><tr><th></th><th>番</th><th>馬 / 減点・加点</th>
     <th style="text-align:right;white-space:nowrap">${p.model ? "3着内" : "評価"}</th><th class="odds">人気</th></tr></thead><tbody>${rows}</tbody></table></div>`;
 }
@@ -1879,10 +1926,10 @@ function renderMoney() {
     return {races, buy: mc === "all" ? x.buy : (x.buy_c || {})[mc] || 0, settled: b ? b.n : 0, pl: b ? b.ret - b.stake : 0}; };
   // 中央・地方の内訳(「すべて」のとき上に出す)
   const split = agg(all, r => r.center).sort((a, b) => a[0] < b[0] ? -1 : 1);
-  const splitTbl = `<table class="tbl nw"><thead><tr><th></th><th>R</th><th>的中</th><th>収支</th><th>回収率</th></tr></thead><tbody>
+  const splitTbl = `<div style="overflow-x:auto"><table class="tbl nw"><thead><tr><th></th><th>R</th><th>的中</th><th>収支</th><th>回収率</th></tr></thead><tbody>
     ${split.map(([k, x]) => `<tr class="link" tabindex="0" data-mc="${esc(k)}"><td><b>${esc(k)}</b></td><td>${x.n}</td><td>${pct(x.hit, x.n)}</td>
       <td class="${x.ret >= x.stake ? "good" : "neg"}">${yen(x.ret - x.stake)}</td>
-      <td class="${x.ret >= x.stake ? "good" : "neg"}"><b>${pct(x.ret, x.stake)}</b></td></tr>`).join("")}</tbody></table>`;
+      <td class="${x.ret >= x.stake ? "good" : "neg"}"><b>${pct(x.ret, x.stake)}</b></td></tr>`).join("")}</tbody></table></div>`;
   const srcs = [...new Set((h.races || []).map(r => r.src))];
   // 買い方をくらべる(同じ◎○を1点100円ずつ。払戻表にその券種が無いレースは数えない)
   const ALT = [["3連複", "3連複◎○▲(全部3連複なら)"], ["ワイド", "ワイド◎-○(全部ワイドなら)"], ["馬連", "馬連◎-○"],
@@ -1939,6 +1986,7 @@ function renderMoney() {
   const gPre = in2(h.oshi2_pre).reduce(add3, [0, 0, 0]);
   const add4 = (a, r) => [a[0] + r[1], a[1] + r[2], a[2] + r[3]];
   const fpS = in2(h.favp).reduce(add4, [0, 0, 0]), fpPre = in2(h.favp_pre).reduce(add4, [0, 0, 0]);    // 1番人気の単勝(候補)
+  const nrS = in2(h.nerai).reduce((a, r) => a.map((v, i) => v + r[i + 1]), Array(8).fill(0));       // 狙い目(keiba.nerai_history)
   const fpLive = (h.favp || []).filter(r => r[0] >= PUSH_FROM).reduce(add4, [0, 0, 0]);
   const ew = (h.evw || []).filter(r => r[0] >= from && r[0] <= to).reduce((a, r) => [a[0] + r[1], a[1] + r[2], a[2] + r[3]], [0, 0, 0]);   // 期待値ワイド
   const ewx = (h.evw_out || []).filter(r => r[0] >= from && r[0] <= to).reduce((a, r) => [a[0] + r[1], a[1] + r[2], a[2] + r[3]], [0, 0, 0]);   // 後押しで外した組(参考)
@@ -1959,10 +2007,10 @@ function renderMoney() {
     if (byDay[d]) { x.mn += byDay[d].n; x.mst += byDay[d].stake; x.mrt += byDay[d].ret; }
   }
   const plc = (rt, st, n) => n ? `<td class="${rt >= st ? "good" : "neg"}"><b>${yen(rt - st)}</b></td>` : `<td class="muted">-</td>`;
-  const perTbl = `<table class="tbl nw"><thead><tr><th>${byMonth ? "月" : "日"}</th><th>後押し 点</th><th>後押し 収支</th><th>モデル R</th><th>モデル 収支</th></tr></thead><tbody>
+  const perTbl = `<div style="overflow-x:auto"><table class="tbl nw"><thead><tr><th>${byMonth ? "月" : "日"}</th><th>後押し 点</th><th>後押し 収支</th><th>モデル R</th><th>モデル 収支</th></tr></thead><tbody>
     ${Object.keys(per).sort().reverse().map(k => { const x = per[k];
       return `<tr ${byMonth ? "" : `class="link" tabindex="0" data-day="${k}"`}><td>${byMonth ? `${k.slice(0, 4)}/${+k.slice(4)}` : fmtD(k).slice(5)}</td>
-        <td>${x.gn || "-"}</td>${plc(x.grt, x.gst, x.gn)}<td>${x.mn || "-"}</td>${plc(x.mrt, x.mst, x.mn)}</tr>`; }).join("")}</tbody></table>`;
+        <td>${x.gn || "-"}</td>${plc(x.grt, x.gst, x.gn)}<td>${x.mn || "-"}</td>${plc(x.mrt, x.mst, x.mn)}</tr>`; }).join("")}</tbody></table></div>`;
   // 年ごと(期間に関係なく全部)
   const Y0 = () => ({gn: 0, gh: 0, grt: 0, mn: 0, mst: 0, mrt: 0});
   const yrs = {};
@@ -1972,8 +2020,8 @@ function renderMoney() {
   const yrTot = Object.values(yrs).reduce((a, x) => { for (const k in a) a[k] += x[k]; return a; }, Y0());
   const yrRow = (k, x, bold) => `<tr><td>${bold ? `<b>${k}</b>` : k}</td><td>${x.gn ? x.gn.toLocaleString() : "-"}</td><td>${x.gn ? pct(x.gh, x.gn) : "-"}</td>${rc(x.grt, x.gn * 100)}
     <td>${x.mn ? x.mn.toLocaleString() : "-"}</td>${rc(x.mrt, x.mst)}</tr>`;
-  const yrTbl = `<table class="tbl nw"><thead><tr><th>年</th><th>後押し 点</th><th>的中</th><th>回収率</th><th>モデル R</th><th>回収率</th></tr></thead><tbody>
-    ${Object.keys(yrs).sort().map(k => yrRow(k, yrs[k])).join("")}${yrRow("全部", yrTot, true)}</tbody></table>`;
+  const yrTbl = `<div style="overflow-x:auto"><table class="tbl nw"><thead><tr><th>年</th><th>後押し 点</th><th>的中</th><th>回収率</th><th>モデル R</th><th>回収率</th></tr></thead><tbody>
+    ${Object.keys(yrs).sort().map(k => yrRow(k, yrs[k])).join("")}${yrRow("全部", yrTot, true)}</tbody></table></div>`;
   const sumRow = (name, sub, n, hitN, st, rt, unit = "レース") => `<div class="dsrow w"><div class="nm">${name}<small>${sub}</small></div>
     <div class="v"><b class="num">${n.toLocaleString()}</b><small>${unit}</small></div>
     <div class="v"><b class="num">${n ? pct(hitN, n) : "-"}</b><small>的中</small></div>
@@ -2002,6 +2050,8 @@ function renderMoney() {
       ${ewx[0] ? sumRow("(参考)後押しで外した組", "期待値ワイドのうち後押し込み " + EV_WIDE.push_ev.toFixed(1) + "未満", ewx[0], ewx[1], ewx[0] * 100, ewx[2], "点") : ""}
       ${sumRow("モデルの買い目", "3連複 ◎-○-▲", rs.length, hit, S, R)}
       ${(h.favp || []).length ? sumRow("1番人気の単勝(候補)", "1番人気に押のマークがあるとき(確定オッズの人気)。記録中で、グラフ・表には入れていない", fpS[0], fpS[1], fpS[0] * 100, fpS[2], "点") : ""}
+      ${(h.nerai || []).length ? sumRow("狙い目の馬の単勝(目安)", "後押しとは別の式。単勝20倍以下の「狙」の馬を全部買ったとき。グラフ・表には入れていない", nrS[0], nrS[1], nrS[0] * 100, nrS[2], "点")
+        + sumRow("狙い目の馬の複勝(目安)", "同じ馬を複勝で", nrS[0], nrS[3], nrS[0] * 100, nrS[4], "点") + sumRow("狙い目が弱い馬の単勝(目安)", "オッズのわりに来にくい馬。買わないほうがいい馬の目安", nrS[5], nrS[6], nrS[5] * 100, nrS[7], "点") : ""}
       ${(h.favp_pre || []).length ? sumRow("1番人気の単勝(候補・発走前のオッズ)", "発走前に最後に取ったオッズの1番人気で(11/15 から)", fpPre[0], fpPre[1], fpPre[0] * 100, fpPre[2], "点") : ""}
       <div class="ft"><b>期待値ワイド</b>: 発走前のオッズが残っている日(2026-11-14 から)だけ数える。グラフ・表には入れていない。
         <b>後押しの買い目</b>(グラフ・表は 馬連・ワイド・足したワイド の合計): 2026-11-14 までは、その年を除いて作った式で再現した成績(人気は確定オッズ)。
@@ -2714,7 +2764,7 @@ function updateOddsDom(r) {
   const mo = markOdds(r);
   box.querySelectorAll("[data-pt]").forEach(el => {
     const u = +el.dataset.pt, e = ((r.pred || {}).horses || []).find(h => h.umaban === u);
-    el.innerHTML = pushTag(e, {odds: mo[u]});
+    el.innerHTML = pushTag(e, {odds: mo[u]}) + nrTag(r, u);
   });
   box.querySelectorAll(".czl").forEach(el => { el.innerHTML = chaosLine(r); });
   box.querySelectorAll(".czs").forEach(el => { el.innerHTML = chaosTag(r, true); });
@@ -2726,6 +2776,8 @@ function updateOddsDom(r) {
   if (sw) sw.innerHTML = oshiInner(r);
   const fw = box.querySelector(".fpw");
   if (fw) fw.innerHTML = favpInner(r);
+  const nw = box.querySelector(".nrw");
+  if (nw) nw.innerHTML = nrInner(r);
   const sm = box.querySelector(":scope > .rcs");
   if (sm) sm.innerHTML = rcSumInner(r);
   const ewb = box.querySelector(".evww");
@@ -3380,7 +3432,7 @@ function evWideRule() {
       <li><b>注意</b>確定オッズで同じように選ぶと、5年で 102% ほど。ただ確定オッズは買う時点では分からず、締切までにオッズが動いて期待値が 1.0 を切ることが多い
         (前に試した「1レースで期待値がいちばん高いワイド」は、発走前のオッズで選ぶと 2026-11-14 に16レース全部外れた)。発走前のオッズで選んだ記録で確かめていく</li>
     </ul>
-    ${rows ? `<table class="tbl nw"><thead><tr><th>日</th><th>点数</th><th>的中</th><th>回収率</th></tr></thead><tbody>${rows}</tbody></table>` : ""}`;
+    ${rows ? `<div style="overflow-x:auto"><table class="tbl nw"><thead><tr><th>日</th><th>点数</th><th>的中</th><th>回収率</th></tr></thead><tbody>${rows}</tbody></table></div>` : ""}`;
 }
 // 後押しの買い目の説明(2026-11-28〜)
 function oshiRule() {
@@ -3419,14 +3471,34 @@ function oshiRule() {
         発走前に最後に取ったオッズの人気 ${liveTxt(livePre)}(「収支・分析」に日ごと)</li>
       <li><b>前の形</b>2026-11-15〜11-27 は「後押し(1着の式)が上5%の馬 × 1番人気 の馬連」(5年 102%)だった</li>
     </ul>
-    <table class="tbl nw"><thead><tr><th>年</th><th>頭数</th><th>馬連</th><th>ワイド</th>${w2 ? "<th>足した</th><th>3点</th>" : ""}</tr></thead><tbody>${rows}
+    <div style="overflow-x:auto"><table class="tbl nw"><thead><tr><th>年</th><th>頭数</th><th>馬連</th><th>ワイド</th>${w2 ? "<th>足した</th><th>3点</th>" : ""}</tr></thead><tbody>${rows}
       <tr><td><b>全部</b></td><td>${o.n.toLocaleString()}</td><td><b class="${o.uma.roi >= 100 ? "good" : ""}">${o.uma.roi.toFixed(1)}%</b></td>
         <td><b class="${o.wide.roi >= 100 ? "good" : ""}">${o.wide.roi.toFixed(1)}%</b></td>
-        ${w2 ? `<td><b class="${w2.roi >= 100 ? "good" : ""}">${w2.roi.toFixed(1)}%</b></td><td><b class="${a3 && a3.roi >= 100 ? "good" : ""}">${a3 ? a3.roi.toFixed(1) + "%" : "-"}</b></td>` : ""}</tr></tbody></table>
+        ${w2 ? `<td><b class="${w2.roi >= 100 ? "good" : ""}">${w2.roi.toFixed(1)}%</b></td><td><b class="${a3 && a3.roi >= 100 ? "good" : ""}">${a3 ? a3.roi.toFixed(1) + "%" : "-"}</b></td>` : ""}</tr></tbody></table></div>
     <p class="muted" style="font-size:11px;margin:4px 0 0">その年を除いて作った式で、その年を確かめたもの(${ys.length ? ys[ys.length - 1] : ""}年は途中まで)。1点100円</p>`;
 }
 
 // 1番人気の単勝(候補)の説明(2026-12-21〜)
+function nrRule() {
+  const st = nrStat();
+  if (!st) return "";
+  const yr = xs => xs.map((v, i) => `${st.years[i]} ${v.toFixed(0)}%`).join("・");
+  const tr = (n, x) => `<tr><td>${n}</td><td>${x.n.toLocaleString()}</td><td>${pct(x.hit, 1)}</td><td>${pct(x.in3, 1)}</td><td><b>${x.tan.toFixed(0)}%</b></td><td>${x.fuku.toFixed(0)}%</td></tr>`;
+  const t = ((state.hist || {}).nerai || []).filter(r => r[0] >= "20261223").reduce((a, r) => a.map((v, i) => v + r[i + 1]), Array(8).fill(0));
+  return `<div class="sec">狙い目(後押しとは別の式)</div>
+    <ul class="rules">
+      <li><b>何か</b>オッズのわりに来やすい馬に付ける、もう1つの印 ${nrb}。後押しの材料に、騎手・厩舎・血統(父・母の父)・枠などが<b>これまでオッズの見込みよりどれだけ多く来たか</b>の「癖」を足した別の式。
+        オッズは点数に使わない。単勝${NR_MAX}倍以下の馬の上1割に「狙」、下2割は全馬の表に「狙い目 弱」</li>
+      <li><b>後押しとのちがい</b>単勝の見分けは狙い目の方が良い。でも後押しの買い目(馬連・ワイド)を狙い目の式で選ぶと、回収率は上がらなかった(114% → 106%)。
+        だから<b>後押しの買い目・「押」のマークは今までの式のまま</b>で、狙い目は馬を見るときの目安として別に出す</li>
+      <li><b>過去5年の成績</b>(その年を除いて作った式・確定オッズ・単勝${NR_MAX}倍以下の馬)
+        <div style="overflow-x:auto;margin:6px 0"><table class="tbl nw nt5" style="font-size:12px"><thead><tr><th></th><th>頭数</th><th>勝率</th><th>3着内</th><th>単勝</th><th>複勝</th></tr></thead><tbody>
+        ${tr("狙(上1割)", st.strong)}${tr("全部", st.all)}${tr("弱い(下2割)", st.weak)}${tr("5倍以下で弱い", st.weak5)}${tr("5倍以下の全部", st.all5)}</tbody></table></div>
+        年ごとの単勝: 狙 ${yr(st.strong.tan_yr)} / 弱い ${yr(st.weak.tan_yr)}</li>
+      <li><b>使い方</b>「狙」の馬の単勝を全部買っても ${st.strong.tan.toFixed(0)}% で、ほぼ元が戻るくらい(もうかるとは言えない)。<b>人気なのに弱い馬</b>(5倍以下で ${st.weak5.tan.toFixed(0)}%)は毎年低いので、軸にするときに気をつける目安になる</li>
+      <li><b>これからの記録</b>2026-12-23 から、実際の予想で: ${t[0] ? `狙 ${t[0]}頭 · 単勝 ${pct(t[2], t[0] * 100)} · 複勝 ${pct(t[4], t[0] * 100)} / 弱い ${t[5]}頭 · 単勝 ${pct(t[7], t[5] * 100)}` : "まだありません"}</li>
+    </ul>`;
+}
 function favpRule() {
   const s5 = favpStat();
   if (!s5) return "";
@@ -3451,6 +3523,7 @@ function renderRule() {
   $("#v-rule").innerHTML = `
     ${oshiRule()}
     ${favpRule()}
+    ${nrRule()}
     ${evWideRule()}
     ${pushRule()}
     <div class="sec">モデルの買い目の流れ</div>
