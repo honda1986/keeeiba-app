@@ -378,6 +378,19 @@ def put_ped(rc, ped, now):
     rc["ped_at"] = now.isoformat(timespec="seconds")
 
 
+CARRY = ("past", "odds", "ninki", "ped")          # ped = 血統。2026-12-22 まで無くて、馬体重を待つ取り直しのたびに消えていた
+
+
+def carry_over(old, new):
+    """出馬表を取り直したとき、出馬表に無いもの(馬柱・オッズ・血統)を前の馬から引き継ぐ(馬番で合わせる)"""
+    keep = {h["umaban"]: h for h in old or []}
+    for h in new:
+        o = keep.get(h["umaban"]) or {}
+        for k in CARRY:
+            if k in o:
+                h[k] = o[k]
+
+
 def parse_past(html):
     """馬番 -> 過去走(新しい順)"""
     soup = BeautifulSoup(html, "html.parser")
@@ -1050,12 +1063,7 @@ def run_day(d, now, backfill=False):
             if html:
                 new = parse_card(html, rid)
                 if new["horses"]:
-                    keep = {h["umaban"]: h for h in rc.get("horses") or []}
-                    for h in new["horses"]:
-                        old = keep.get(h["umaban"]) or {}
-                        for k in ("past", "odds", "ninki"):
-                            if k in old:
-                                h[k] = old[k]
+                    carry_over(rc.get("horses"), new["horses"])
                     rc.update(new)
                     rc["card_at"] = now.isoformat(timespec="seconds")
                     st = start_dt(d, rc.get("start"))

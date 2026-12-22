@@ -1042,6 +1042,18 @@ RESULT_WT = """<table class="RaceTable01 RaceCommon_Table ResultRefund"><tr><th>
 <tr class="HorseList"><td>3</td><td>6</td><td>8</td><td>C</td><td>1:35.5</td><td class="Weight">計不</td></tr></table>"""
 
 
+class CarryOver(unittest.TestCase):
+    """出馬表を取り直しても、馬柱・オッズ・血統は消えない(2026-12-22。血統が消えていた)"""
+
+    def test_carry(self):
+        old = [{"umaban": 1, "past": [1], "odds": 2.5, "ninki": 1, "ped": ["父", "母", "母父"], "weight": None}, {"umaban": 2}]
+        new = [{"umaban": 1, "weight": 480}, {"umaban": 2, "weight": 450}, {"umaban": 3}]
+        K.carry_over(old, new)
+        self.assertEqual(new[0], {"umaban": 1, "past": [1], "odds": 2.5, "ninki": 1, "ped": ["父", "母", "母父"], "weight": 480})
+        self.assertEqual(new[1:], [{"umaban": 2, "weight": 450}, {"umaban": 3}])
+        K.carry_over(None, new)                                        # 初めて取ったとき
+
+
 class Weight(unittest.TestCase):
     """馬体重が1頭も入っていない終わったレースの馬体重を取り直す(2026-12-06)"""
 
