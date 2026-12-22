@@ -3,8 +3,10 @@
 """keiba_logic / keiba のパースの確認。  python -m unittest test_keiba"""
 
 import json
+import math
 import os
 import re
+import sys
 import unittest
 
 import keiba as K
@@ -1075,6 +1077,54 @@ class Nerai(unittest.TestCase):
         c = {"hi": 0.15, "lo": -0.28}
         self.assertEqual([N.level(v, o, c) for v, o in ((0.15, 20), (0.15, 20.1), (-0.28, 2), (0, 3), (None, 3), (0.2, None))], [1, 0, -1, 0, 0, 0])
         self.assertEqual(N.level(0.5, 3, None), 0)
+
+
+class Cand(unittest.TestCase):
+    """候補の買い目(3連複の期待値・押と狙の馬連。2026-12-23)"""
+    od = {1: 2.0, 2: 4.0, 3: 8.0, 4: 16.0, 5: 60.0, 6: 30.0}
+    m = {"b0": [[1, 0, 0, 0, 0]] * 3, "b1": [[1, 0, 0, 0, 0, 0, 0, 1]] * 3, "price": [0, -1, 0, 0.75]}
+    tp = {"1-2": 0.4, "1-3": 0.3, "2-3": 0.2}
+    wd = {"1-2": [2.0, 3.0], "1-3": [4.0, 5.0], "2-3": 9.0}
+
+    def test_trio_probs(self):
+        import itertools
+        import keiba_cand as C
+        X, B = {1: [0.5], 2: [0.0], 3: [-0.3], 4: [1.0], 5: [0.2]}, [[1.0], [0.5], [2.0]]
+        p = C.trio_probs(X, B); self.assertEqual(len(p), 10); self.assertAlmostEqual(sum(p.values()), 1, places=9)
+        w = [{u: math.exp(b[0] * x[0]) for u, x in X.items()} for b in B]; t = 0                # 着順を全部たしたのと同じ
+        for i, j, k in itertools.permutations((1, 3, 4)):
+            t += w[0][i] / sum(w[0].values()) * w[1][j] / (sum(w[1].values()) - w[1][i]) * w[2][k] / (sum(w[2].values()) - w[2][i] - w[2][j])
+        self.assertAlmostEqual(p[1, 3, 4], t, places=12)
+
+    def test_trio_picks(self):
+        import keiba_cand as C
+        z = dict.fromkeys(self.od, 0.0); a = lambda nr, **k: C.trio_picks(**dict({"odds": self.od, "tp": self.tp, "wide": self.wd, "push": z, "push2": z, "nr": nr, "model": self.m}, **k))
+        self.assertEqual(a(z), [])                                       # 後押しも狙い目も 0 -> 期待値はみな 0.75
+        xs = a({**z, 4: 1.0})
+        self.assertTrue(xs and all(4 in x["c"] and x["ev"] >= 1.10 and x["est"] <= 100 for x in xs))
+        self.assertEqual([x["ev"] for x in xs], sorted((x["ev"] for x in xs), reverse=True))
+        self.assertEqual(a({**z, 4: None}), [])                    # 1頭でも点数が無い
+        self.assertEqual([a({**z, 4: 1.0}, tp={}), a({**z, 4: 1.0}, wide=None)], [[], []])
+        self.assertEqual(a({**z, 4: 1.0}, odds={u: self.od[u] for u in (1, 2, 3, 4)}), [])
+
+    def test_uma_picks_and_pays(self):
+        import keiba_cand as C
+        p2, nr = {1: 0.9, 2: 0.2, 3: 0.2, 4: 0.1, 5: 0.9, 6: 0.15}, {1: 0.9, 2: 0.2, 3: 0.1, 4: 0.9, 5: 0.9, 6: 0.16}
+        um = C.uma_picks(self.od, p2, nr, 0.15, 0.16)                     # 1 = 1番人気・3 = 狙い目が弱い・4 = 後押しが弱い・5 = 50倍を超える
+        self.assertEqual(um, [{"u": 2, "fav": 1}, {"u": 6, "fav": 1}])
+        self.assertEqual(C.uma_picks(self.od, p2, nr, None, 0.16), [])
+        rc = {"result": {"payout": {"馬連": {"1-6": 3210}, "3連複": {"1-2-6": 9990}}}}
+        self.assertEqual(C.pays(rc, [{"c": (1, 2, 6)}, {"c": (1, 2, 3)}], um), ([9990, 0], [0, 3210]))
+
+    def test_same_as_trainer(self):
+        import numpy as np
+        import keiba_cand as C
+        sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "tools"))
+        import train_cand as TC
+        X = {u: [math.log(o)] for u, o in self.od.items()}; B = [[-1.0], [-0.8], [-0.6]]
+        p = C.trio_probs(X, B); q = TC.trio_p(np.exp(np.array(B) @ np.array([X[u] for u in sorted(X)]).T)); us = sorted(X)
+        for v, i, j, k in zip(q, *TC.trio_idx(len(us))):
+            self.assertAlmostEqual(p[us[i], us[j], us[k]], v, places=12)
 
 
 class NeraiShinba(unittest.TestCase):

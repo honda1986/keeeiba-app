@@ -129,6 +129,7 @@ def main():
           "ent_w": {e: [round(float(b[nf + 2 * j]), 5), round(float(b[nf + 2 * j + 1]), 5)] for j, e in enumerate(N.ENTS)}, "ents": Q.tables()}, N.FILE)
     dump({"updated": now, "races": len(sizes), "to": max(D["date"]), "cuts": cuts, "stats": stats, "days": [days[d] for d in sorted(days)]}, N.APP_FILE)
     dump(past, N.PAST_FILE)
+    np.savez(T.CACHE + ".nerai.npz", rid=np.array(D["rid"]), u=h["u"].astype(int), nr=w)      # 候補の買い目の式(tools/train_cand.py)が使う
     print("オッズだけの式からの伸び(対数尤度) {:+.1f} {}".format(sum(gain), [round(v, 1) for v in gain]))
     for k, n_ in (("strong", "強い(上1割)"), ("weak", "弱い(下2割)"), ("all", "20倍以下の全部"), ("weak5", "5倍以下で弱い"), ("all5", "5倍以下の全部")):
         s = stats[k]; print("  {}: {}頭 勝率 {:.1%} 3着内 {:.1%} 単勝 {}% {} 複勝 {}% {}".format(n_, s["n"], s["hit"], s["in3"], s["tan"], s["tan_yr"], s["fuku"], s["fuku_yr"]))

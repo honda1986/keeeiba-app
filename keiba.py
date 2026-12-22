@@ -1477,6 +1477,34 @@ def nerai_history(pre=False):
     return out
 
 
+def cand_history():
+    """候補の買い目(keiba_cand.py。2026-12-23〜。記録を取る段階)の日ごとの成績 [日付, 3連複の点数, 的中, 払戻, 馬連の点数, 的中, 払戻](払戻は100円あたりの合計)。
+    NERAI_FROM より前の日は cand_model.json の days(その年を除いて作った式・確定オッズで再現。tools/train_cand.py)、
+    NERAI_FROM からは、予想に入っている後押し・狙い目と、発走前に最後に取ったオッズで選んだ分(実際に買える買い目。3連複は発走の30分前より後のオッズだけ)。アプリの candOf と同じ"""
+    import keiba_cand as C
+    import keiba_nerai as N
+    import keiba_push as PU
+    m, pm, nm = C.load(), PU.load(), N.load(N.APP_FILE)
+    if not m or "jra" not in CENTERS:
+        return []
+    out = [r for r in m.get("days") or [] if r[0] < NERAI_FROM]
+    xc, nc = (((pm or {}).get("cuts") or {}).get("pair_top") or {}).get(C.CAND["x_q"]), ((nm or {}).get("cuts") or {}).get("hi")
+    for f in sorted(glob.glob(OUT + "/days/*.json")):
+        if os.path.basename(f)[:8] < NERAI_FROM:
+            continue
+        day = load(f, None)
+        row = [(day or {}).get("date")] + [0] * 6
+        for rid, rc in ((day or {}).get("races") or {}).items():
+            res = rc.get("result") or {}
+            if center_of(rid) != "jra" or not target(rid) or len(res.get("order") or []) < 3:
+                continue
+            for j, vs in enumerate(C.pays(rc, *C.race_picks(rc, pre_fresh(day["date"], rc), xc, nc, m))):
+                row[1 + 3 * j] += len(vs); row[2 + 3 * j] += sum(v > 0 for v in vs); row[3 + 3 * j] += sum(vs)
+        if row[1] or row[4]:
+            out.append(row)
+    return out
+
+
 def push_history():
     """モデルの買い目の、後押しの強さ(弱い・ふつう・強い)ごとの成績。予想に push が入った日からの記録。
     -> {"from": 最初の日, "model": [[点数, 的中, 払戻] × 3]}(払戻は100円あたり)。
@@ -1583,7 +1611,7 @@ def build_history():
         days.append(row)
     evw, evw_out = ev_wide_history(split=True)        # 期待値ワイド(買い目)と、後押しの式で外れた組(参考。2026-11-27〜)
     hist = {"updated": datetime.now(JST).isoformat(timespec="seconds"), "unit": L.UNIT,
-            "days": days, "races": races, "oshi2": oshi2_history(), "oshi2_pre": oshi2_history(pre=True), "favp": favp_history(), "favp_pre": favp_history(pre=True), "nerai": nerai_history(), "nerai_pre": nerai_history(pre=True), "evw": evw, "evw_out": evw_out, "push": push_history()}
+            "days": days, "races": races, "oshi2": oshi2_history(), "oshi2_pre": oshi2_history(pre=True), "favp": favp_history(), "favp_pre": favp_history(pre=True), "nerai": nerai_history(), "nerai_pre": nerai_history(pre=True), "cand": cand_history(), "evw": evw, "evw_out": evw_out, "push": push_history()}
     save(OUT + "/history.json", hist)
     return hist
 

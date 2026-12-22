@@ -73,12 +73,14 @@ jobs:
           if [ "$KEIBA_OUT" = "keiba" ]; then python tools/train_push.py || echo "後押しの式を作れなかった(前のまま)"; fi
           # 狙い目の式(後押しとは別の式。keiba_nerai.py)も
           if [ "$KEIBA_OUT" = "keiba" ]; then python tools/train_nerai.py || echo "狙い目の式を作れなかった(前のまま)"; fi
+          # 候補の買い目(3連複の期待値・押と狙の馬連。keiba_cand.py)の式も。上の2つが残した点数を使う
+          if [ "$KEIBA_OUT" = "keiba" ]; then python tools/train_cand.py || echo "候補の買い目の式を作れなかった(前のまま)"; fi
           T=${KEIBA_MODEL_TAG:+_$KEIBA_MODEL_TAG}      # 高知は _kochi
           for k in 1 2 3; do
             # あるものだけ足す(無いファイルを1つでも渡すと git add が全部やめてしまう)
             # 種を変えた2本目からのモデル(keiba_model_s2.txt など)。使わなくなって消したものも
             git ls-files -d -- "keiba_model${T}_s*.txt" | xargs -r git rm -q --cached
-            for f in keiba_model$T.txt keiba_model${T}_s*.txt keiba_model${T}_meta.json keiba_speed$T.json $KEIBA_OUT/model_wf.json.gz $KEIBA_OUT/final_model.json $KEIBA_OUT/chaos_model.json $KEIBA_OUT/push_model.json $KEIBA_OUT/oshi_past.json $([ "$KEIBA_OUT" = "keiba" ] && echo keiba_nerai.json) $KEIBA_OUT/nerai_model.json $KEIBA_OUT/nerai_past.json $KEIBA_OUT/days $KEIBA_OUT/history.json; do
+            for f in keiba_model$T.txt keiba_model${T}_s*.txt keiba_model${T}_meta.json keiba_speed$T.json $KEIBA_OUT/model_wf.json.gz $KEIBA_OUT/final_model.json $KEIBA_OUT/chaos_model.json $KEIBA_OUT/push_model.json $KEIBA_OUT/oshi_past.json $([ "$KEIBA_OUT" = "keiba" ] && echo keiba_nerai.json) $KEIBA_OUT/nerai_model.json $KEIBA_OUT/nerai_past.json $KEIBA_OUT/cand_model.json $KEIBA_OUT/cand_past.json $KEIBA_OUT/days $KEIBA_OUT/history.json; do
               [ -e "$f" ] && git add "$f"
             done
             if git diff --cached --quiet; then echo "変更なし"; exit 0; fi

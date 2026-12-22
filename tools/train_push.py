@@ -432,6 +432,21 @@ def save_chaos(model):
     print("保存:", path, "(chaos_push)")
 
 
+def has_push(rc):
+    """予想に後押しが入るレースか(keiba_logic.predict が確率の計算の前に見送らないレース)= 7頭以上で、過去走の無い馬が多くない"""
+    hs = [h for h in rc.get("horses") or [] if not h.get("scratched")]
+    nr = {h["umaban"]: h.get("nruns") for h in (rc.get("pred") or {}).get("horses") or []}
+    no = sum(1 for h in hs if (nr[h["umaban"]] if nr.get(h["umaban"]) is not None else len(h.get("past") or [])) == 0)
+    return rc.get("surface") != "障" and len(hs) >= L.TH["min_runners"] and no / max(len(hs), 1) <= L.TH["max_nodata"]
+
+
+def dump_scores(D, w, q, path):
+    """候補の買い目の式(tools/train_cand.py)が使う、馬ごとの点数(その年を除いて作った式)とレースの結果"""
+    h, info = D["H"], [D["info"][r] for r in D["rid"]]
+    pickle.dump({"rid": D["rid"], "date": D["date"], "year": np.array(D["year"]), "sizes": np.array(D["sizes"]), "u": h["u"].astype(int), "odds": h["odds"], "BW": D["BW"], "w": w, "q": q,
+                 "order": [i["result"]["order"] for i in info], "pay": [i["result"].get("payout") or {} for i in info], "live": np.array([has_push(i) for i in info])}, open(path, "wb"))
+
+
 def main():
     t0 = time.time()
     races = T.load_races()
@@ -439,6 +454,7 @@ def main():
     D = build(rows, races)
     del rows, races; gc.collect()
     w, q, bw, bp = loyo(D)
+    dump_scores(D, w, q, T.CACHE + ".push.pkl")
     try:
         save_chaos(chaos_fit(D, w, q))
     except Exception as e:                    # 荒れ度の式が作れなくても、後押しの式は作る(荒れ度は前のまま)
