@@ -14,7 +14,7 @@
   --pos:#1c5cab; --pos-bg:#e3eefb; --neg:#c22f2f; --neg-bg:#fbe7e6;
   --good:#0b6e0b; --good-bg:#e2f3e2;
   --shadow:0 1px 2px rgba(20,20,20,.06);
-  --s1:#2a78d6; --s2:#eb6834;
+  --s1:#2a78d6; --s2:#eb6834; --s3:#00a37f; --s4:#6b2fb0;
   --font:system-ui,-apple-system,"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP","Segoe UI",sans-serif;
 }
 @media (prefers-color-scheme:dark){
@@ -25,7 +25,7 @@
     --accent:#efb54c; --accent-bg:#3a2d12; --accent-line:#6e5420;
     --pos:#7fb2f0; --pos-bg:#1d3150; --neg:#f08a8a; --neg-bg:#3d2020;
     --good:#5bd35b; --good-bg:#16301a;
-    --shadow:none; --s1:#3987e5; --s2:#d95f2a;
+    --shadow:none; --s1:#3987e5; --s2:#d95f2a; --s3:#00a888; --s4:#bf6fee;
   }
 }
 :root[data-theme="dark"]{
@@ -35,7 +35,7 @@
   --accent:#efb54c; --accent-bg:#3a2d12; --accent-line:#6e5420;
   --pos:#7fb2f0; --pos-bg:#1d3150; --neg:#f08a8a; --neg-bg:#3d2020;
   --good:#5bd35b; --good-bg:#16301a;
-  --shadow:none; --s1:#3987e5; --s2:#d95f2a;
+  --shadow:none; --s1:#3987e5; --s2:#d95f2a; --s3:#00a888; --s4:#bf6fee;
 }
 *{box-sizing:border-box;margin:0;padding:0}
 html{-webkit-text-size-adjust:100%}
@@ -525,8 +525,17 @@ summary.skip .rs{font-size:13px;color:var(--ink2);font-weight:700}
 
 /* ---- 収支・分析(2026-11 作り直し) ---- */
 .dsrow.w{grid-template-columns:minmax(0,1fr) 44px 50px 90px}
-.lgd{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:12.5px;color:var(--ink2);margin:0 2px 6px}
-.lgd i,.chart .tip i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.lgd{display:flex;flex-wrap:wrap;gap:4px 6px;margin:0 0 6px}
+.lgd button{font:inherit;font-size:12.5px;color:var(--ink2);background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:5px 10px;cursor:pointer;white-space:nowrap}
+.lgd button[aria-pressed="false"]{background:none;border-style:dashed;color:var(--muted)}
+.lgd button[aria-pressed="false"] i{opacity:.3}
+.lgd button[aria-pressed="false"] b{color:var(--muted);font-weight:500}
+.lgd i,.chart .tip i{display:inline-block;width:16px;height:3px;border-radius:2px;margin-right:5px;vertical-align:4px;background:var(--c)}
+.lgd i.ds,.chart .tip i.ds{border-radius:0;background:repeating-linear-gradient(90deg,var(--c) 0 4px,transparent 4px 6px)}
+.chart .tip table{border-collapse:collapse}
+.chart .tip th,.chart .tip td{padding:0 0 0 10px;text-align:right;font-weight:400}
+.chart .tip th:first-child,.chart .tip td:first-child{padding-left:0;text-align:left}
+.chart .tip small{opacity:.8}
 .lgd b{color:var(--ink);margin-left:2px}
 .chart svg{height:200px}
 .chart .dot{position:absolute;width:10px;height:10px;border-radius:50%;box-shadow:0 0 0 2px var(--surface);display:none;transform:translate(-50%,-50%);pointer-events:none}
@@ -1949,60 +1958,75 @@ function hasLastYear() {
 const srcOk = s => state.src === "all" || s === state.src;
 const centerOk = c => state.mcenter === "all" || c === state.mcenter;
 
-// 累積収支のグラフ。pts: [{date, g, m, cg, cm}] 日付順(g = 後押しの買い目、m = モデルの買い目。その日の収支と累積)。
-// 2本とも同じ円の軸。色は --s1(後押しの買い目)・--s2(モデル)。上の凡例と、なぞったときの数字で見分けられる
+// 累積収支のグラフ。pts: [{date, v: {g, m, t, u}, c: {…}, has: {…}}] 日付順(v = その日の収支、c = 累積、has = その日に成績があるか)。
+// 全部同じ円の軸。実線 = 買い目(後押し・モデル)、点線 = 候補(3連複の期待値・押と狙の馬連。買っていたらの収支。2026-12-23〜)。
+// 上の名前を押すと、その線を消す/戻す(候補は点数が多く、金額の幅が大きいため。消した線は覚えておき、目盛りは残った線に合わせる)
+const CUM = [
+  {k: "g", name: "後押しの買い目", c: "var(--s1)"},
+  {k: "m", name: "モデルの買い目", c: "var(--s2)"},
+  {k: "t", name: "3連複の期待値(候補)", c: "var(--s3)", cand: true},
+  {k: "u", name: "押と狙の馬連(候補)", c: "var(--s4)", cand: true}];
+const CG = {W: 600, H: 200, L: 52, R: 10, T: 10, B: 24, off: new Set((store.get("keiba-cum-off") || "").split(",").filter(Boolean))};
+const cumAll = () => CUM.filter(x => !x.cand || (state.hist || {}).cand);
+function cumOn() { const xs = cumAll(), on = xs.filter(x => !CG.off.has(x.k)); return on.length ? on : xs; }
+function cumScale(pts) {
+  const {W, H, L, R, T, B} = CG, vals = pts.flatMap(p => cumOn().map(x => p.c[x.k]));
+  const lo = Math.min(0, ...vals), hi = Math.max(0, ...vals), span = hi - lo || 1;
+  return {lo, hi, x: i => L + (W - L - R) * i / (pts.length - 1), y: v => T + (H - T - B) * (hi - v) / span};
+}
 function cumChart(pts) {
   if (pts.length < 2) return "";
-  const W = 600, H = 200, L = 52, R = 10, T = 10, B = 24;
-  const vals = pts.flatMap(p => [p.cg, p.cm]);
-  const lo = Math.min(0, ...vals), hi = Math.max(0, ...vals), span = hi - lo || 1;
-  const x = i => L + (W - L - R) * i / (pts.length - 1);
-  const y = v => T + (H - T - B) * (hi - v) / span;
+  const {W, H, L, R, T, B} = CG, {lo, hi, x, y} = cumScale(pts), on = cumOn(), last = pts[pts.length - 1];
   // 線は、その買い方の成績がある最初の日から引く(モデルの買い目は2024年から)
-  const path = (k, has) => { const i0 = Math.max(0, pts.findIndex(p => p[has])), q = pts.slice(i0);
-    return q.map((p, i) => `${i ? "L" : "M"}${x(i0 + i).toFixed(1)},${y(p[k]).toFixed(1)}`).join(""); };
+  const path = k => { const i0 = Math.max(0, pts.findIndex(p => p.has[k]));
+    return pts.slice(i0).map((p, i) => `${i ? "L" : "M"}${x(i0 + i).toFixed(1)},${y(p.c[k]).toFixed(1)}`).join(""); };
   const ticks = [...new Set([hi, 0, lo])].filter(v => v === 0 || Math.abs(y(v) - y(0)) >= 16);     // 0 の目盛りと重なるものは出さない
-  const last = pts[pts.length - 1];
   const md = d => `${d.slice(2, 4)}/${+d.slice(4, 6)}/${+d.slice(6)}`;
-  return `<div class="lgd"><span><i style="background:var(--s1)"></i>後押しの買い目 <b class="num">${yen(last.cg)}</b></span>
-      <span><i style="background:var(--s2)"></i>モデルの買い目 <b class="num">${yen(last.cm)}</b></span></div>
+  return `<div class="lgd" role="group" aria-label="グラフに出す線">${cumAll().map(s => `<button data-cum="${s.k}" aria-pressed="${on.includes(s)}">
+      <i class="${s.cand ? "ds" : ""}" style="--c:${s.c}"></i>${s.name} <b class="num">${yen(last.c[s.k])}</b></button>`).join("")}</div>
     <div class="chart" id="cum">
-    <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="累積収支の推移(下の表と同じ数字)">
-      ${ticks.map(v => `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="${v === 0 ? "var(--line2)" : "var(--line)"}" stroke-width="1" ${v === 0 ? 'stroke-dasharray="4 3"' : ""} vector-effect="non-scaling-stroke"/>
+    <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="累積収支の推移(${on.map(s => `${s.name} ${yen(last.c[s.k])}`).join("、")})">
+      ${ticks.map(v => `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="${v === 0 ? "var(--line2)" : "var(--line)"}" stroke-width="1" vector-effect="non-scaling-stroke"/>
         <text x="${L - 6}" y="${y(v) + 4}" text-anchor="end" font-size="11" fill="var(--muted)">${yenK(v)}</text>`).join("")}
       <text x="${L}" y="${H - 6}" font-size="11" fill="var(--muted)">${md(pts[0].date)}</text>
       <text x="${W - R}" y="${H - 6}" font-size="11" fill="var(--muted)" text-anchor="end">${md(last.date)}</text>
-      <path d="${path("cm", "hm")}" fill="none" stroke="var(--s2)" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
-      <path d="${path("cg", "hg")}" fill="none" stroke="var(--s1)" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
+      ${[...on].reverse().map(s => `<path d="${path(s.k)}" fill="none" stroke="${s.c}" stroke-width="2" stroke-linejoin="round" ${s.cand ? 'stroke-dasharray="5 2.5"' : ""} vector-effect="non-scaling-stroke"/>`).join("")}
       <line id="cx" y1="${T}" y2="${H - B}" stroke="var(--muted)" stroke-width="1" vector-effect="non-scaling-stroke" visibility="hidden"/>
       <rect x="${L}" y="0" width="${W - L - R}" height="${H}" fill="transparent" id="hit"/>
     </svg>
-    <div class="dot" id="cdot1" style="background:var(--s1)"></div><div class="dot" id="cdot2" style="background:var(--s2)"></div>
+    ${on.map(s => `<div class="dot" data-k="${s.k}" style="background:${s.c}"></div>`).join("")}
     <div class="tip" id="ctip"></div></div>`;
 }
 function wireChart(pts) {
-  const box = $("#cum"); if (!box) return;
-  const svg = box.querySelector("svg"), tip = $("#ctip"), d1 = $("#cdot1"), d2 = $("#cdot2"), cx = $("#cx");
-  const W = 600, H = 200, L = 52, R = 10, T = 10, B = 24;
-  const vals = pts.flatMap(p => [p.cg, p.cm]);
-  const lo = Math.min(0, ...vals), hi = Math.max(0, ...vals), span = hi - lo || 1;
+  const root = $("#cumbox"), box = $("#cum"); if (!box) return;
+  root.querySelectorAll("[data-cum]").forEach(b => b.onclick = () => {
+    const k = b.dataset.cum, on = cumOn().map(x => x.k);
+    if (on.includes(k) && on.length === 1) return;             // 最後の1本は残す
+    const off = new Set(cumAll().map(x => x.k).filter(q => q === k ? on.includes(q) : !on.includes(q)));
+    CG.off = off; store.set("keiba-cum-off", [...off].join(","));
+    root.innerHTML = cumChart(pts); wireChart(pts);
+    root.querySelector(`[data-cum="${k}"]`).focus({preventScroll: true});
+  });
+  const svg = box.querySelector("svg"), tip = $("#ctip"), dots = [...box.querySelectorAll(".dot")], cx = $("#cx");
+  const {W, H, L, R} = CG, {x, y} = cumScale(pts), on = cumOn();
   const show = ev => {
     const rc = svg.getBoundingClientRect(), bx = box.getBoundingClientRect();
     const vx = (ev.clientX - rc.left) / rc.width * W;
     const i = Math.max(0, Math.min(pts.length - 1, Math.round((vx - L) / (W - L - R) * (pts.length - 1))));
-    const p = pts[i], px = L + (W - L - R) * i / (pts.length - 1);
+    const p = pts[i], px = x(i);
     const sx = px / W * rc.width + (rc.left - bx.left);
-    const sy = v => (T + (H - T - B) * (hi - v) / span) / H * rc.height + (rc.top - bx.top);
+    const sy = v => y(v) / H * rc.height + (rc.top - bx.top);
     cx.setAttribute("x1", px); cx.setAttribute("x2", px); cx.setAttribute("visibility", "visible");
-    for (const [dot, v] of [[d1, p.cg], [d2, p.cm]]) { dot.style.display = "block"; dot.style.left = sx + "px"; dot.style.top = sy(v) + "px"; }
-    tip.innerHTML = `${fmtD(p.date)}<br><i style="background:var(--s1)"></i>後押し ${yen(p.g)} / 累積 <b>${yen(p.cg)}</b>
-      <br><i style="background:var(--s2)"></i>モデル ${yen(p.m)} / 累積 <b>${yen(p.cm)}</b>`;
+    for (const d of dots) { d.style.display = "block"; d.style.left = sx + "px"; d.style.top = sy(p.c[d.dataset.k]) + "px"; }
+    tip.innerHTML = `<table><tr><th>${fmtD(p.date)}</th><th>この日</th><th>累積</th></tr>${on.map(s => `<tr><td><i class="${s.cand ? "ds" : ""}" style="--c:${s.c}"></i>${s.name}</td>
+      <td class="num">${p.has[s.k] ? yen(p.v[s.k]) : "-"}</td><td class="num"><b>${yen(p.c[s.k])}</b></td></tr>`).join("")}</table>${on.some(s => s.cand) ? `<small>候補は${p.date < CAND.from ? "確定オッズでの再現" : "発走前のオッズで選んだ記録"}</small>` : ""}`;
     tip.style.display = "block";
-    const tw = tip.offsetWidth, bw = box.clientWidth;
+    const tw = tip.offsetWidth, th = tip.offsetHeight, bw = box.clientWidth, top = Math.min(...on.map(s => sy(p.c[s.k]))) - th - 12;
     tip.style.left = Math.max(4, Math.min(bw - tw - 4, sx - tw / 2)) + "px";
-    tip.style.top = Math.max(4, Math.min(sy(p.cg), sy(p.cm)) - tip.offsetHeight - 12) + "px";
+    // 線の上に入らなければ、グラフの上(名前の並びのところ)に出す。画面の外になるときだけ、グラフの中
+    tip.style.top = (top >= 4 ? top : bx.top - th > 60 ? -th - 4 : 4) + "px";
   };
-  const hide = () => { tip.style.display = "none"; d1.style.display = d2.style.display = "none"; cx.setAttribute("visibility", "hidden"); };
+  const hide = () => { tip.style.display = "none"; for (const d of dots) d.style.display = "none"; cx.setAttribute("visibility", "hidden"); };
   svg.addEventListener("pointermove", show);
   svg.addEventListener("pointerdown", show);
   svg.addEventListener("pointerleave", hide);
@@ -2131,11 +2155,13 @@ function renderMoney() {
   const ewx = (h.evw_out || []).filter(r => r[0] >= from && r[0] <= to).reduce((a, r) => [a[0] + r[1], a[1] + r[2], a[2] + r[3]], [0, 0, 0]);   // 後押しで外した組(参考)
   // 日ごと(2つの買い方を並べる。グラフ・表・カレンダー)
   const dates = [...new Set([...Object.keys(gDay), ...Object.keys(byDay)])].sort();
-  let cg = 0, cm = 0;
-  const pts2 = dates.map(d => {
-    const g = gDay[d] ? gDay[d].ret - gDay[d].n * 100 : 0, m = byDay[d] ? byDay[d].ret - byDay[d].stake : 0;
-    cg += g; cm += m;
-    return {date: d, g, m, cg, cm, hg: !!gDay[d], hm: !!byDay[d]};
+  // グラフには候補の買い目(3連複の期待値・押と狙の馬連)も。表・カレンダーには入れない
+  const cDay = Object.fromEntries(in2(h.cand).map(r => [r[0], r])), cum4 = {g: 0, m: 0, t: 0, u: 0};
+  const pts2 = [...new Set([...dates, ...Object.keys(cDay)])].sort().map(d => {
+    const c = cDay[d], has = {g: !!gDay[d], m: !!byDay[d], t: !!(c && c[1]), u: !!(c && c[4])};
+    const v = {g: has.g ? gDay[d].ret - gDay[d].n * 100 : 0, m: has.m ? byDay[d].ret - byDay[d].stake : 0, t: has.t ? c[3] - c[1] * 100 : 0, u: has.u ? c[6] - c[4] * 100 : 0};
+    for (const k in v) cum4[k] += v[k];
+    return {date: d, v, has, c: {...cum4}};
   });
   // 期間が長ければ月ごと、短ければ日ごとの表
   const byMonth = dates.length > 45;
@@ -2203,7 +2229,8 @@ function renderMoney() {
         <b>1番人気の単勝(候補)</b>(2026-12-21〜): 1番人気に押のマークがあるときの1番人気の単勝。11/14 までは その年を除いて作った式で再現、11/15 からは実際の予想の後押しで:
         ${fpLive[0] ? `<b>${fpLive[0]}点 · 的中 ${fpLive[1]} · 回収率 ${pct(fpLive[2], fpLive[0] * 100)}</b>` : "まだありません"}。</div>
     </div>
-    ${pts2.length >= 2 ? `<div class="sec">累積収支</div>${cumChart(pts2)}<p class="legendnote">指でなぞると日ごとの数字が出ます。</p>` : ""}
+    ${pts2.length >= 2 ? `<div class="sec">累積収支</div><div id="cumbox">${cumChart(pts2)}</div><p class="legendnote">指でなぞると日ごとの数字が出ます。名前を押すと、その線を消したり戻したりできます。${h.cand ? `
+      <b>点線は候補</b>(全部 1点100円で買っていたら。まだ買い目には入れていない)で、12/22 までは確定オッズでの再現、12/23 からは発走前のオッズで選んだ記録。たくさん試した中で残った形なので、これからも線のとおりに増えるとは限らない。` : ""}</p>` : ""}
     ${dates.length ? `<div class="sec">${byMonth ? "月ごと" : "日ごと"}の収支</div>${perTbl}
       ${byMonth ? "" : `<p class="legendnote">行を押すとその日のレースを開きます。</p>`}` : `<div class="empty">この期間の結果はまだありません。</div>`}
     <div class="sec">年ごとの回収率(全期間)</div>${yrTbl}
