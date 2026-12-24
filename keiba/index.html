@@ -414,11 +414,12 @@ dialog.sheet .close{display:block;width:100%;margin-top:10px;padding:9px;border-
 .dsrow .v small{display:block;font-size:10.5px;color:var(--muted);white-space:nowrap}
 .dsrow .pl{font-weight:800;font-size:16px}
 /* レースの画面の「この日の買い目」: 1行ずつ(2026-12-05)。収支・分析の表(.dsrow.w)は上のまま */
-#daysum .dshd,#daysum .dsrow{display:grid;grid-template-columns:minmax(0,1fr) 34px 40px 66px 46px;gap:6px;align-items:center;padding:0 14px}
+#daysum .dshd,#daysum .dsrow{display:grid;grid-template-columns:minmax(0,1fr) 28px 40px 64px 46px;gap:5px;align-items:center;padding:0 14px}
 #daysum .dshd{padding-top:9px;padding-bottom:4px;font-size:10.5px;font-weight:700;color:var(--muted);text-align:right}
 #daysum .dshd span:first-child{text-align:left;font-size:12px}
 #daysum .dsrow{padding-top:6px;padding-bottom:6px;border-top:1px solid var(--line);font-size:13.5px}
 #daysum .dsrow .nm{font-weight:700;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#daysum .dsrow .nm small{display:inline;font-size:10.5px;margin-left:4px}
 #daysum .dsrow .v{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 #daysum .dsrow .v b{font-size:13.5px;font-weight:800}
 #daysum .dsrow .v.muted{font-size:12px}
@@ -927,6 +928,9 @@ function daySumInner() {
   // 候補の買い目(3連複の期待値・押と狙の馬連。記録中)
   const cd3 = [], cdu = [], cdOn = !!state.cand && rs.some(r => r.center === "jra"); let cdPast = false;
   for (const r of rs) { const cd = candOf(r); if (cd) { cdPast = cdPast || cd.past; for (const x of [...cd.trio, ...cd.uma]) (x.type === "3連複" ? cd3 : cdu).push({stake: 100, done: cd.done, ret: x.ret || 0, hit: x.ret > 0}); } }
+  // 狙い目の馬(「狙」= 単勝20倍以下)を全部、単勝で買っていたら(2026-12-24 利用者の希望。買い目ではなく目安)
+  const nrOn = !!nrStat() && rs.some(r => r.center === "jra");
+  const nrp = nrOn ? rs.filter(r => r.center === "jra").flatMap(r => nrHorses(r).hi.map(x => ({stake: 100, done: x.rk != null, ret: x.pay, hit: x.pay > 0}))) : [];
   // 1行ずつ(2026-12-05。前は2行で縦に長かった)。見出しの行に 点数・的中・収支・回収率
   const line = (name, sub, ps, unit = "") => {
     const dn = ps.filter(x => x.done), st = dn.reduce((a, x) => a + x.stake, 0), rt = dn.reduce((a, x) => a + x.ret, 0);
@@ -943,15 +947,17 @@ function daySumInner() {
     ${hasPre ? line("後押し 発走前", "馬連・ワイド・足したワイド(発走前のオッズ)", spp) : ""}
     ${line("期待値ワイド", ep.some(x => x.past) ? "確定オッズで再現" : "期待値 " + EV_WIDE.min_ev.toFixed(2) + "以上", ep)}
     ${line("モデル 3連複", "3連複 ◎-○-▲", mp, "R")}
-    ${fpp.length ? line("1人気 単勝 候補", "1番人気に押があるときの1番人気の単勝(記録中。買い目ではない)", fpp) : ""}
-    ${cdOn && (cd3.length || !cdPast) ? line("3連複 候補", "後押しと狙い目を足した確率で、期待値 " + CAND.min_ev.toFixed(1) + "以上の3連複(記録中。買い目ではない)", cd3) : ""}
-    ${cdOn && (cdu.length || !cdPast) ? line("押と狙 馬連 候補", "後押しも狙い目も強い馬 × 1番人気 の馬連(記録中。買い目ではない)", cdu) : ""}
+    ${fpp.length ? line("1人気 単勝<small>候補</small>", "1番人気に押があるときの1番人気の単勝(記録中。買い目ではない)", fpp) : ""}
+    ${cdOn && (cd3.length || !cdPast) ? line("3連複<small>候補</small>", "後押しと狙い目を足した確率で、期待値 " + CAND.min_ev.toFixed(1) + "以上の3連複(記録中。買い目ではない)", cd3) : ""}
+    ${cdOn && (cdu.length || !cdPast) ? line("押と狙 馬連<small>候補</small>", "後押しも狙い目も強い馬 × 1番人気 の馬連(記録中。買い目ではない)", cdu) : ""}
+    ${nrOn ? line("狙い目 単勝", "単勝" + NR_MAX + "倍以下の「狙」の馬を全部、単勝で買っていたら(目安。買い目ではない)", nrp) : ""}
     <details class="ft"><summary>買い目の説明(1点100円)</summary>${hasPre ? "後押しの 馬連・ワイド は確定オッズの人気、「発走前」は発走前に最後に取ったオッズの人気で選んだ分。" : ""}後押しの買い目は、1番人気の後押しが弱いレース(1番人気が ${OSHI2.fav_min_odds.toFixed(1)}倍以下は除く)で、後押し(2頭とも3着内の式)が上5%の馬と2番人気の馬連・ワイド、
       それに「足した」= その馬と組むと 2頭とも3着内の式がいちばん強い馬(2番人気を除く)とのワイド(1頭3点)。
       過去5年の回収率は 馬連 ${oshi2Stat("uma")}%・ワイド ${oshi2Stat("wide")}%・足したワイド ${oshi2Stat("wide2")}%、3点で ${oshi2Stat("all3")}%(年に約300頭)。
       期待値ワイドは、期待値の表のワイドで ${EV_WIDE.min_ev.toFixed(2)}以上、後押し込みでも ${EV_WIDE.push_ev.toFixed(1)}以上の組(<b>発走の${PRE.fresh}分前から</b>のオッズで出す)。
       「1人気 単勝 候補」は、1番人気に押のマークがあるときの1番人気の単勝(過去5年 ${(favpStat() || {}).roi || "-"}%。まだ候補で記録を取っているところ)。
       ${cdOn ? `「3連複 候補」は、後押しと狙い目を足した確率で期待値が ${CAND.min_ev.toFixed(1)}以上の3連複(<b>発走の${PRE.fresh}分前から</b>)、「押と狙 馬連 候補」は、後押しも狙い目も強い馬 × 1番人気。どちらも記録を取っているところ${cdPast ? "(この日は確定オッズで再現した分)" : ""}。` : ""}
+      ${nrOn ? `「狙い目 単勝」は、単勝${NR_MAX}倍以下の「狙」の馬を全部、単勝で買っていたら(過去5年 ${nrStat().strong.tan.toFixed(0)}%。目安で、買い目には入れていない)。` : ""}
       ${rs.some(r => r.center === "jra" && !r.result) ? `これからのレースは<b>いまのオッズ</b>で出します(オッズが動くと買い目も替わる)。` : ""}</details>`;
 }
 function drawDaySum() {
