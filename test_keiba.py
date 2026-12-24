@@ -549,6 +549,8 @@ class Parse(unittest.TestCase):
         m = re.search(r"const OSHI2 = \{ x_q: \"([\d.]+)\", fav_q: \"([\d.]+)\", max_odds: ([\d.]+), fav_min_odds: ([\d.]+) \};", js)
         self.assertEqual((m.group(1), m.group(2), float(m.group(3)), float(m.group(4))),
                          (L.OSHI2["x_q"], L.OSHI2["fav_q"], L.OSHI2["max_odds"], L.OSHI2["fav_min_odds"]))
+        m = re.search(r"const FAVP = \{ x_q: \"([\d.]+)\", w_q: \"([\d.]+)\", max_odds: ([\d.]+) \};", js)
+        self.assertEqual((m.group(1), m.group(2), float(m.group(3))), (L.FAVP["x_q"], L.FAVP["w_q"], L.FAVP["max_odds"]))
 
     def test_oshi2(self):
         # 後押しの買い目(2026-11-28〜): 1番人気の後押し(1着の式)が弱いレースで、2頭とも3着内の式の上5%の馬 × 2番人気(その馬が2番人気なら3番人気)

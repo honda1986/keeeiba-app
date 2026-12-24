@@ -59,8 +59,24 @@ t("後押しの買い目: 1番人気の後押しが弱いレースで、2頭と�
   assert.strictEqual(N.oshi2Mate2({ "1-2": 0.3 }, 2, [1]), null);
   assert.strictEqual(N.oshi2Mate2(null, 2, []), null);
 });
+t("1番人気の単勝(候補): 1番人気に押があれば知らせる。前に「全部」で作った設定なら知らせる", () => {
+  const od = { 1: 2.5, 2: 4.0, 3: 6.0, 4: 12.0, 5: 25.0 };
+  assert.deepStrictEqual(N.favpPick({ 1: 0.14 }, { 1: 0.1 }, od, 0.1375, 0.1438), { u: 1, lv: 1 });      // 1着の式が上1割
+  assert.deepStrictEqual(N.favpPick({ 1: 0 }, { 1: 0.15 }, od, 0.1375, 0.1438), { u: 1, lv: 2 });         // 2頭とも3着内の式が上5%
+  assert.strictEqual(N.favpPick({ 2: 0.5 }, { 2: 0.5 }, od, 0.1375, 0.1438), null);                       // 1番人気でない馬の押
+  assert.strictEqual(N.favpPick({ 1: 0.5 }, {}, { 1: 2, 2: 3 }, 0.1375, 0.1438), null);                   // 5頭いない
+  const race = { id: "202605050811", venue: "東京", rno: 11, start: "15:40", names: { 1: "ア" } };
+  assert.ok(N.message(race, "20261129", 3, { od, oshi: [], model: [], favp: { u: 1, lv: 1 } }).message.startsWith("1番人気の単勝(候補) 1(ア 2.5倍。押のマークつき)"));
+  const fs = require("fs"), path = require("path"), cp = require("child_process");
+  const f = path.join(fs.mkdtempSync(path.join(require("os").tmpdir(), "kbconf-")), "notify.json");
+  const kinds = (c) => { fs.writeFileSync(f, JSON.stringify(c)); return cp.execFileSync(process.execPath, ["-e", "console.log(require(process.argv[1]).config().kinds.join())", path.join(__dirname, "notify.js")], { env: Object.assign({}, process.env, { KEIBA_NOTIFY_CONF: f }), encoding: "utf8" }).trim(); };
+  assert.strictEqual(kinds({ ntfy_topic: "x", kinds: ["oshi", "evw", "model"] }), "oshi,model,favp");
+  assert.strictEqual(kinds({ ntfy_topic: "x", kinds: ["oshi"] }), "oshi");
+  assert.strictEqual(kinds({ ntfy_topic: "x", kinds: ["oshi", "model"], kinds_v: 2 }), "oshi,model");
+  fs.rmSync(path.dirname(f), { recursive: true });
+});
 t("通知の中身: 買い目が無ければ送らない。種類を絞れる。期待値ワイドは送らない(2026-12-25)", () => {
-  assert.deepStrictEqual(Object.keys(N.racePicks({ pred: { verdict: "見送り" } }, { odds: {}, wide: {}, tp: {} }, null)), ["od", "oshi", "model"]);
+  assert.deepStrictEqual(Object.keys(N.racePicks({ pred: { verdict: "見送り" } }, { odds: {}, wide: {}, tp: {} }, null)), ["od", "oshi", "model", "favp"]);
   const race = { id: "202605050811", venue: "東京", rno: 11, start: "15:40", names: { 3: "ア", 7: "イ" } };
   const pk = { od: { 1: 1.8, 3: 2.1, 7: 12.3 }, oshi: [{ u: 7, mate: 3, fav: 1, mate2: 1 }], model: [{ type: "3連複", combos: [[1, 4, 8]] }] };
   const m = N.message(race, "20261129", 3, pk);
