@@ -9,13 +9,12 @@
 //     後押しの買い目 … 1番人気の後押しが弱いレースで、後押し(2頭とも3着内の式)が上5%の馬 × 2番人気 の馬連とワイド
 //                     (keiba_logic.oshi2_picks・アプリの oshi2Picks。2026-11-28〜)。2026-12-07 から、足す相手
 //                     (その馬と組んだ 2頭とも3着内の式の確率がいちばん高い馬。2番人気を除く)とのワイドも
-//     期待値ワイド   … 確率の高い6組と ◎-○ のうち、期待値0.95以上・後押し込み1.0以上の組(keiba_logic.ev_wide_picks・アプリの evWideOf)
 //     モデルの買い目 … 予想の買い目(3連複◎-○-▲ など。オッズでは変わらない)
 //   買い目が1つも無いレースは送らない
-// ・通知に入れるのは 場・R・発走・買い目・オッズ・期待値だけ(お金・ログイン情報は入れない)。送れなくてもオッズの記録は止めない
+// ・通知に入れるのは 場・R・発走・買い目・オッズだけ(お金・ログイン情報は入れない)。送れなくてもオッズの記録は止めない
 //
-// 設定: C:\keiba\notify.json(リポジトリの外){"ntfy_topic": "…", "ntfy_server": "https://ntfy.sh", "minutes": 3, "kinds": ["oshi", "evw", "model"]}
-//   kinds … 通知する買い目の種類(oshi 後押しの買い目 / evw 期待値ワイド / model モデルの買い目)
+// 設定: C:\keiba\notify.json(リポジトリの外){"ntfy_topic": "…", "ntfy_server": "https://ntfy.sh", "minutes": 3, "kinds": ["oshi", "model"]}
+//   kinds … 通知する買い目の種類(oshi 後押しの買い目 / model モデルの買い目)。前の設定に残っている evw(期待値ワイド。2026-12-25 に消した)は無視する
 //   pc\set_notify.bat(= node pc\notify.js --setup)で作る。トピック名が空なら何もしない
 // 試す: node pc\notify.js --test   … 1通送る
 // ============================================================
@@ -27,9 +26,8 @@ const CONF = process.env.KEIBA_NOTIFY_CONF || path.join(__dirname, "..", "..", "
 const APP = "https://honda1986.github.io/keeeiba-app/keiba/";
 // 買い目の決め方の数字(keiba_logic.py と同じ。test_keiba.py が見比べる)
 const PRE = { pt: 0.75, alpha: 0.35 };
-const EV_WIDE = { min_ev: 0.95, top: 6, push_ev: 1.0 };
 const OSHI2 = { x_q: "0.95", fav_q: "0.2", max_odds: 20.0, fav_min_odds: 2.0 };
-const KINDS = ["oshi", "evw", "model"];
+const KINDS = ["oshi", "model"];
 
 // ---- 買い目(アプリ・keiba_logic と同じ計算) ----
 // 単勝: odds = {馬番: [オッズ, 人気]}(pc/odds.js の parseWin の形)-> {馬番: オッズ}。取消は除く
@@ -91,22 +89,6 @@ function pairProbs(od, tp, wide, push2, pb) {
   }
   return out;
 }
-// 期待値ワイド: 表に出る組(確率の高い順に6組 + ◎-○)のうち、期待値0.95以上・後押し込み1.0以上(後押しが無ければ絞らない)
-function evWidePicks(tp, wide, hk, pp, gone) {
-  const rows = [];
-  for (const k of Object.keys(wide || {})) {
-    const s = (tp || {})[k], v = wide[k], lo = Array.isArray(v) ? v[0] : v, hi = Array.isArray(v) ? v[1] : v;
-    if (!s || !lo || lo <= 1) continue;
-    const p = Math.min(PRE.pt * s, 0.98), eff = lo + PRE.alpha * (hi - lo);
-    rows.push({ key: k, pair: k.split("-").map(Number), p, odds: [lo, hi], ev: p * eff, pev: pp && pp[k] != null ? pp[k] * eff : null });
-  }
-  rows.sort((a, b) => b.p - a.p);       // 同じ確率なら元の並び(Array.sort は安定)
-  const show = rows.slice(0, EV_WIDE.top);
-  if (hk && !show.some((x) => x.key === hk)) show.push(...rows.filter((x) => x.key === hk));
-  const pushed = !!(pp && Object.keys(pp).length);
-  return show.filter((x) => !x.pair.some((u) => (gone || []).includes(u)) && x.ev >= EV_WIDE.min_ev &&
-    (!pushed || (x.pev != null && x.pev >= EV_WIDE.push_ev)));
-}
 // レース1つの買い目。race = pc/odds.js の一覧の1件(pred つき)、s = そのときのオッズ {odds, wide, tp}、pm = push_model.json
 function racePicks(race, s, pm) {
   const gone = race.gone || [], pr = race.pred || {};
@@ -116,16 +98,14 @@ function racePicks(race, s, pm) {
   const oshi = oshi2Picks(pr.push || {}, pr.push2 || {}, od, (cuts.win_top || {})[OSHI2.fav_q], (cuts.pair_top || {})[OSHI2.x_q], pp)
     .filter((x) => !gone.includes(x.u) && !gone.includes(x.mate))
     .map((x) => (gone.includes(x.mate2) ? Object.assign({}, x, { mate2: null }) : x));
-  const hk = pr.honmei && pr.taikou ? [pr.honmei, pr.taikou].sort((a, b) => a - b).join("-") : null;
-  const evw = evWidePicks(s.tp, s.wide, hk, pp, gone);
   const model = ["A", "B"].includes(pr.verdict) ? (pr.bets || []) : [];
-  return { od, oshi, evw, model };
+  return { od, oshi, model };
 }
 // 通知の中身。買い目が無ければ null
 function message(race, day, minutes, pk, kinds) {
   const ks = kinds || KINDS;
-  pk = { od: pk.od, oshi: ks.includes("oshi") ? pk.oshi : [], evw: ks.includes("evw") ? pk.evw : [], model: ks.includes("model") ? pk.model : [] };
-  if (!pk.oshi.length && !pk.evw.length && !pk.model.length) return null;
+  pk = { od: pk.od, oshi: ks.includes("oshi") ? pk.oshi : [], model: ks.includes("model") ? pk.model : [] };
+  if (!pk.oshi.length && !pk.model.length) return null;
   const nm = (u) => (race.names || {})[u] ? " " + race.names[u] : "";
   const f1 = (x) => (x >= 100 ? Math.round(x) : x.toFixed(1));
   const lines = [];
@@ -136,9 +116,6 @@ function message(race, day, minutes, pk, kinds) {
       lines.push("後押し 足したワイド " + [x.u, x.mate2].sort((a, b) => a - b).join("-") + "(" + x.u + " × " + x.mate2 + nm(x.mate2) +
         (pk.od[x.mate2] ? " " + f1(pk.od[x.mate2]) + "倍" : "") + "。組むと式がいちばん強い)");
   }
-  for (const x of pk.evw)
-    lines.push("期待値ワイド " + x.key + "(" + (x.odds[0] === x.odds[1] ? x.odds[0] : x.odds[0] + "〜" + x.odds[1]) + "倍 期待値" + x.ev.toFixed(2) +
-      (x.pev != null ? "・後押し込み" + x.pev.toFixed(2) : "") + ")");
   for (const b of pk.model) lines.push("モデル " + b.type + " " + (b.combos || []).map((c) => c.join(b.type === "3連単" ? "→" : "-")).join(" "));
   return {
     title: race.venue + race.rno + "R " + race.start + " 発走" + minutes + "分前",
@@ -185,7 +162,7 @@ async function notifyDue({ list, snap, fresh, day, now, work, pm, send, cfg: cfg
 }
 const startMsOf = (day, hhmm) => Date.UTC(+day.slice(0, 4), +day.slice(4, 6) - 1, +day.slice(6, 8), +hhmm.slice(0, 2) - 9, +hhmm.slice(3, 5));
 
-module.exports = { oshi2Picks, oshi2Mate2, pairProbs, evWidePicks, racePicks, message, notifyDue, zs, PRE, EV_WIDE, OSHI2 };
+module.exports = { oshi2Picks, oshi2Mate2, pairProbs, racePicks, message, notifyDue, zs, PRE, OSHI2 };
 
 // ---- 設定・試し(node pc\notify.js --setup / --test) ----
 if (require.main === module) {
@@ -202,10 +179,10 @@ if (require.main === module) {
       if (t === "+") t = rnd;
       if (t && !/^[A-Za-z0-9_-]{6,64}$/.test(t)) { console.log("使えない名前です(半角の英数字・_・- で6〜64文字)"); rl.close(); return; }
       const mi = (await ask("発走の何分前に知らせるか(空で " + cur.minutes + "。締切は発走2分前): ")).trim();
-      console.log("知らせる買い目: 1 後押しの買い目 / 2 期待値ワイド / 3 モデルの買い目(全部だと1開催日に15通くらい)");
-      const kn = (await ask("番号を続けて(例 12。空で今のまま: " + cur.kinds.map((k) => ({ oshi: 1, evw: 2, model: 3 })[k]).join("") + "): ")).trim();
+      console.log("知らせる買い目: 1 後押しの買い目 / 2 モデルの買い目");
+      const kn = (await ask("番号を続けて(例 12。空で今のまま: " + cur.kinds.map((k) => ({ oshi: 1, model: 2 })[k]).join("") + "): ")).trim();
       rl.close();
-      const kinds = kn ? [["1", "oshi"], ["2", "evw"], ["3", "model"]].filter(([d]) => kn.includes(d)).map(([, k]) => k) : cur.kinds;
+      const kinds = kn ? [["1", "oshi"], ["2", "model"]].filter(([d]) => kn.includes(d)).map(([, k]) => k) : cur.kinds;
       const c = Object.assign(readJson(CONF, {}) || {}, { ntfy_topic: t || cur.topic, ntfy_server: cur.server,
         minutes: mi ? Math.max(1, Math.min(30, +mi || 3)) : cur.minutes, kinds: kinds.length ? kinds : cur.kinds });
       fs.writeFileSync(CONF, JSON.stringify(c, null, 1));

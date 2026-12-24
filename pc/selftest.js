@@ -59,25 +59,17 @@ t("後押しの買い目: 1番人気の後押しが弱いレースで、2頭と�
   assert.strictEqual(N.oshi2Mate2({ "1-2": 0.3 }, 2, [1]), null);
   assert.strictEqual(N.oshi2Mate2(null, 2, []), null);
 });
-t("期待値ワイド: 期待値0.95以上で、後押し込み1.0以上(後押しが無ければ絞らない)", () => {
-  const tp = { "1-2": 0.8, "1-3": 0.5, "2-3": 0.45, "1-4": 0.3, "2-4": 0.25, "3-4": 0.2, "1-5": 0.15, "5-6": 0.1 };
-  const wide = { "1-2": [1.2, 1.4], "1-3": [2.6, 3.0], "2-3": [3.0, 3.4], "1-4": [3.8, 4.6], "2-4": [6.0, 7.0], "3-4": [5.0, 6.0], "1-5": [9.0, 10.0], "5-6": [20.0, 25.0] };
-  assert.deepStrictEqual(N.evWidePicks(tp, wide, null, null, []).map((x) => x.key), ["1-3", "2-3", "2-4"]);     // test_keiba の test_ev_wide と同じ
-  assert.deepStrictEqual(N.evWidePicks(tp, wide, "5-6", null, []).map((x) => x.key), ["1-3", "2-3", "2-4", "5-6"]);
-  const eff = 2.6 + 0.35 * 0.4;
-  assert.deepStrictEqual(N.evWidePicks(tp, wide, null, { "1-3": 1 / eff - 0.01, "2-3": 0.5, "2-4": 0.3 }, []).map((x) => x.key), ["2-3", "2-4"]);
-  assert.deepStrictEqual(N.evWidePicks(tp, wide, null, null, [3]).map((x) => x.key), ["2-4"]);                  // 取消の馬の組は外す
-});
-t("通知の中身: 買い目が無ければ送らない。種類を絞れる", () => {
+t("通知の中身: 買い目が無ければ送らない。種類を絞れる。期待値ワイドは送らない(2026-12-25)", () => {
+  assert.deepStrictEqual(Object.keys(N.racePicks({ pred: { verdict: "見送り" } }, { odds: {}, wide: {}, tp: {} }, null)), ["od", "oshi", "model"]);
   const race = { id: "202605050811", venue: "東京", rno: 11, start: "15:40", names: { 3: "ア", 7: "イ" } };
-  const pk = { od: { 1: 1.8, 3: 2.1, 7: 12.3 }, oshi: [{ u: 7, mate: 3, fav: 1, mate2: 1 }], evw: [], model: [{ type: "3連複", combos: [[1, 4, 8]] }] };
+  const pk = { od: { 1: 1.8, 3: 2.1, 7: 12.3 }, oshi: [{ u: 7, mate: 3, fav: 1, mate2: 1 }], model: [{ type: "3連複", combos: [[1, 4, 8]] }] };
   const m = N.message(race, "20261129", 3, pk);
   assert.strictEqual(m.title, "東京11R 15:40 発走3分前");
   assert.ok(m.message.includes("後押し 馬連・ワイド 3-7(7 イ 12.3倍 × 3 ア 2.1倍。1番人気 1 の後押しが弱い)") && m.message.includes("モデル 3連複 1-4-8"));
   assert.ok(m.message.includes("後押し 足したワイド 1-7(7 × 1 1.8倍。組むと式がいちばん強い)"));
   assert.ok(m.click.endsWith("#d=20261129&r=202605050811"));
-  assert.strictEqual(N.message(race, "20261129", 3, { od: {}, oshi: [], evw: [], model: [] }), null);
-  assert.strictEqual(N.message(race, "20261129", 3, pk, ["evw"]), null);
+  assert.strictEqual(N.message(race, "20261129", 3, { od: {}, oshi: [], model: [] }), null);
+  assert.strictEqual(N.message(race, "20261129", 3, { od: {}, oshi: pk.oshi, model: [] }, ["model"]), null);
   assert.ok(!N.message(race, "20261129", 3, pk, ["oshi"]).message.includes("モデル"));
 });
 (async () => {

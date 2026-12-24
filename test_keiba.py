@@ -527,35 +527,6 @@ class Parse(unittest.TestCase):
         self.assertEqual([M.gate_of(u, 12) for u in (1, 4, 5, 8, 9, 12)], ["内", "内", "中", "中", "外", "外"])
         self.assertIsNone(M.gate_of(None, 12))
 
-    def test_ev_wide(self):
-        # 期待値ワイド: 確率の高い順に6組と ◎-○ の中で、期待値(0.75×強さ×(下限+0.35×幅))が 1.0以上の組
-        tp = {"1-2": 0.8, "1-3": 0.5, "2-3": 0.45, "1-4": 0.3, "2-4": 0.25, "3-4": 0.2, "1-5": 0.15, "5-6": 0.1}
-        wide = {"1-2": [1.2, 1.4], "1-3": [2.6, 3.0], "2-3": [3.0, 3.4], "1-4": [3.8, 4.6], "2-4": [6.0, 7.0], "3-4": [5.0, 6.0],
-                "1-5": [9.0, 10.0], "5-6": [20.0, 25.0]}
-        pk = L.ev_wide_picks(tp, wide)
-        self.assertEqual([x["key"] for x in pk], ["1-3", "2-3", "2-4"])                 # 1-2 は 0.73、1-4 は 0.94、3-4 は 0.80
-        self.assertAlmostEqual(pk[0]["ev"], 0.75 * 0.5 * (2.6 + 0.35 * 0.4), places=6)
-        self.assertEqual(pk[0]["pair"], [1, 3])
-        self.assertEqual([x["key"] for x in L.ev_wide_picks(tp, wide, "5-6")], ["1-3", "2-3", "2-4", "5-6"])   # ◎-○ は7番目でも表に出る
-        self.assertNotIn("1-5", [x["key"] for x in L.ev_wide_picks(tp, wide)])            # 7番目(表に出ない)
-        self.assertEqual(L.ev_wide_picks({"1-2": 0.5}, {"1-2": [1.0, 1.0]}), [])           # 取消の返還(1.0倍)は数えない
-        self.assertEqual(len(L.ev_wide_picks({"1-2": 0.4}, {"1-2": [3.1, 3.4]})), 1)        # 期待値 0.96: 境目(0.95)以上
-        self.assertEqual(L.ev_wide_picks({"1-2": 0.4}, {"1-2": [3.0, 3.4]}), [])            # 期待値 0.94: 境目より下
-        self.assertEqual(L.ev_wide_picks(None, wide), [])
-        # アプリの数字(index.html の EV_WIDE)と同じ
-        html = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "keiba", "index.html"), encoding="utf-8").read()
-        m = re.search(r"const EV_WIDE = \{min_ev: ([\d.]+), top: (\d+), push_ev: ([\d.]+)\};", html)
-        self.assertEqual((float(m.group(1)), int(m.group(2)), float(m.group(3))), (L.EV_WIDE["min_ev"], L.EV_WIDE["top"], L.EV_WIDE["push_ev"]))
-        # 後押しで絞る(2026-11-27): 後押しの式の期待値(pp × 払戻の見込み)が push_ev 未満の組は外す。pp が無い(後押しの無いレース)なら絞らない
-        eff = 2.6 + 0.35 * 0.4
-        pp = {"1-3": 1.0 / eff - 0.01, "2-3": 0.5, "2-4": 0.3}
-        self.assertEqual([x["key"] for x in L.ev_wide_picks(tp, wide, pp=pp)], ["2-3", "2-4"])          # 1-3 は後押し込み 0.99
-        self.assertEqual([x["key"] for x in L.ev_wide_picks(tp, wide, pp={"2-3": 0.5})], ["2-3"])       # pp に無い組は外す
-        self.assertEqual([x["key"] for x in L.ev_wide_picks(tp, wide, pp={})], ["1-3", "2-3", "2-4"])    # 後押しが無ければ絞らない
-        rows = L.ev_wide_rows(tp, wide, pp=pp)
-        self.assertAlmostEqual(next(x for x in rows if x["key"] == "2-3")["pev"], 0.5 * (3.0 + 0.35 * 0.4))
-        self.assertIsNone(next(x for x in rows if x["key"] == "1-2")["pev"])
-
     def test_result_partial(self):
         # 結果が全頭そろっていない(発走 8分後の速報で上位5頭だけ)なら取り直す。そろっていれば取り直さない(2026-11-27)
         hs = [{"umaban": u} for u in range(1, 11)] + [{"umaban": 11, "scratched": True}]
@@ -575,8 +546,6 @@ class Parse(unittest.TestCase):
         js = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "pc", "notify.js"), encoding="utf-8").read()
         m = re.search(r"const PRE = \{ pt: ([\d.]+), alpha: ([\d.]+) \};", js)
         self.assertEqual((float(m.group(1)), float(m.group(2))), (L.PRE["pt"], L.PRE["alpha"]))
-        m = re.search(r"const EV_WIDE = \{ min_ev: ([\d.]+), top: (\d+), push_ev: ([\d.]+) \};", js)
-        self.assertEqual((float(m.group(1)), int(m.group(2)), float(m.group(3))), (L.EV_WIDE["min_ev"], L.EV_WIDE["top"], L.EV_WIDE["push_ev"]))
         m = re.search(r"const OSHI2 = \{ x_q: \"([\d.]+)\", fav_q: \"([\d.]+)\", max_odds: ([\d.]+), fav_min_odds: ([\d.]+) \};", js)
         self.assertEqual((m.group(1), m.group(2), float(m.group(3)), float(m.group(4))),
                          (L.OSHI2["x_q"], L.OSHI2["fav_q"], L.OSHI2["max_odds"], L.OSHI2["fav_min_odds"]))
