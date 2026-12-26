@@ -90,12 +90,14 @@ def parse_trio(html):
 
 def odds_time(html, now):
     """「10時29分現在オッズ」-> ISO(日本時間)。発売を締め切った後の「最終オッズ」は、見た時刻 now。どちらも無ければ None"""
-    m = re.search(r'<div class="cell time">(.*?)</div>', html or "", re.S)
-    t = _txt(m[1]) if m else ""
-    x = re.fullmatch(r"(\d{1,2})時(\d{1,2})分現在オッズ", t)
-    if x:
-        return now.replace(hour=int(x[1]), minute=int(x[2]), second=0, microsecond=0).isoformat(timespec="seconds")
-    return now.isoformat(timespec="seconds") if t == "最終オッズ" else None
+    for c in re.findall(r'<div class="cell time">(.*?)</div>', html or "", re.S):        # 発走時刻も同じ形の欄に入っている
+        t = _txt(c)
+        x = re.fullmatch(r"(\d{1,2})時(\d{1,2})分現在オッズ", t)
+        if x:
+            return now.replace(hour=int(x[1]), minute=int(x[2]), second=0, microsecond=0).isoformat(timespec="seconds")
+        if t == "最終オッズ":
+            return now.isoformat(timespec="seconds")
+    return None
 
 
 class Site:
