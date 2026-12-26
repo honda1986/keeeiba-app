@@ -2,6 +2,7 @@
 (README「狙い目と後押しをどう買いに使うか」。tools/experiments/use_*.py):
   3連複の期待値 … 1着・2着・3着を順に当てる式(オッズの土台 + 後押し2つ + 狙い目)で出した3連複の確率 × 払戻の見積もり が min_ev 以上で、見積もりが max_est 倍以下の組を全部
   押と狙の馬連 … 後押し(2頭とも3着内の式)が上5%(濃い「押」と同じ境目)で、狙い目の点数も「狙」と同じ境目以上の馬 x(1番人気でない・単勝 u_max 倍以下)× 1番人気
+3連複は、「弱」の馬(人気なのに来にくい馬)が入る組を除く(2026-12-26 利用者の希望。README「候補の買い目に「弱」の馬が入ったとき」)。馬連は除かない。
 払戻の見積もりは、オッズだけの式の確率から「当たったときの払戻」を当てる式で出す(本物の3連複のオッズではない。確かめたのと同じやり方にするため)。
 選ぶのは発走前のオッズ。3連複は発走の PRE["fresh"] 分前より後に取ったオッズだけ(それより前は売れ方が当てにならない)。
 式と成績は keiba/cand_model.json(tools/train_cand.py が毎週作り直す)。アプリの candOf と同じ計算。numpy は使わない"""
@@ -14,7 +15,7 @@ import keiba_push as PU
 HERE = os.path.dirname(os.path.abspath(__file__))
 FILE = os.path.join(HERE, "keiba", "cand_model.json")
 PAST_FILE = os.path.join(HERE, "keiba", "cand_past.json")      # 予想に狙い目が入る前の日の候補(その年を除いて作った式・確定オッズで再現)
-CAND = {"min_ev": 1.10, "max_est": 100.0, "u_max": 50.0, "x_q": "0.95"}
+CAND = {"min_ev": 1.10, "max_est": 100.0, "u_max": 50.0, "x_q": "0.95", "weak_odds": 5.0}
 _M = {}
 
 
@@ -68,16 +69,23 @@ def clean(odds):
     return {int(u): float(o) for u, o in (odds or {}).items() if o and float(o) > 1}
 
 
-def trio_picks(odds, tp, wide, push, push2, nr, model=None):
+def weak(odds, nr, lo):
+    """「弱」の馬(人気なのに、オッズのわりに来にくい馬。単勝 weak_odds 倍以下で、狙い目が下2割の境目 lo 以下)。アプリの「弱」のマークと同じ"""
+    return set() if lo is None else {u for u, o in clean(odds).items() if o <= CAND["weak_odds"] and nr.get(u) is not None and nr[u] <= lo}
+
+
+def trio_picks(odds, tp, wide, push, push2, nr, model=None, nr_lo=None):
     """3連複の期待値の候補 [{"c": (a, b, c), "ev": 期待値, "est": 払戻の見積もり(倍)}](期待値の高い順)。
-    odds = 馬番 -> 単勝オッズ(取消を除く)。後押し・狙い目がそろっていない馬がいる・オッズが無い・5頭いないなら []"""
+    odds = 馬番 -> 単勝オッズ(取消を除く)。後押し・狙い目がそろっていない馬がいる・オッズが無い・5頭いないなら []。
+    「弱」の馬が入る組は出さない(2026-12-26。nr_lo = 狙い目の下2割の境目 nerai_model.json の cuts.lo。None なら外さない)"""
     m = model or load(); od = clean(odds)
     if not m or len(od) < 5 or not tp or not wide or any(d.get(u) is None for d in (push, push2, nr) for u in od):
         return []
     X0 = base(od, tp, wide); X1 = {u: x + [push[u], push2[u], nr[u]] for u, x in X0.items()}; p0, p1, out = trio_probs(X0, m["b0"]), trio_probs(X1, m["b1"]), []
+    ng = weak(od, nr, nr_lo)
     for c, p in p1.items():
         est = est_pay(p0[c], m["price"]); ev = p * est
-        if ev >= CAND["min_ev"] and est <= CAND["max_est"]:
+        if ev >= CAND["min_ev"] and est <= CAND["max_est"] and not ng & set(c):
             out.append({"c": c, "ev": ev, "est": est})
     return sorted(out, key=lambda x: (-x["ev"], x["c"]))
 
@@ -92,12 +100,12 @@ def uma_picks(odds, push2, nr, x_cut, nr_cut):
             and nr.get(u) is not None and nr[u] >= nr_cut]
 
 
-def race_picks(rc, fresh, x_cut, nr_cut, model=None):
+def race_picks(rc, fresh, x_cut, nr_cut, model=None, nr_lo=None):
     """日別ファイルのレースの候補(オッズは発走前に最後に取ったもの)-> (3連複, 馬連)。fresh = 3連複のオッズが発走の直前のものか(keiba.pre_fresh)"""
     hs = (rc.get("pred") or {}).get("horses") or []
     push, p2, nr = ({h["umaban"]: h.get(k) for h in hs} for k in ("push", "push2", "nr"))
     od = {h["umaban"]: h.get("odds") for h in rc.get("horses") or [] if not h.get("scratched")}
-    return trio_picks(od, rc.get("trio_pair"), rc.get("wide_odds"), push, p2, nr, model) if fresh else [], uma_picks(od, p2, nr, x_cut, nr_cut)
+    return trio_picks(od, rc.get("trio_pair"), rc.get("wide_odds"), push, p2, nr, model, nr_lo) if fresh else [], uma_picks(od, p2, nr, x_cut, nr_cut)
 
 
 def pays(rc, trio, uma):

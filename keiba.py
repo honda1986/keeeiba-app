@@ -1451,6 +1451,7 @@ def cand_history():
         return []
     out = [r for r in m.get("days") or [] if r[0] < NERAI_FROM]
     xc, nc = (((pm or {}).get("cuts") or {}).get("pair_top") or {}).get(C.CAND["x_q"]), ((nm or {}).get("cuts") or {}).get("hi")
+    nl = ((nm or {}).get("cuts") or {}).get("lo")
     for f in sorted(glob.glob(OUT + "/days/*.json")):
         if os.path.basename(f)[:8] < NERAI_FROM:
             continue
@@ -1460,7 +1461,7 @@ def cand_history():
             res = rc.get("result") or {}
             if center_of(rid) != "jra" or not target(rid) or len(res.get("order") or []) < 3:
                 continue
-            for j, vs in enumerate(C.pays(rc, *C.race_picks(rc, pre_fresh(day["date"], rc), xc, nc, m))):
+            for j, vs in enumerate(C.pays(rc, *C.race_picks(rc, pre_fresh(day["date"], rc), xc, nc, m, nl))):
                 row[1 + 3 * j] += len(vs); row[2 + 3 * j] += sum(v > 0 for v in vs); row[3 + 3 * j] += sum(vs)
         if row[1] or row[4]:
             out.append(row)

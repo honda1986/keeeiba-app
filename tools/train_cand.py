@@ -64,7 +64,7 @@ def main():
         x = np.log(np.maximum([P0[g][i] for g in gs for i, _ in hit[g]], 1e-9)); y = np.log([v / 100 for g in gs for _, v in hit[g]]); X = np.column_stack([np.ones(len(x)), x, x * x]); b = np.linalg.lstsq(X, y, rcond=None)[0]
         return [*b, float(np.exp(y - X @ b).mean())]
 
-    m20 = od <= 20; xc, hi = np.quantile(B["q"][m20], float(C.CAND["x_q"])), np.quantile(nr[m20], .9); E = Z[:, :0]
+    m20 = od <= 20; xc, hi = np.quantile(B["q"][m20], float(C.CAND["x_q"])), np.quantile(nr[m20], .9); weak = (nr <= round(float(np.quantile(nr[m20], .2)), 4)) & (od <= C.CAND["weak_odds"]); E = Z[:, :0]
     F0, F1 = {y: fit(E, hy != y) for y in ys}, {y: fit(Z, hy != y) for y in ys}
     P0 = [trio_p(exps(E, F0[ry[g]], g)) for g in range(R)]; COEF = {y: price(P0, np.flatnonzero(ry != y)) for y in ys}; print("式 {:.0f}秒".format(time.time() - t0), flush=True)
     past, days, tot, runs = {}, {}, {k: {y: [0, 0, 0] for y in ys} for k in ("trio", "uma")}, [0, 0]
@@ -72,7 +72,7 @@ def main():
         a, n, d, y = st[g], sz[g], B["date"][g], ry[g]; us, o = u[a:a + n], od[a:a + n]; pay = B["pay"][g]; c = COEF[y]; tr, um = [], []
         if pay.get("3連複"):
             l = np.log(np.maximum(P0[g], 1e-9)); est = np.maximum(np.minimum(np.exp(np.minimum(c[0] + c[1] * l + c[2] * l * l, 50)) * c[3], 1e8), 1.0); p = trio_p(exps(Z, F1[y], g)); ev = p * est
-            s = np.flatnonzero((ev >= C.CAND["min_ev"]) & (est <= C.CAND["max_est"])); H = dict(hit[g]); ix = trio_idx(n)
+            s = np.flatnonzero((ev >= C.CAND["min_ev"]) & (est <= C.CAND["max_est"]) & ~weak[a:a + n][np.array(trio_idx(n))].any(axis=0)); H = dict(hit[g]); ix = trio_idx(n)      # 「弱」の馬が入る組は外す(2026-12-26)
             tr = [([int(us[ix[z][i]]) for z in range(3)], int(H.get(i, 0))) for i in s[np.argsort(-ev[s], kind="stable")]]; runs[0] += len(tr) > 0; runs[1] += any(v for _, v in tr)
         if pay.get("馬連"):
             f = np.lexsort((us, o))[0]

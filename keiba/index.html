@@ -944,7 +944,7 @@ function daySumInner() {
     ${hasPre ? line("後押し 発走前", "馬連・ワイド・足したワイド(発走前のオッズ)", spp) : ""}
     ${line("モデル 3連複", "3連複 ◎-○-▲", mp, "R")}
     ${fpp.length ? line("1人気 単勝<small>候補</small>", "1番人気に押があるときの1番人気の単勝(記録中。買い目ではない)", fpp) : ""}
-    ${cdOn && (cd3.length || !cdPast) ? line("3連複<small>候補</small>", "後押しと狙い目を足した確率で、期待値 " + CAND.min_ev.toFixed(1) + "以上の3連複(記録中。買い目ではない)", cd3) : ""}
+    ${cdOn && (cd3.length || !cdPast) ? line("3連複<small>候補</small>", "後押しと狙い目を足した確率で、期待値 " + CAND.min_ev.toFixed(1) + "以上の3連複。「弱」の馬が入る組は除く(記録中。買い目ではない)", cd3) : ""}
     ${cdOn && (cdu.length || !cdPast) ? line("押と狙 馬連<small>候補</small>", "後押しも狙い目も強い馬 × 1番人気 の馬連(記録中。買い目ではない)", cdu) : ""}
     ${nrOn ? line("狙い目 単勝", "単勝" + NR_MAX + "倍以下の「狙」の馬を全部、単勝で買っていたら(目安。買い目ではない)", nrp) : ""}
     <details class="ft"><summary>買い目の説明(1点100円)</summary>${hasPre ? "後押しの 馬連・ワイド は確定オッズの人気、「発走前」は発走前に最後に取ったオッズの人気で選んだ分。" : ""}後押しの買い目は、1番人気の後押しが弱いレース(1番人気が ${OSHI2.fav_min_odds.toFixed(1)}倍以下は除く)で、後押し(2頭とも3着内の式)が上5%の馬と2番人気の馬連・ワイド、
@@ -1292,10 +1292,11 @@ function favpInner(r) {
 // 後押しと狙い目の使い方を総当たりで調べて残った2つ(README「狙い目と後押しをどう買いに使うか」)。keiba_cand.py と同じ計算:
 //  3連複の期待値 … 1着・2着・3着を順に当てる式(オッズの土台 + 後押し2つ + 狙い目)の3連複の確率 × 払戻の見積もり が min_ev 以上で、
 //    見積もりが max_est 倍以下の組を全部。見積もりはオッズだけの式の確率から出す(本物の3連複のオッズではない)。発走の PRE.fresh 分前より後のオッズだけ
+//    「弱」の馬(weak_odds 倍以下で狙い目が下2割)が入る組は除く(2026-12-26〜)
 //  押と狙の馬連 … 後押し(3着内)が上5%(濃い「押」と同じ境目)で、狙い目も「狙」と同じ境目以上の馬(単勝 u_max 倍以下)× 1番人気
 // from からは予想に入っている点数と、発走前のオッズ(終わったレースは発走前に最後に取ったオッズ = 実際に買える買い目)で選ぶ。
 // それより前の日は cand_past.json(その年を除いて作った式・確定オッズで再現)
-const CAND = {from: "20261223", min_ev: 1.10, max_est: 100, u_max: 50};
+const CAND = {from: "20261223", min_ev: 1.10, max_est: 100, u_max: 50, weak_odds: 5};
 // オッズの土台 {us, X: [[log q, (log q)^2, zq, zt, zw], ...]}(keiba_cand.base と同じ)。od = [[馬番, 単勝], ...](馬番の順)
 function oddsBase(od, tp, wo) {
   const tot = od.reduce((a, [, o]) => a + 1 / o, 0), ts = {}, ws = {};
@@ -1334,12 +1335,14 @@ function candOf(r) {
   const xc = (((state.push || {}).cuts || {}).pair_top || {})[OSHI2.x_q], nc = ((state.nerai || {}).cuts || {}).hi, fav = [...od].sort((a, b) => a[1] - b[1] || a[0] - b[0])[0][0];
   const uma = xc == null || nc == null ? [] : od.filter(([u, o]) => u !== fav && o <= CAND.u_max && ph[u] && ph[u].push2 != null && ph[u].push2 >= xc && ph[u].nr != null && ph[u].nr >= nc)
     .map(([u, o]) => mk("馬連", [u, fav].sort(num), {x: u, fav, od: o}));
+  // 「弱」の馬(単勝 weak_odds 倍以下で、狙い目が下2割)が入る3連複は出さない(2026-12-26 利用者の希望。keiba_cand.weak と同じ)
+  const lo = ((state.nerai || {}).cuts || {}).lo, ng = new Set(lo == null ? [] : od.filter(([u, o]) => o <= CAND.weak_odds && ph[u] && ph[u].nr != null && ph[u].nr <= lo).map(([u]) => u));
   const trio = [], wo = r.gw || r.wide_odds;
   if (preFresh(r) && r.trio_pair && Object.keys(r.trio_pair).length && wo && Object.keys(wo).length && od.every(([u]) => ph[u] && ph[u].push != null && ph[u].push2 != null && ph[u].nr != null)) {
     const {us, X} = oddsBase(od, r.trio_pair, wo), p0 = trioProbs(X, m.b0), p1 = trioProbs(X.map((x, i) => [...x, ph[us[i]].push, ph[us[i]].push2, ph[us[i]].nr]), m.b1), c = m.price;
     p1.forEach(([i, j, k, p], z) => {
       const l = Math.log(Math.max(p0[z][3], 1e-9)), est = Math.max(Math.min(Math.exp(Math.min(c[0] + c[1] * l + c[2] * l * l, 50)) * c[3], 1e8), 1), ev = p * est;
-      if (ev >= CAND.min_ev && est <= CAND.max_est) trio.push(mk("3連複", [us[i], us[j], us[k]], {ev, est}));
+      if (ev >= CAND.min_ev && est <= CAND.max_est && ![i, j, k].some(z => ng.has(us[z]))) trio.push(mk("3連複", [us[i], us[j], us[k]], {ev, est}));
     });
     trio.sort((a, b) => b.ev - a.ev);
   }
@@ -1357,7 +1360,7 @@ function candInner(r) {
       <div class="pk-n">${name(x)}</div>${!cd.done && buyBtn(r, x.type, x.c) ? `<div class="pk-a">${buyBtn(r, x.type, x.c)}</div>` : ""}`))}
     <div class="pk-n muted">${note}</div></div>`;
   return box("3連複の期待値", cd.trio, x => x.c.map(u => `${pushMark(r, u)}${u} ${esc(hname(r, u))}`).join(" ・ "), x => x.ev == null ? "" : `期待値 ${x.ev.toFixed(2)} · 払戻の見積もり ${x.est.toFixed(0)}倍`,
-      `後押しと狙い目を足した確率で、期待値が ${CAND.min_ev.toFixed(1)}以上の組。過去5年の再現(確定オッズ)で回収率 ${st.trio.roi.toFixed(0)}%。当たるのは買うレース 15〜20回に1回ほどで、外れが長く続く。まだ候補で、買い目には入れていない`)
+      `後押しと狙い目を足した確率で、期待値が ${CAND.min_ev.toFixed(1)}以上の組(「弱」の馬が入る組は除く)。過去5年の再現(確定オッズ)で回収率 ${st.trio.roi.toFixed(0)}%。当たるのは買うレース 15〜20回に1回ほどで、外れが長く続く。まだ候補で、買い目には入れていない`)
     + box("押と狙の馬連", cd.uma, x => `${pushMark(r, x.x)}${x.x} ${esc(hname(r, x.x))}(後押しも狙い目も強い・単勝 ${x.od}倍)・ ${pushMark(r, x.fav)}${x.fav} ${esc(hname(r, x.fav))}(1番人気)`, () => "",
       `過去5年の再現(確定オッズ)で ${st.uma.n.toLocaleString()}点・的中 ${pct(st.uma.hit, 1)}・回収率 ${st.uma.roi.toFixed(0)}%。まだ候補で、買い目には入れていない`);
 }
@@ -2148,7 +2151,7 @@ function renderMoney() {
       ${(h.nerai || []).length ? sumRow("狙い目の馬の単勝(目安)", "後押しとは別の式。単勝20倍以下の「狙」の馬を全部買ったとき。グラフの点線。表には入れていない", nrS[0], nrS[1], nrS[0] * 100, nrS[2], "点")
         + sumRow("狙い目の馬の複勝(目安)", "同じ馬を複勝で", nrS[0], nrS[3], nrS[0] * 100, nrS[4], "点") + sumRow("来にくい馬の単勝(目安)", "狙い目とは逆の、オッズのわりに来にくい馬。買わないほうがいい馬の目安", nrS[5], nrS[6], nrS[5] * 100, nrS[7], "点") : ""}
       ${(h.favp_pre || []).length ? sumRow("1番人気の単勝(候補・発走前のオッズ)", "発走前に最後に取ったオッズの1番人気で(11/15 から)", fpPre[0], fpPre[1], fpPre[0] * 100, fpPre[2], "点") : ""}
-      ${h.cand ? ["3連複の期待値", "押と狙の馬連"].map((n, i) => sumRow(n + "(候補・これからの記録)", (i ? "後押しも狙い目も強い馬 × 1番人気の馬連" : "後押しと狙い目を足した確率で期待値 " + CAND.min_ev.toFixed(1) + "以上の3連複") + "。12/23 から、発走前のオッズで選んだ分", cdL[i][0], cdL[i][1], cdL[i][0] * 100, cdL[i][2], "点")
+      ${h.cand ? ["3連複の期待値", "押と狙の馬連"].map((n, i) => sumRow(n + "(候補・これからの記録)", (i ? "後押しも狙い目も強い馬 × 1番人気の馬連" : "後押しと狙い目を足した確率で期待値 " + CAND.min_ev.toFixed(1) + "以上の3連複(「弱」の馬が入る組は除く)") + "。12/23 から、発走前のオッズで選んだ分", cdL[i][0], cdL[i][1], cdL[i][0] * 100, cdL[i][2], "点")
         + (cdP[i][0] ? sumRow(n + "(候補・過去の再現)", "12/22 まで。確定オッズで再現した分で、実際に買えた買い目ではない", cdP[i][0], cdP[i][1], cdP[i][0] * 100, cdP[i][2], "点") : "")).join("") : ""}
       <div class="ft"><b>後押しの買い目</b>(グラフ・表は 馬連・ワイド・足したワイド の合計): 2026-11-14 までは、その年を除いて作った式で再現した成績(人気は確定オッズ)。
         11/15 からは実際の予想に入っている後押しで数える: ${gLive[0] ? `<b>${gLive[0]}点 · 的中 ${gLive[1]} · 回収率 ${pct(gLive[2], gLive[0] * 100)}</b>` : "まだありません"}。
@@ -3595,13 +3598,13 @@ function candRule() {
   return `<div class="sec">3連複の期待値・押と狙の馬連(候補・記録中)</div>
     <ul class="rules">
       <li><b>何か</b>後押しと狙い目をどう買いに使うか、全部の券種で 約13,700通り調べて残ったうちの2つ。レースのカードに「候補」の箱、レースの一覧の上に「候補の買い目があるレース」が出る</li>
-      <li><b>3連複の期待値</b>オッズに後押しと狙い目を足して3連複の確率を出し、確率 × 払戻の見積もり が ${CAND.min_ev.toFixed(1)}以上で、見積もりが ${CAND.max_est}倍以下の組を全部。
-        <b>発走の${PRE.fresh}分前から</b>出て、オッズが動くと替わる。3レースに1つほど・1日20点ほど。
+      <li><b>3連複の期待値</b>オッズに後押しと狙い目を足して3連複の確率を出し、確率 × 払戻の見積もり が ${CAND.min_ev.toFixed(1)}以上で、見積もりが ${CAND.max_est}倍以下の組を全部。${nrw} の馬が入る組は除く(2026-12-26から。過去の成績も同じ条件で数え直した)。
+        <b>発走の${PRE.fresh}分前から</b>出て、オッズが動くと替わる。3レースに1つほど・1日26点ほど(確定オッズの再現)。
         過去5年の再現(確定オッズ)で ${st.trio.n.toLocaleString()}点・回収率 <b>${st.trio.roi.toFixed(0)}%</b>(${yr(st.trio)})</li>
       <li><b>押と狙の馬連</b>後押し(3着内)が上5%で、狙い目も「狙」と同じ強さの馬(単勝${CAND.u_max}倍以下。20倍を超える馬には「狙」のマークは付かない)× 1番人気の馬連。1日13点ほど。
         過去5年の再現で ${st.uma.n.toLocaleString()}点・的中 ${pct(st.uma.hit, 1)}・回収率 <b>${st.uma.roi.toFixed(0)}%</b>(${yr(st.uma)})</li>
-      <li><b>実際に近い条件では</b>発走1分前のオッズを5年分まねて選び、点数も前の年までの成績だけで作ると、3連複 117%・馬連 106〜110%(2024〜2026年)。10分前のオッズでは(点数は上の再現と同じもので)103〜113%・105% に下がり、大きな当たり3本を除くと 100%を割る。<b>早く買うほど悪くなる</b></li>
-      <li><b>外れが長く続く</b>3連複が当たるのは、買うレースの ${pct(st.race_hit, 1)}(1分前のオッズで選ぶと約5%)。1分前のオッズをまねた5年分では 104レース続けて外れ、1点100円でいちばん悪いとき 約47,500円のマイナスになった</li>
+      <li><b>実際に近い条件では</b>(3連複は、弱の馬が入る組を除く前の数字)発走1分前のオッズを5年分まねて選び、点数も前の年までの成績だけで作ると、3連複 117%・馬連 106〜110%(2024〜2026年)。10分前のオッズでは(点数は上の再現と同じもので)103〜113%・105% に下がり、大きな当たり3本を除くと 100%を割る。<b>早く買うほど悪くなる</b></li>
+      <li><b>外れが長く続く</b>3連複が当たるのは、買うレースの ${pct(st.race_hit, 1)}(1分前のオッズで選ぶと約5%)。1分前のオッズをまねた5年分(弱の馬が入る組を除く前)では 104レース続けて外れ、1点100円でいちばん悪いとき 約47,500円のマイナスになった</li>
       <li><b>まだ候補</b>たくさん試した中で残った形なので、これからは上の数字より低いと見ておく。買い目には入れず記録を取っている</li>
       <li><b>これからの記録</b>2026-12-23 から、発走前に最後に取ったオッズで選んだ分: 3連複 ${lt(0)} / 馬連 ${lt(3)}</li>
     </ul>`;

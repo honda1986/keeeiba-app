@@ -1078,6 +1078,22 @@ class Cand(unittest.TestCase):
         self.assertEqual([a({**z, 4: 1.0}, tp={}), a({**z, 4: 1.0}, wide=None)], [[], []])
         self.assertEqual(a({**z, 4: 1.0}, odds={u: self.od[u] for u in (1, 2, 3, 4)}), [])
 
+    def test_trio_no_weak(self):
+        # 「弱」の馬(5倍以下で狙い目が下2割)が入る組は出さない(2026-12-26)。5倍を超える馬・境目が無いときは外さない
+        import keiba_cand as C
+        z = dict.fromkeys(self.od, 0.0); nr = {**z, 2: -0.3, 3: -0.3, 4: 1.0}
+        self.assertEqual(C.weak(self.od, nr, -0.28), {2}); self.assertEqual(C.weak(self.od, nr, None), set()); self.assertEqual(C.weak({**self.od, 2: 5.1}, nr, -0.28), set())
+        a = lambda lo: C.trio_picks(self.od, self.tp, self.wd, z, z, nr, self.m, lo)
+        al, xs = a(None), a(-0.28)
+        self.assertTrue(any(2 in x["c"] for x in al) and any(3 in x["c"] for x in xs))
+        self.assertEqual(xs, [x for x in al if 2 not in x["c"]])
+        rc = {"pred": {"horses": [{"umaban": u, "push": 0.0, "push2": 0.9, "nr": nr[u]} for u in self.od]}, "horses": [{"umaban": u, "odds": o} for u, o in self.od.items()], "trio_pair": self.tp, "wide_odds": self.wd}
+        tr, um = C.race_picks(rc, True, 0.1, 0.5, self.m, -0.28)
+        self.assertEqual(tr, xs); self.assertEqual(um, [{"u": 4, "fav": 1}])
+        js = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "keiba", "index.html"), encoding="utf-8").read()
+        m = re.search(r"const CAND = \{.*?min_ev: ([\d.]+), max_est: ([\d.]+), u_max: ([\d.]+), weak_odds: ([\d.]+)\};", js); pop = re.search(r"const NR_POP = (\d+);", js)
+        self.assertEqual([float(v) for v in m.groups()], [C.CAND[k] for k in ("min_ev", "max_est", "u_max", "weak_odds")]); self.assertEqual(float(pop.group(1)), C.CAND["weak_odds"])
+
     def test_uma_picks_and_pays(self):
         import keiba_cand as C
         p2, nr = {1: 0.9, 2: 0.2, 3: 0.2, 4: 0.1, 5: 0.9, 6: 0.15}, {1: 0.9, 2: 0.2, 3: 0.1, 4: 0.9, 5: 0.9, 6: 0.16}
