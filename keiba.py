@@ -1102,7 +1102,12 @@ def run_day(d, now, backfill=False):
             ODDS_TIME.pop(rid, None)
             # 発走60分以内は JRA公式から(2026-12-26〜。netkeiba は何十分も古いことがある)。取れなければ netkeiba
             jo = JRA.odds(rid, d, datetime.now(JST)) if center_of(rid) == "jra" and J.near(st, now) else None
-            od = jo["win"] if jo else fetch_odds(rid)
+            # JRA公式が取れず、netkeiba の数字が前に JRA公式から取った分より古ければ、前の分のまま
+            keep = False
+            if not jo and rc.get("odds_by") == "JRA" and rc.get("odds_time"):
+                fetch_wide_odds(rid)
+                keep = (ODDS_TIME.get(rid) or "") <= rc["odds_time"]
+            od = jo["win"] if jo else {} if keep else fetch_odds(rid)
             if od:
                 for h in rc["horses"]:
                     if h["umaban"] in od:
@@ -1113,7 +1118,7 @@ def run_day(d, now, backfill=False):
                     rc["wide_odds"] = wo
             # 3連複の全部の組のオッズ(中央)。2頭の組ごとの強さを残す(発走前のワイドのオッズとのずれを後で確かめる)。
             # 単勝より先に前日発売のオッズが出ていることがあるので、単勝が取れなくても取る
-            ta = jo["trio"] if jo else fetch_trio_all(rid)
+            ta = jo["trio"] if jo else {} if keep else fetch_trio_all(rid)
             if ta:
                 tp = trio_pair_sums(ta)
                 if tp:

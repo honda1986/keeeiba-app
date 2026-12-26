@@ -22,13 +22,13 @@ t("3連複を読んで、組ごとの強さにする(keiba.py の trio_pair_sums
   assert.deepStrictEqual(trio, { "1-2-3": 5, "1-2-4": 10, "1-3-4": 20, "2-3-4": 40, "1-2-10": 1000 });
   assert.deepStrictEqual(O.pairSums(trio), { "1-2": 0.301, "1-3": 0.25, "2-3": 0.225, "1-4": 0.15, "2-4": 0.125, "3-4": 0.075 });
 });
-t("見るレース: 発走まで35分以内。12分前からは毎回、それより前は3分おき", () => {
+t("見るレース: 発走まで35分以内。8分前からは毎回、それより前は5分おき", () => {
   const day = "20261114", now = O.startMs(day, "10:00");
   const list = [{ id: "a", start: "10:05" }, { id: "b", start: "10:30" }, { id: "c", start: "10:40" }, { id: "d", start: "09:59" }];
   assert.deepStrictEqual(O.dueRaces(list, day, now, {}, [0, 35]).map((r) => r.id), ["a", "b"]);
-  // a は1分前に見た(12分以内なので50秒たてば見る)、b は1分前に見た(3分おきなのでまだ)
+  // a は1分前に見た(8分以内なので50秒たてば見る)、b は1分前に見た(5分おきなのでまだ)
   assert.deepStrictEqual(O.dueRaces(list, day, now, { a: now - 60e3, b: now - 60e3 }, [0, 35]).map((r) => r.id), ["a"]);
-  assert.deepStrictEqual(O.dueRaces(list, day, now, { a: now - 30e3, b: now - 180e3 }, [0, 35]).map((r) => r.id), ["b"]);
+  assert.deepStrictEqual(O.dueRaces(list, day, now, { a: now - 30e3, b: now - 300e3 }, [0, 35]).map((r) => r.id), ["b"]);
 });
 t("latest.json に載せるのは、これからのレースと発走から20分以内", () => {
   const day = "20261114", now = O.startMs(day, "10:00");
@@ -74,6 +74,18 @@ t("1番人気の単勝(候補): 1番人気に押があれば知らせる。前�
   assert.strictEqual(kinds({ ntfy_topic: "x", kinds: ["oshi"] }), "oshi");
   assert.strictEqual(kinds({ ntfy_topic: "x", kinds: ["oshi", "model"], kinds_v: 2 }), "oshi,model");
   fs.rmSync(path.dirname(f), { recursive: true });
+});
+t("JRA公式のオッズのページ: 単勝・ワイド・3連複・時刻・リンク(2026-12-26。見本は test_keiba.py の test_jra_odds と同じ)", () => {
+  const now = "2026-12-26T10:45:07+09:00", head = (x) => '<div class="cell time"><strong>10時55分</strong></div><div class="cell time"><strong>' + x + "</strong></div>";
+  const row = (u, o) => '<tr>\n<td class="waku" rowspan="1"><img alt="枠1白" /></td><td class="num">' + u + '</td>\n<td class="odds_tan">' + o + '</td><td class="odds_fuku"><span class="min">1.1</span></td></tr>';
+  const win = head("10時43分現在オッズ") + "<table>" + row(1, "2.5") + row(2, "<strong>1,234.5</strong>") + row(3, "取消") + row(4, "2.5") + "</table>";
+  assert.deepStrictEqual(O.jraWin(win), { 1: [2.5, 1], 4: [2.5, 2], 2: [1234.5, 3] });
+  const c = (u, a, b) => '<tr> <th scope="row">' + u + '</th> <td class="odds"><span class="inner"><span class="min">' + a + '</span><span class="cap">-</span><span class="max">' + b + "</span></span></td></tr>";
+  assert.deepStrictEqual(O.jraWide('<table class="basic narrow-xy wide"> <caption>2</caption> ' + c(4, "3.1", "3.4") + c(10, "1,020.0", "1,031.5") + c(11, "", "") + "</table>"), { "2-4": [3.1, 3.4], "2-10": [1020, 1031.5] });
+  assert.deepStrictEqual(O.jraTrio('<table class="basic narrow-xy fuku3">\n<caption>1-4</caption><tr><th scope="row">10</th><td>15.2</td></tr><tr><th scope="row">11</th><td>取消</td></tr></table>'), { "1-4-10": 15.2 });
+  assert.deepStrictEqual([win, head("最終オッズ"), "", head("前日最終オッズ")].map((x) => O.jraTime(x, now)), ["2026-12-26T10:43:00+09:00", now, null, null]);
+  assert.deepStrictEqual(O.jraDays("'pw15orl00092026050720261226/84' 'pw15orl00062026050820261227/94'"), { 2026122609: "pw15orl00092026050720261226/84", 2026122706: "pw15orl00062026050820261227/94" });
+  assert.deepStrictEqual(O.jraRaces("'pw151ouS309202605070520261226Z/A1' 'pw157ouS309202605070520261226Z99/A7'"), { "202609050705:1": "pw151ouS309202605070520261226Z/A1", "202609050705:7": "pw157ouS309202605070520261226Z99/A7" });
 });
 t("何時時点のオッズか: netkeiba の時刻を読んで、通知に付ける(2026-12-26)", () => {
   assert.strictEqual(O.officialTime({ data: { official_datetime: "2026-12-26 09:11:40" } }), "2026-12-26T09:11:40+09:00");

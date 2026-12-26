@@ -730,6 +730,61 @@ class Parse(unittest.TestCase):
         for j in (None, {}, {"status": "limit", "data": ""}, {"data": {"official_datetime": None}}, {"data": {"official_datetime": "x"}}, []):
             self.assertIsNone(K.official_time(j))
 
+    def test_jra_odds(self):
+        # JRA公式のオッズのページ(2026-12-26〜)。見本は、ページの形だけをまねて作ったもの(数字は作りもの。pc/selftest.js と同じ)
+        import keiba_jra as J
+        from datetime import datetime
+        now = datetime(2026, 12, 26, 10, 45, 7, tzinfo=K.JST)
+        head = lambda t: '<div class="cell time"><strong>10時55分</strong></div><div class="cell time"><strong>' + t + '</strong></div>'
+        row = lambda u, o: '<tr>\n<td class="waku" rowspan="1"><img alt="枠1白" /></td><td class="num">{}</td>\n<td class="odds_tan">{}</td><td class="odds_fuku"><span class="min">1.1</span></td></tr>'.format(u, o)
+        win = head("10時43分現在オッズ") + "<table>" + row(1, "2.5") + row(2, "<strong>1,234.5</strong>") + row(3, "取消") + row(4, "2.5") + "</table>"
+        self.assertEqual(J.parse_win(win), {1: (2.5, 1), 4: (2.5, 2), 2: (1234.5, 3)})
+        c = lambda u, a, b: '<tr> <th scope="row">{}</th> <td class="odds"><span class="inner"><span class="min">{}</span><span class="cap">-</span><span class="max">{}</span></span></td></tr>'.format(u, a, b)
+        wide = head("10時44分現在オッズ") + '<table class="basic narrow-xy wide"> <caption>2</caption> ' + c(4, "3.1", "3.4") + c(10, "1,020.0", "1,031.5") + c(11, "", "") + "</table>"
+        self.assertEqual(J.parse_wide(wide), {"2-4": [3.1, 3.4], "2-10": [1020.0, 1031.5]})
+        trio = head("最終オッズ") + '<table class="basic narrow-xy fuku3">\n<caption>1-4</caption><tr><th scope="row">10</th><td>15.2</td></tr><tr><th scope="row">11</th><td>取消</td></tr></table>'
+        self.assertEqual(J.parse_trio(trio), {"1-4-10": 15.2})
+        self.assertEqual([J.odds_time(x, now) for x in (win, trio, "", head("前日最終オッズ"))], ["2026-12-26T10:43:00+09:00", "2026-12-26T10:45:07+09:00", None, None])
+        # 入口 → 開催日 → レース。リンクは1回だけたどる
+        rid = "202609050705"
+        links = "".join("doAction('/JRADB/accessO.html','pw15{}ouS309202605070520261226Z{}/A{}');".format(k, "99" if k == 7 else "", k) for k in (1, 5, 7))
+        pages = {J.ENTRY: "'pw15orl00092026050720261226/84' 'pw15orl00062026050820261227/94'", "pw15orl00092026050720261226/84": links,
+                 "pw151ouS309202605070520261226Z/A1": win, "pw155ouS309202605070520261226Z/A5": wide, "pw157ouS309202605070520261226Z99/A7": trio}
+        seen = []
+        s = J.Site(lambda c: seen.append(c) or pages.get(c, ""))
+        o = s.odds(rid, "20261226", now)
+        self.assertEqual((o["time"], len(o["win"]), len(o["wide"]), len(o["trio"])), ("2026-12-26T10:43:00+09:00", 3, 2, 1))
+        s.odds(rid, "20261226", now)
+        self.assertEqual((len(seen), seen.count(J.ENTRY)), (8, 1))
+        self.assertIsNone(s.odds("202609050706", "20261226", now))          # そのレースのページが無い → netkeiba
+        # 続けて取れなければ、もう見に行かない
+        n = []
+        def ng(c):
+            n.append(c)
+            raise __import__("requests").RequestException("x")
+        s = J.Site(ng)
+        for i in range(5):
+            self.assertIsNone(s.odds("2026{:02d}050705".format(i + 1), "20261226", now))
+        self.assertLessEqual(len(n), 2 * J.DOWN_AFTER)
+        st = lambda h, m: datetime(2026, 12, 26, h, m, tzinfo=K.JST)
+        self.assertEqual([J.near(x, now) for x in (st(10, 50), st(11, 45), st(11, 46), st(10, 45), None)], [True, True, False, False, False])
+
+    def test_jra_reader_same(self):
+        # JRA公式のページの読み取りは、PC とアプリで同じ文字(片方だけ直さない)
+        rx = re.compile(r"// ---- JRA公式のページの読み取り\(.*?// ---- JRA公式のページの読み取り ここまで ----", re.S)
+        a, b = (rx.search(open(os.path.join(os.path.dirname(os.path.abspath(K.__file__)), f), encoding="utf-8").read())[0] for f in ("pc/odds.js", "keiba/index.html"))
+        self.assertEqual(a, b)
+        self.assertGreater(len(a), 2000)
+
+    def test_apply_pc_odds_time(self):
+        # 何時のオッズかが両方分かれば、それで比べる(取った時刻が新しくても、中身が古ければ入れない)
+        s = lambda off: {"date": "20261226", "races": {"202605010101": {"at": "2026-12-26T10:03:00+09:00", "off": off, "by": "JRA", "odds": {"1": [2.5, 1]}, "wide": {"1-2": [2.0, 2.4]}, "tp": {"1-2": 0.3}}}}
+        mk = lambda: {"races": {"202605010101": {"start": "10:05", "horses": [{"umaban": 1, "odds": 3.0, "ninki": 2}], "trio_pair_at": "2026-12-26T10:00:00+09:00", "odds_time": "2026-12-26T09:59:00+09:00", "odds_by": "JRA"}}}
+        self.assertEqual(K.apply_pc_odds("20261226", mk(), s("2026-12-26T09:40:00+09:00")), 0)
+        d = mk()
+        self.assertEqual(K.apply_pc_odds("20261226", d, s("2026-12-26T10:02:00+09:00")), 1)
+        self.assertEqual((d["races"]["202605010101"]["odds_time"], d["races"]["202605010101"]["odds_by"]), ("2026-12-26T10:02:00+09:00", "JRA"))
+
     def test_apply_pc_odds(self):
         # PC が取った発走前のオッズは、手元の分より新しく、発走より前に取ったものだけ入れる
         day = {"races": {

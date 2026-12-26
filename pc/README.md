@@ -8,7 +8,7 @@ Windows PC(C:\keiba)── タスクスケジューラ keiba_odds ────�
   毎日 08:40〜17:40  1分おきに1回ずつ(pc\task.bat → node pc\runner.js)
      ・10分おきに GitHub(main)の pc フォルダを取り込む(コードの更新)
      ・レースの一覧(発走時刻)は GitHub Pages の keiba/days/日付.json から(10分おき)。中央の開催が無い日は何もしない
-     ・発走まで35分以内のレースの 単勝・ワイド・3連複 を netkeiba から取る(pc\odds.js。12分前からは毎回、それより前は3分おき)
+     ・発走まで35分以内のレースの 単勝・ワイド・3連複 を JRA公式サイトから取る(pc\odds.js。8分前からは毎回、それより前は5分おき。取れなければ netkeiba。2026-12-26〜)
      ・新しいオッズを odds-live ブランチへ送る(latest.json と snap\日付.json。いつも1コミットだけで、枝は膨らまない)
        │
        ▼

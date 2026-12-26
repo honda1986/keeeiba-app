@@ -139,7 +139,7 @@ function cleanup() {
   try {
     const limit = Date.now() - KEEP_DAYS * 86400e3;
     for (const f of fs.readdirSync(WORK)) {
-      if (!/^(races|snap)-\d{8}\.json$/.test(f)) continue;
+      if (!/^(races|snap|jra)-\d{8}\.json$/.test(f)) continue;
       const p = path.join(WORK, f);
       if (fs.statSync(p).mtimeMs < limit) fs.unlinkSync(p);
     }

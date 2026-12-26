@@ -36,6 +36,7 @@ import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 
@@ -492,6 +493,24 @@ public class MainActivity extends Activity {
                 fetched(id, null, "このアドレスは取れません");
                 return;
             }
+            load(url, null, id);
+        }
+
+        /**
+         * JRA公式のオッズのページ(www.jra.go.jp/JRADB/accessO.html)に cname を送って、文字を予想アプリに返す(返し方は fetch と同じ)。
+         * オッズのページのほかには送らない。2026-12-26 の版から
+         */
+        @JavascriptInterface
+        public void post(String url, String form, String id) {
+            if (!"https://www.jra.go.jp/JRADB/accessO.html".equals(url) || form == null || !form.matches("cname=[A-Za-z0-9%/]{1,60}")) {
+                fetched(id, null, "このアドレスには送れません");
+                return;
+            }
+            load(url, form, id);
+        }
+
+        // 取って返す。form があれば POST で送る
+        void load(String url, String form, String id) {
             new Thread(() -> {
                 String body = null, err = null;
                 try {
@@ -499,6 +518,13 @@ public class MainActivity extends Activity {
                     c.setConnectTimeout(10000);
                     c.setReadTimeout(15000);
                     c.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Mobile Safari/537.36");
+                    if (form != null) {
+                        c.setDoOutput(true);           // POST になる
+                        c.setRequestProperty("Content-Type", "application/x-www-form-urlencoded");
+                        try (OutputStream out = c.getOutputStream()) {
+                            out.write(form.getBytes("UTF-8"));
+                        }
+                    }
                     int code = c.getResponseCode();
                     if (code >= 400) throw new Exception("HTTP " + code);
                     ByteArrayOutputStream b = new ByteArrayOutputStream();
@@ -507,9 +533,10 @@ public class MainActivity extends Activity {
                         int n;
                         while ((n = in.read(buf)) > 0) b.write(buf, 0, n);
                     }
-                    // 文字コード: 返事に書いてあればそれ、無ければ netkeiba のページは EUC-JP、ほか(API・AI競馬ナビ)は UTF-8
+                    // 文字コード: 返事に書いてあればそれ、無ければ JRA公式は Shift_JIS、netkeiba のページは EUC-JP、ほか(API・AI競馬ナビ)は UTF-8
                     String ct = c.getContentType() == null ? "" : c.getContentType();
                     String cs = ct.toLowerCase().contains("charset=") ? ct.substring(ct.toLowerCase().indexOf("charset=") + 8).trim()
+                            : url.startsWith("https://www.jra.go.jp/") ? "windows-31j"
                             : url.startsWith("https://race.netkeiba.com/") && !url.contains("/api/") ? "EUC-JP" : "UTF-8";
                     body = b.toString(cs.split(";")[0].replace("\"", "").trim());
                 } catch (Exception e) {

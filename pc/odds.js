@@ -1,13 +1,15 @@
 // ============================================================
-// odds.js — 発走が近い中央のレースのオッズ(単勝・ワイド・3連複)を netkeiba から取る(PC 用)
+// odds.js — 発走が近い中央のレースのオッズ(単勝・ワイド・3連複)を JRA公式サイトから取る(PC 用。取れなければ netkeiba)
 //
 // GitHub の時刻指定は 3〜8時間遅れることがあり、開催日にオッズが古いままになる(2026-11-14 は朝の更新が昼まで始まらなかった)。
 // 競輪(honda1986/keirin の pc/)と同じく、ふだんは PC のタスクスケジューラが1分おきにこれを呼び、
 // 取ったオッズを odds-live ブランチの latest.json に置く(pc/runner.js が送る)。アプリはそれを読む。
 //
 // ・レースの一覧(発走時刻・◎○)は GitHub Pages の keiba/days/YYYYMMDD.json から(10分おきに取り直す)
-// ・発走まで 35分〜0分のレースを見る。12分前からは毎回(1分おき)、それより前は3分おき
-// ・取るもの: 単勝(type=1)・ワイド(type=5)・3連複の全部の組(type=7)。keiba.py の fetch_odds / fetch_wide_odds / fetch_trio_all と同じ API
+// ・発走まで 35分〜0分のレースを見る。8分前からは毎回(1分おき)、それより前は5分おき
+// ・取り先は JRA公式(2026-12-26〜。1〜2分前の数字)。netkeiba は何十分も古いことがあるので、JRA公式が取れないときだけ使う
+//   (README「オッズ更新で取れるのは、いつのオッズか」。読み方は keiba_jra.py と同じ。見に行く回数を増やさないよう、1つずつ・間をあけて取る)
+// ・取るもの: 単勝・ワイド・3連複の全部の組。netkeiba の type=1・5・7 は keiba.py の fetch_odds / fetch_wide_odds / fetch_trio_all と同じ API
 // ・3連複は、2頭の組ごとの強さ(その2頭を含む組の 1/オッズ の合計)にして残す(keiba.py の trio_pair_sums と同じ。割安ワイドに使う)
 // ・出すもの(--out のフォルダ):
 //     latest.json        … これからのレースと、発走から20分以内のレースの、いちばん新しいオッズ(アプリが読む)
@@ -29,9 +31,11 @@ const notify = require("./notify");
 const PAGES = process.env.KEIBA_DAYS_URL || "https://honda1986.github.io/keeeiba-app/keiba/days/";
 const RAW = "https://raw.githubusercontent.com/honda1986/keeeiba-app/main/keiba/days/";
 const API = process.env.KEIBA_ODDS_API || "https://race.netkeiba.com/api/api_get_jra_odds.html?pid=api_get_jra_odds&input=UTF-8&output=json&action=init&compress=0";
+const JRA_URL = process.env.KEIBA_JRA_URL || "https://www.jra.go.jp/JRADB/accessO.html";
+const JRA_ENTRY = "pw15oli00/6D";
 const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36";
 const LIST_EVERY_MIN = 10;      // レースの一覧を取り直す間隔
-const NEAR_MIN = 12, NEAR_SEC = 50, FAR_SEC = 170;   // 発走12分前からは毎回、それより前は3分おき
+const NEAR_MIN = 8, NEAR_SEC = 50, FAR_SEC = 290;    // 発走8分前からは毎回、それより前は5分おき
 const KEEP_AFTER_MIN = 20;      // latest.json には、発走から20分たつまで残す
 const WAIT_MS = 400;            // 1リクエストごとの間隔(並べて取らない)
 const BUDGET_MS = 45 * 1000;    // 1回の持ち時間。超えたら残りは次の回へ
@@ -77,6 +81,61 @@ function parseTrio(j) {
   }
   return out;
 }
+// ---- JRA公式のページの読み取り(keiba_jra.py と同じ。pc/odds.js と keiba/index.html は同じ文字。test_keiba.py が見比べる) ----
+const jraTxt = (s) => String(s || "").replace(/<[^>]+>/g, "").replace(/,/g, "").trim();
+const jraNum = (s) => { const t = jraTxt(s); return /^\d+(\.\d+)?$/.test(t) && +t > 0 ? +t : null; };
+// 入口のページ -> {"年月日+場コード": cname}
+function jraDays(html) {
+  const out = {};
+  for (const m of String(html || "").matchAll(/pw15orl00(\d{2})\d{8}(\d{8})\/\w\w/g)) out[m[2] + m[1]] = m[0];
+  return out;
+}
+// 開催日のページ -> {"レースID:1/5/7": cname}(1 単勝 / 5 ワイド / 7 3連複)
+function jraRaces(html) {
+  const out = {};
+  for (const m of String(html || "").matchAll(/pw15([157])ouS3(\d{2})(\d{4})(\d{2})(\d{2})(\d{2})\d{8}Z(?:99)?\/\w\w/g)) {
+    const k = m[3] + m[2] + m[4] + m[5] + m[6] + ":" + m[1];
+    if (!out[k]) out[k] = m[0];
+  }
+  return out;
+}
+function jraWin(html) {
+  const od = {}, out = {};
+  for (const [, tr] of String(html || "").matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/g)) {
+    const n = /<td class="num[^"]*">([\s\S]*?)<\/td>/.exec(tr), o = /<td class="odds_tan[^"]*">([\s\S]*?)<\/td>/.exec(tr), v = o && jraNum(o[1]);
+    if (n && /^\d+$/.test(jraTxt(n[1])) && v) od[+jraTxt(n[1])] = v;
+  }
+  Object.keys(od).map(Number).sort((a, b) => od[a] - od[b] || a - b).forEach((u, i) => { out[u] = [od[u], i + 1]; });
+  return out;
+}
+function jraRows(html, cls) {
+  const out = [];
+  for (const [, tb] of String(html || "").matchAll(new RegExp('<table class="[^"]*\\b' + cls + '\\b[^"]*">([\\s\\S]*?)</table>', "g"))) {
+    const cap = /<caption[^>]*>([\s\S]*?)<\/caption>/.exec(tb), ax = cap ? (jraTxt(cap[1]).match(/\d+/g) || []).map(Number) : [];
+    for (const m of tb.matchAll(/<th[^>]*>([\s\S]*?)<\/th>\s*<td[^>]*>([\s\S]*?)<\/td>/g)) if (/^\d+$/.test(jraTxt(m[1]))) out.push([ax, +jraTxt(m[1]), m[2]]);
+  }
+  return out;
+}
+function jraWide(html) {
+  const out = {}, g = (td, c) => { const m = new RegExp('<span class="' + c + '">([\\s\\S]*?)</span>').exec(td); return m ? jraNum(m[1]) : null; };
+  for (const [ax, u, td] of jraRows(html, "wide")) { const lo = g(td, "min"), hi = g(td, "max"); if (ax.length === 1 && lo) out[[ax[0], u].sort((a, b) => a - b).join("-")] = [lo, hi || lo]; }
+  return out;
+}
+function jraTrio(html) {
+  const out = {};
+  for (const [ax, u, td] of jraRows(html, "fuku3")) { const v = jraNum(td); if (ax.length === 2 && v) out[ax.concat(u).sort((a, b) => a - b).join("-")] = v; }
+  return out;
+}
+// 「10時29分現在オッズ」-> 時刻。締め切った後の「最終オッズ」は見た時刻。どちらも無ければ null
+function jraTime(html, nowIso) {
+  for (const [, c] of String(html || "").matchAll(/<div class="cell time">([\s\S]*?)<\/div>/g)) {
+    const t = jraTxt(c), m = /^(\d{1,2})時(\d{1,2})分現在オッズ$/.exec(t);
+    if (m) return nowIso.slice(0, 11) + m[1].padStart(2, "0") + ":" + m[2].padStart(2, "0") + ":00+09:00";
+    if (t === "最終オッズ") return nowIso;
+  }
+  return null;
+}
+// ---- JRA公式のページの読み取り ここまで ----
 // 3連複の全部の組 -> 2頭の組ごとの強さ(keiba.py の trio_pair_sums・アプリの trioPairSums と同じ)
 function pairSums(trio) {
   const s = {};
@@ -117,7 +176,7 @@ function latestOf(snap, list, day, now) {
   return out;
 }
 
-module.exports = { officialTime, parseWin, parseWide, parseTrio, pairSums, dueRaces, latestOf, startMs, isoJst, day8 };
+module.exports = { jraDays, jraRaces, jraWin, jraWide, jraTrio, jraTime, officialTime, parseWin, parseWide, parseTrio, pairSums, dueRaces, latestOf, startMs, isoJst, day8 };
 
 // ---- ここから実行 ----
 if (require.main === module) {
@@ -139,6 +198,50 @@ if (require.main === module) {
       if (!r.ok) throw new Error("HTTP " + r.status);
       return await r.json();
     } finally { clearTimeout(t); }
+  }
+
+  // JRA公式のページ(Shift_JIS)。cname を POST する
+  let jraBad = 0;
+  async function jraPage(cname) {
+    if (!cname) return null;
+    const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 12000);
+    try {
+      const r = await fetch(JRA_URL, { method: "POST", signal: ctl.signal, body: "cname=" + encodeURIComponent(cname),
+        headers: { "User-Agent": UA, "Content-Type": "application/x-www-form-urlencoded" } });
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      const html = new TextDecoder("shift_jis").decode(await r.arrayBuffer());
+      jraBad = 0;
+      return html;
+    } catch (e) { jraBad++; throw e; } finally { clearTimeout(t); await sleep(WAIT_MS); }
+  }
+  // レースのページの cname は、その日のうちは同じ。work/jra-YYYYMMDD.json に覚えておく(無ければ 入口 → 開催日 とたどる。10分に1回まで)
+  async function jraLinks(rid, day) {
+    const f = path.join(WORK, "jra-" + day + ".json"), c = readJson(f, { links: {}, tried: {} }), v = rid.slice(4, 6);
+    if (!c.links[rid + ":1"] && !(Date.now() - (c.tried[v] || 0) < 10 * 60e3)) {
+      c.tried[v] = Date.now();
+      try { Object.assign(c.links, jraRaces(await jraPage(jraDays(await jraPage(JRA_ENTRY))[day + v]))); } finally { if (!DRY) writeJson(f, c); }
+    }
+    return c.links;
+  }
+  // JRA公式から1レース分。単勝・ワイドのどちらかが取れない・時刻が分からないときは null(netkeiba から取る)
+  async function fromJra(rid, day) {
+    if (jraBad >= 2) return null;             // 続けて取れなければ、この回はもう見に行かない
+    try {
+      const L = await jraLinks(rid, day), p1 = await jraPage(L[rid + ":1"]), win = jraWin(p1);
+      if (!Object.keys(win).length) return null;
+      const p5 = await jraPage(L[rid + ":5"]), wide = jraWide(p5);
+      if (!Object.keys(wide).length) return null;
+      const p7 = await jraPage(L[rid + ":7"]), trio = jraTrio(p7), now = isoJst(Date.now());
+      const ts = [p1, p5].concat(Object.keys(trio).length ? [p7] : []).map((h) => jraTime(h, now));
+      return ts.every(Boolean) ? { win, wide, trio, off: ts.sort()[0], by: "JRA" } : null;
+    } catch (e) { console.log("JRA公式から取れない(" + e.message + ")。netkeiba から取る"); return null; }
+  }
+  async function fromNk(rid) {
+    const j1 = await getJson(API + "&race_id=" + rid + "&type=1"); await sleep(WAIT_MS);
+    const j5 = await getJson(API + "&race_id=" + rid + "&type=5"); await sleep(WAIT_MS);
+    const j7 = await getJson(API + "&race_id=" + rid + "&type=7"); await sleep(WAIT_MS);
+    // off = 何時何分のオッズか。3つのうちいちばん古い時刻
+    return { win: parseWin(j1), wide: parseWide(j5), trio: parseTrio(j7), off: [j1, j5, j7].map(officialTime).filter(Boolean).sort()[0] || null, by: "netkeiba" };
   }
 
   // レースの一覧(中央だけ)。work/races-YYYYMMDD.json に覚えておく
@@ -197,20 +300,21 @@ if (require.main === module) {
     for (const r of due) {
       if (Date.now() - t0 > BUDGET_MS) { console.log("持ち時間切れ。残りは次の回へ"); break; }
       try {
-        const j1 = await getJson(API + "&race_id=" + r.id + "&type=1"), win = parseWin(j1); await sleep(WAIT_MS);
-        const j5 = await getJson(API + "&race_id=" + r.id + "&type=5"), wide = parseWide(j5); await sleep(WAIT_MS);
-        const j7 = await getJson(API + "&race_id=" + r.id + "&type=7"), trio = parseTrio(j7); await sleep(WAIT_MS);
+        const { win, wide, trio, off, by } = await fromJra(r.id, day) || await fromNk(r.id);
         last[r.id] = Date.now();
         if (!Object.keys(win).length || !Object.keys(wide).length) { console.log(r.venue + r.rno + "R: オッズがまだ無い"); continue; }
-        const off = [j1, j5, j7].map(officialTime).filter(Boolean).sort()[0] || null;      // 3つのうちいちばん古い時刻
-        const s = { at: isoJst(Date.now()), off, start: r.start, odds: win, wide, tp: pairSums(trio) };
+        const old = snap[r.id];
+        if (old && old.off && off && off < old.off) {      // JRA公式が取れず、netkeiba の数字の方が古い → 前に取った分のまま
+          console.log(r.venue + r.rno + "R: " + by + " は " + off.slice(11, 16) + " 時点で、手元(" + old.off.slice(11, 16) + ")の方が新しい"); fresh.push(r.id); continue;
+        }
+        const s = { at: isoJst(Date.now()), off, by, start: r.start, odds: win, wide, tp: pairSums(trio) };
         if (r.pair) {      // モデルが買うレースは、3連複◎-○-x のオッズも(買い目のオッズとして出す)
           s.trio = {};
           for (const k of Object.keys(trio)) { const us = k.split("-").map(Number); if (r.pair.every((u) => us.includes(u))) s.trio[k] = trio[k]; }
         }
         snap[r.id] = s; got++; fresh.push(r.id);
         const m = Math.round((startMs(day, r.start) - Date.now()) / 60000);
-        console.log(r.venue + r.rno + "R(発走まで" + m + "分): 単勝 " + Object.keys(win).length + "頭・ワイド " + Object.keys(wide).length + "組・3連複 " + Object.keys(trio).length + "組" + (off ? "(" + off.slice(11, 16) + " 時点のオッズ)" : ""));
+        console.log(r.venue + r.rno + "R(発走まで" + m + "分): 単勝 " + Object.keys(win).length + "頭・ワイド " + Object.keys(wide).length + "組・3連複 " + Object.keys(trio).length + "組" + "(" + (by === "JRA" ? "JRA公式" : by) + (off ? " " + off.slice(11, 16) + " 時点" : "") + ")");
       } catch (e) { console.log(r.venue + r.rno + "R: 取れない(" + e.message + ")"); }
     }
     // 発走まで3分(設定)を切ったレースの買い目を通知する(送れなくても、オッズの記録は続ける)
