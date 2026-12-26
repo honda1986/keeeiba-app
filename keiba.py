@@ -39,6 +39,7 @@ import requests
 from bs4 import BeautifulSoup
 
 import keiba_final as FINAL
+import keiba_jra as J
 import keiba_logic as L
 import keiba_model as KM
 import keiba_speed as SP
@@ -436,6 +437,7 @@ def parse_odds_form(html):
     return out
 
 
+JRA = J.Site()             # JRA公式のオッズ(発走60分以内のレース。keiba_jra.py)
 ODDS_TIME = {}             # レース -> netkeiba が付けた「何時何分のオッズか」(official_datetime。ワイド・3連複の API から)
 
 
@@ -1098,18 +1100,20 @@ def run_day(d, now, backfill=False):
         near = st is not None and st - now <= timedelta(minutes=ODDS_NEAR[0])
         if not started and not backfill and minutes_since(rc.get("odds_at"), now) > (ODDS_NEAR[1] if near else ODDS_REFRESH):
             ODDS_TIME.pop(rid, None)
-            od = fetch_odds(rid)
+            # 発走60分以内は JRA公式から(2026-12-26〜。netkeiba は何十分も古いことがある)。取れなければ netkeiba
+            jo = JRA.odds(rid, d, datetime.now(JST)) if center_of(rid) == "jra" and J.near(st, now) else None
+            od = jo["win"] if jo else fetch_odds(rid)
             if od:
                 for h in rc["horses"]:
                     if h["umaban"] in od:
                         h["odds"], h["ninki"] = od[h["umaban"]]
                 rc["odds_at"] = now.isoformat(timespec="seconds")
-                wo = fetch_wide_odds(rid)
+                wo = jo["wide"] if jo else fetch_wide_odds(rid)
                 if wo:
                     rc["wide_odds"] = wo
             # 3連複の全部の組のオッズ(中央)。2頭の組ごとの強さを残す(発走前のワイドのオッズとのずれを後で確かめる)。
             # 単勝より先に前日発売のオッズが出ていることがあるので、単勝が取れなくても取る
-            ta = fetch_trio_all(rid)
+            ta = jo["trio"] if jo else fetch_trio_all(rid)
             if ta:
                 tp = trio_pair_sums(ta)
                 if tp:
@@ -1123,7 +1127,9 @@ def run_day(d, now, backfill=False):
                     if to:
                         rc["trio_odds"] = to
             if (od or ta) and center_of(rid) == "jra":
-                rc["odds_time"] = ODDS_TIME.get(rid)          # 取った時刻(odds_at)ではなく、いつのオッズか
+                rc["odds_time"] = jo["time"] if jo else ODDS_TIME.get(rid)          # 取った時刻(odds_at)ではなく、いつのオッズか
+                rc["odds_by"] = "JRA" if jo else "netkeiba"
+                rc.pop("odds_src", None)
         # 結果(全頭そろっていなければ、更新のたびに RESULT_TRY 回まで取り直す)
         again = rc.get("result") and result_partial(rc) and rc.get("result_try", 0) < RESULT_TRY
         if st and now >= st + timedelta(minutes=RESULT_AFTER) and (not rc.get("result") or again):
@@ -1246,9 +1252,11 @@ def apply_pc_odds(d, day, snap):
         try:
             at = datetime.fromisoformat(s.get("at") or "")
             cur = datetime.fromisoformat(rc.get("trio_pair_at") or rc.get("odds_at") or "2000-01-01T00:00:00+09:00") if rc else None
+            # 何時のオッズかが両方分かれば、それで比べる(取った時刻が新しくても、中身は古いことがある)
+            older = datetime.fromisoformat(s["off"]) <= datetime.fromisoformat(rc["odds_time"]) if rc and s.get("off") and rc.get("odds_time") else at <= cur if rc else True
         except (ValueError, AttributeError):
             continue
-        if not rc or center_of(rid) != "jra" or st is None or at > st or at <= cur or not s.get("wide") or not s.get("tp"):
+        if not rc or center_of(rid) != "jra" or st is None or at > st or older or not s.get("wide") or not s.get("tp"):
             continue
         for h in rc.get("horses") or []:
             o = (s.get("odds") or {}).get(str(h.get("umaban")))
@@ -1257,7 +1265,7 @@ def apply_pc_odds(d, day, snap):
         rc["wide_odds"], rc["trio_pair"] = s["wide"], s["tp"]
         rc["trio_pair_at"] = rc["odds_at"] = s["at"]
         rc["odds_src"] = "PC"
-        rc["odds_time"] = s.get("off")
+        rc["odds_time"], rc["odds_by"] = s.get("off"), s.get("by") or "netkeiba"
         if s.get("trio"):
             rc["trio_odds"] = s["trio"]
         n += 1

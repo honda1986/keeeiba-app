@@ -1,19 +1,36 @@
 """オッズの取り先(netkeiba)が、いまの数字を返しているかを確かめる(2026-12-26。読むだけで、何も保存しない)。
 同じレースを1分おきに、取り方を変えて取り、netkeiba が付けた「何時何分のオッズか」(official_datetime)と数字を並べる。
   python tools/odds_fresh.py [回数] [レースの数]
-GitHub では「取得の診断」(keiba_diag.yml)の mode=odds で動く"""
+  python tools/odds_fresh.py jra [レースの数]      … JRA公式(keiba_jra.py)と netkeiba(init)を1回ずつ取って、時刻と数字を並べる
+GitHub では「取得の診断」(keiba_diag.yml)の mode=odds・mode=jra で動く"""
 import hashlib, json, os, sys, time
 from datetime import datetime, timedelta, timezone
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import requests
 import keiba as K
+import keiba_jra as J
 
 JST = timezone(timedelta(hours=9))
 API = "https://race.netkeiba.com/api/api_get_jra_odds.html"
 WAYS = [("init", {"action": "init", "compress": "0"}), ("init+時刻", {"action": "init", "compress": "0", "_": "t"}), ("update", {"action": "update", "compress": "0"})]
 
 
+def jra(k):
+    now = datetime.now(JST); d = now.strftime("%Y%m%d"); day = K.load(os.path.join(K.OUT, "days", d + ".json"), None) or {}
+    rs = sorted((r for r in (day.get("races") or {}).values() if r.get("center") == "jra" and J.near(K.start_dt(d, r.get("start")), now)), key=lambda r: r["start"])[:k]
+    site = J.Site()
+    for r in rs:
+        t0 = time.time(); o = site.odds(r["id"], d, datetime.now(JST)); sec = time.time() - t0
+        n = {"win": K.fetch_odds(r["id"]), "wide": K.fetch_wide_odds(r["id"]), "trio": K.fetch_trio_all(r["id"])}
+        print("==", r["venue"], r["rno"], r["start"], "いま", datetime.now(JST).strftime("%H:%M:%S"), "JRA", (o or {}).get("time"), "%.1f秒" % sec, "netkeiba", K.ODDS_TIME.get(r["id"]))
+        for x in ("win", "wide", "trio"):
+            a, b = (o or {}).get(x) or {}, n[x]
+            print("  ", x, "組の数 JRA", len(a), "netkeiba", len(b), "同じ組", set(a) == set(b), [(u, a.get(u), b.get(u)) for u in list(b)[:4]], flush=True)
+
+
 def main():
+    if sys.argv[1:2] == ["jra"]:
+        return jra(int(sys.argv[2]) if len(sys.argv) > 2 else 4)
     n, k = int(sys.argv[1]) if len(sys.argv) > 1 else 8, int(sys.argv[2]) if len(sys.argv) > 2 else 3
     now = datetime.now(JST); day = K.load(os.path.join(K.OUT, "days", now.strftime("%Y%m%d") + ".json"), None) or {}
     rs = sorted((r for r in (day.get("races") or {}).values() if r.get("center") == "jra" and r.get("start") and r["start"] > now.strftime("%H:%M")), key=lambda r: r["start"])[:k]

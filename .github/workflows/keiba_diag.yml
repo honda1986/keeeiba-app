@@ -10,7 +10,7 @@ on:
         required: false
         default: ''
       mode:
-        description: '空 = 応答の形 / odds = オッズが新しいか(1分おきに取り方を変えて並べる。tools/odds_fresh.py)'
+        description: '空 = 応答の形 / odds = オッズが新しいか(1分おきに取り方を変えて並べる。tools/odds_fresh.py) / jra = JRA公式と netkeiba を並べる'
         required: false
         default: ''
 
@@ -29,5 +29,7 @@ jobs:
       - run: pip install requests beautifulsoup4 numpy
       - if: ${{ github.event.inputs.mode == 'odds' }}
         run: python tools/odds_fresh.py 9 3
-      - if: ${{ github.event.inputs.mode != 'odds' }}
+      - if: ${{ github.event.inputs.mode == 'jra' }}
+        run: python tools/odds_fresh.py jra 4
+      - if: ${{ github.event.inputs.mode != 'odds' && github.event.inputs.mode != 'jra' }}
         run: python keiba.py --diag ${{ github.event.inputs.date && format('--date {0}', github.event.inputs.date) || '' }}
