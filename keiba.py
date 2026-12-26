@@ -436,6 +436,17 @@ def parse_odds_form(html):
     return out
 
 
+ODDS_TIME = {}             # レース -> netkeiba が付けた「何時何分のオッズか」(official_datetime。ワイド・3連複の API から)
+
+
+def official_time(j):
+    """API の返事の official_datetime -> ISO(日本時間)。無ければ None。action=init は netkeiba が最後に保存した数字を返すだけなので、
+    取った時刻より何十分も古いことがある(2026-12-26 に確かめた。tools/odds_fresh.py・README「オッズ更新で取れるのは、いつのオッズか」)"""
+    d = (j or {}).get("data") if isinstance(j, dict) else None
+    m = re.match(r"(\d{4}-\d\d-\d\d) (\d\d:\d\d:\d\d)$", str(d.get("official_datetime") or "")) if isinstance(d, dict) else None
+    return "{}T{}+09:00".format(*m.groups()) if m else None
+
+
 def fetch_odds(rid):
     """馬番 -> (単勝オッズ, 人気)。発売前は空"""
     c = center_of(rid)
@@ -480,6 +491,7 @@ def fetch_wide_odds(rid):
     j = get(SITE["jra"] + "/api/api_get_jra_odds.html",
             {"pid": "api_get_jra_odds", "input": "UTF-8", "output": "json",
              "race_id": rid, "type": "5", "action": "init", "compress": "0"}, as_json=True)
+    ODDS_TIME[rid] = official_time(j)
     return parse_wide_odds(j)
 
 
@@ -533,6 +545,7 @@ def fetch_trio_all(rid):
     j = get(SITE["jra"] + "/api/api_get_jra_odds.html",
             {"pid": "api_get_jra_odds", "input": "UTF-8", "output": "json",
              "race_id": rid, "type": "7", "action": "init", "compress": "0"}, as_json=True)
+    ODDS_TIME[rid] = official_time(j) or ODDS_TIME.get(rid)
     return parse_trio_odds(j)
 
 
@@ -1084,6 +1097,7 @@ def run_day(d, now, backfill=False):
         # オッズ(人気)。予想には使わず、最後に照らすだけ
         near = st is not None and st - now <= timedelta(minutes=ODDS_NEAR[0])
         if not started and not backfill and minutes_since(rc.get("odds_at"), now) > (ODDS_NEAR[1] if near else ODDS_REFRESH):
+            ODDS_TIME.pop(rid, None)
             od = fetch_odds(rid)
             if od:
                 for h in rc["horses"]:
@@ -1108,6 +1122,8 @@ def run_day(d, now, backfill=False):
                     to = {k: v for k, v in ta.items() if pair <= {int(x) for x in k.split("-")}}
                     if to:
                         rc["trio_odds"] = to
+            if (od or ta) and center_of(rid) == "jra":
+                rc["odds_time"] = ODDS_TIME.get(rid)          # 取った時刻(odds_at)ではなく、いつのオッズか
         # 結果(全頭そろっていなければ、更新のたびに RESULT_TRY 回まで取り直す)
         again = rc.get("result") and result_partial(rc) and rc.get("result_try", 0) < RESULT_TRY
         if st and now >= st + timedelta(minutes=RESULT_AFTER) and (not rc.get("result") or again):
@@ -1241,6 +1257,7 @@ def apply_pc_odds(d, day, snap):
         rc["wide_odds"], rc["trio_pair"] = s["wide"], s["tp"]
         rc["trio_pair_at"] = rc["odds_at"] = s["at"]
         rc["odds_src"] = "PC"
+        rc["odds_time"] = s.get("off")
         if s.get("trio"):
             rc["trio_odds"] = s["trio"]
         n += 1

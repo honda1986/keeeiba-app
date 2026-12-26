@@ -52,6 +52,11 @@ function parseWin(j) {
   if (us.length && !us.every((u) => out[u][1])) us.sort((a, b) => out[a][0] - out[b][0]).forEach((u, i) => { out[u][1] = i + 1; });
   return out;
 }
+// netkeiba が付けた「何時何分のオッズか」(official_datetime)。取った時刻より古いことがある(keiba.py の official_time と同じ)
+function officialTime(j) {
+  const m = /^(\d{4}-\d\d-\d\d) (\d\d:\d\d:\d\d)$/.exec(String(((j || {}).data || {}).official_datetime || ""));
+  return m ? m[1] + "T" + m[2] + "+09:00" : null;
+}
 // ワイド: "小さい馬番-大きい馬番" -> [下限, 上限]
 function parseWide(j) {
   const out = {};
@@ -112,7 +117,7 @@ function latestOf(snap, list, day, now) {
   return out;
 }
 
-module.exports = { parseWin, parseWide, parseTrio, pairSums, dueRaces, latestOf, startMs, isoJst, day8 };
+module.exports = { officialTime, parseWin, parseWide, parseTrio, pairSums, dueRaces, latestOf, startMs, isoJst, day8 };
 
 // ---- ここから実行 ----
 if (require.main === module) {
@@ -192,19 +197,20 @@ if (require.main === module) {
     for (const r of due) {
       if (Date.now() - t0 > BUDGET_MS) { console.log("持ち時間切れ。残りは次の回へ"); break; }
       try {
-        const win = parseWin(await getJson(API + "&race_id=" + r.id + "&type=1")); await sleep(WAIT_MS);
-        const wide = parseWide(await getJson(API + "&race_id=" + r.id + "&type=5")); await sleep(WAIT_MS);
-        const trio = parseTrio(await getJson(API + "&race_id=" + r.id + "&type=7")); await sleep(WAIT_MS);
+        const j1 = await getJson(API + "&race_id=" + r.id + "&type=1"), win = parseWin(j1); await sleep(WAIT_MS);
+        const j5 = await getJson(API + "&race_id=" + r.id + "&type=5"), wide = parseWide(j5); await sleep(WAIT_MS);
+        const j7 = await getJson(API + "&race_id=" + r.id + "&type=7"), trio = parseTrio(j7); await sleep(WAIT_MS);
         last[r.id] = Date.now();
         if (!Object.keys(win).length || !Object.keys(wide).length) { console.log(r.venue + r.rno + "R: オッズがまだ無い"); continue; }
-        const s = { at: isoJst(Date.now()), start: r.start, odds: win, wide, tp: pairSums(trio) };
+        const off = [j1, j5, j7].map(officialTime).filter(Boolean).sort()[0] || null;      // 3つのうちいちばん古い時刻
+        const s = { at: isoJst(Date.now()), off, start: r.start, odds: win, wide, tp: pairSums(trio) };
         if (r.pair) {      // モデルが買うレースは、3連複◎-○-x のオッズも(買い目のオッズとして出す)
           s.trio = {};
           for (const k of Object.keys(trio)) { const us = k.split("-").map(Number); if (r.pair.every((u) => us.includes(u))) s.trio[k] = trio[k]; }
         }
         snap[r.id] = s; got++; fresh.push(r.id);
         const m = Math.round((startMs(day, r.start) - Date.now()) / 60000);
-        console.log(r.venue + r.rno + "R(発走まで" + m + "分): 単勝 " + Object.keys(win).length + "頭・ワイド " + Object.keys(wide).length + "組・3連複 " + Object.keys(trio).length + "組");
+        console.log(r.venue + r.rno + "R(発走まで" + m + "分): 単勝 " + Object.keys(win).length + "頭・ワイド " + Object.keys(wide).length + "組・3連複 " + Object.keys(trio).length + "組" + (off ? "(" + off.slice(11, 16) + " 時点のオッズ)" : ""));
       } catch (e) { console.log(r.venue + r.rno + "R: 取れない(" + e.message + ")"); }
     }
     // 発走まで3分(設定)を切ったレースの買い目を通知する(送れなくても、オッズの記録は続ける)

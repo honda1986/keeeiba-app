@@ -75,6 +75,13 @@ t("1番人気の単勝(候補): 1番人気に押があれば知らせる。前�
   assert.strictEqual(kinds({ ntfy_topic: "x", kinds: ["oshi", "model"], kinds_v: 2 }), "oshi,model");
   fs.rmSync(path.dirname(f), { recursive: true });
 });
+t("何時時点のオッズか: netkeiba の時刻を読んで、通知に付ける(2026-12-26)", () => {
+  assert.strictEqual(O.officialTime({ data: { official_datetime: "2026-12-26 09:11:40" } }), "2026-12-26T09:11:40+09:00");
+  assert.strictEqual(O.officialTime({ status: "limit", data: "" }), null);
+  const race = { id: "202605050811", venue: "東京", rno: 11, start: "15:40", names: {} }, pk = { od: { 1: 2.5 }, oshi: [], model: [], favp: { u: 1, lv: 1 } };
+  assert.ok(N.message(race, "20261129", 3, pk, null, "2026-11-29T15:31:20+09:00").message.endsWith("(オッズは 15:31 時点。締切は発走2分前)"));
+  assert.ok(N.message(race, "20261129", 3, pk).message.endsWith("\n(締切は発走2分前)"));
+});
 t("通知の中身: 買い目が無ければ送らない。種類を絞れる。期待値ワイドは送らない(2026-12-25)", () => {
   assert.deepStrictEqual(Object.keys(N.racePicks({ pred: { verdict: "見送り" } }, { odds: {}, wide: {}, tp: {} }, null)), ["od", "oshi", "model", "favp"]);
   const race = { id: "202605050811", venue: "東京", rno: 11, start: "15:40", names: { 3: "ア", 7: "イ" } };

@@ -724,6 +724,12 @@ class Parse(unittest.TestCase):
         if pm:
             self.assertEqual(len(pm.get("win_base") or []), 5)
 
+    def test_official_time(self):
+        # netkeiba が付けた「何時何分のオッズか」を残す(2026-12-26)。取った時刻とは別
+        self.assertEqual(K.official_time({"data": {"official_datetime": "2026-12-26 09:11:40", "odds": {}}}), "2026-12-26T09:11:40+09:00")
+        for j in (None, {}, {"status": "limit", "data": ""}, {"data": {"official_datetime": None}}, {"data": {"official_datetime": "x"}}, []):
+            self.assertIsNone(K.official_time(j))
+
     def test_apply_pc_odds(self):
         # PC が取った発走前のオッズは、手元の分より新しく、発走より前に取ったものだけ入れる
         day = {"races": {

@@ -112,8 +112,8 @@ function racePicks(race, s, pm) {
   const favp = favpPick(pr.push || {}, pr.push2 || {}, od, (cuts.win_top || {})[FAVP.w_q], (cuts.pair_top || {})[FAVP.x_q]);
   return { od, oshi, model, favp };
 }
-// 通知の中身。買い目が無ければ null
-function message(race, day, minutes, pk, kinds) {
+// 通知の中身。買い目が無ければ null。off = 何時時点のオッズか(netkeiba の時刻)
+function message(race, day, minutes, pk, kinds, off) {
   const ks = kinds || KINDS;
   pk = { od: pk.od, oshi: ks.includes("oshi") ? pk.oshi : [], model: ks.includes("model") ? pk.model : [], favp: ks.includes("favp") ? pk.favp : null };
   if (!pk.oshi.length && !pk.model.length && !pk.favp) return null;
@@ -131,7 +131,7 @@ function message(race, day, minutes, pk, kinds) {
   if (pk.favp) lines.push("1番人気の単勝(候補) " + pk.favp.u + "(" + (nm(pk.favp.u).trim() + " " + f1(pk.od[pk.favp.u])).trim() + "倍。押のマークつき)");
   return {
     title: race.venue + race.rno + "R " + race.start + " 発走" + minutes + "分前",
-    message: lines.join("\n") + "\n(締切は発走2分前)",
+    message: lines.join("\n") + "\n(" + (off ? "オッズは " + off.slice(11, 16) + " 時点。" : "") + "締切は発走2分前)",
     tags: ["horse_racing"], priority: 4,
     click: APP + "#d=" + day + "&r=" + race.id,
   };
@@ -164,7 +164,7 @@ async function notifyDue({ list, snap, fresh, day, now, work, pm, send, cfg: cfg
   for (const r of list) {
     const m = (startMsOf(day, r.start) - now) / 60000;
     if (done[r.id] || !(m > 0 && m <= cfg.minutes + 0.5) || !fresh.includes(r.id) || !snap[r.id]) continue;
-    const msg = message(r, day, Math.max(1, Math.round(m)), racePicks(r, snap[r.id], pm), cfg.kinds);
+    const msg = message(r, day, Math.max(1, Math.round(m)), racePicks(r, snap[r.id], pm), cfg.kinds, snap[r.id].off);
     done[r.id] = msg ? "sent" : "none";
     if (!msg) continue;
     try { await (send || ((x) => post(cfg, x)))(msg); n++; console.log("通知した: " + msg.title); }

@@ -228,7 +228,11 @@ body.picking{padding-bottom:calc(140px + env(safe-area-inset-bottom))}
 .datenav .d{width:auto;flex:1;font-weight:700}
 .datenav .d small{font-weight:600;color:var(--muted);margin-left:4px}
 .oddsbar{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);margin:-4px 0 10px}
-.oddsbar .btn{margin-left:auto}
+.oddsbar .btn{margin-left:auto;flex:none}
+.oddsbar .otm{display:block}
+.otm{font-size:11.5px;color:var(--muted);white-space:nowrap}
+.otm.old{color:var(--neg);font-weight:600}
+.nextb .otm{display:block;margin-top:2px}
 /* アプリで今日・これからの日を見ているときは、下へ進んでも上に残す(2026-12-13。オッズ更新をいつでも押せるように) */
 .oddsbar.stick{position:sticky;top:0;z-index:15;background:var(--bg);margin:-4px -16px 10px;padding:6px 16px;box-shadow:0 1px 0 var(--line)}
 .srcnote{font-size:12px;color:var(--ink2);background:var(--accent-bg);border:1px solid var(--accent-line);border-radius:10px;padding:8px 12px;margin-bottom:10px}
@@ -953,7 +957,7 @@ function daySumInner() {
       「1人気 単勝 候補」は、1番人気に押のマークがあるときの1番人気の単勝(過去5年 ${(favpStat() || {}).roi || "-"}%。まだ候補で記録を取っているところ)。
       ${cdOn ? `「3連複 候補」は、後押しと狙い目を足した確率で期待値が ${CAND.min_ev.toFixed(1)}以上の3連複(<b>発走の${PRE.fresh}分前から</b>)、「押と狙 馬連 候補」は、後押しも狙い目も強い馬 × 1番人気。どちらも記録を取っているところ${cdPast ? "(この日は確定オッズで再現した分)" : ""}。` : ""}
       ${nrOn ? `「狙い目 単勝」は、単勝${NR_MAX}倍以下の「狙」の馬を全部、単勝で買っていたら(過去5年 ${nrStat().strong.tan.toFixed(0)}%。目安で、買い目には入れていない)。` : ""}
-      ${rs.some(r => r.center === "jra" && !r.result) ? `これからのレースは<b>いまのオッズ</b>で出します(オッズが動くと買い目も替わる)。` : ""}</details>`;
+      ${rs.some(r => r.center === "jra" && !r.result) ? `これからのレースは、最後に取ったオッズで出します(オッズが動くと買い目も替わる)。<b>netkeiba が保存していた数字なので、何十分か前のことがあります</b>。いつのオッズかは「オッズ ◯:◯ 時点」で分かります。買う前に IPAT のオッズも見てください。` : ""}</details>`;
 }
 function drawDaySum() {
   const el = $("#daysum");
@@ -1069,7 +1073,7 @@ function drawNextBuy() {
     + (comboOdds(r, b.type, c) ? `(${comboOdds(r, b.type, c)})` : "")).join(",")}`));
   el.innerHTML = `<button class="nextb" data-rid="${esc(r.id)}">
     <span class="t"><span class="k">次の買い目${m < 120 ? ` · <b>締切まで ${m}分</b>` : ""}</span>
-    <b>${head(r)}</b> <span class="num">${esc(bets.join(" / "))}</span></span><span class="muted">›</span></button>`;
+    <b>${head(r)}</b> <span class="num">${esc(bets.join(" / "))}</span>${oddsTag(r)}</span><span class="muted">›</span></button>`;
   el.querySelector("button").onclick = () => jumpRace(r.id);
 }
 
@@ -1352,7 +1356,7 @@ function candOf(r) {
 function candInner(r) {
   const cd = candOf(r), st = candStat();
   if (!cd || !st) return "";
-  const when = cd.past ? "確定オッズで再現" : "記録中 · " + (cd.done ? "発走前のオッズで選んだ" : "いまのオッズで");
+  const when = cd.past ? "確定オッズで再現" : "記録中 · " + (cd.done ? "発走前のオッズで選んだ" : oddsAge(r) >= ODDS_OLD ? `${oddsAge(r)}分前のオッズで` : "いまのオッズで");
   const more = (ls, n = 3) => ls.length <= n + 1 ? ls.join("") : ls.slice(0, n).join("") + `<details class="cdm"><summary>ほか ${ls.length - n}点</summary>${ls.slice(n).join("")}</details>`;
   const box = (nm, xs, name, info, note) => !xs.length ? "" : `<div class="pk fp ${cd.done ? (xs.some(x => x.ret) ? "hit" : "lose") : ""}">
     <div class="pk-h"><span>${nm}<em class="vF">候補</em></span><span>${when}</span></div>${more(xs.map(x => `<div class="pk-b"><span class="ty">${x.type}</span><span class="cb num">${x.c.join("-")}</span><span class="od num">${info(x)}</span>
@@ -1668,7 +1672,7 @@ document.addEventListener("toggle", e => {
 function card(r) {
   const k = raceKind(r);
   return `<details class="rc k-${k}" id="r-${esc(r.id)}"${RC_OPEN.has(r.id) ? " open" : ""}><summary class="rcs">${rcSumInner(r)}</summary>
-    <div class="rcb"><div class="rc-m">${meta(r)} <span class="czs">${chaosTag(r, true)}</span></div>${marks(r)}
+    <div class="rcb"><div class="rc-m">${meta(r)} <span class="czs">${chaosTag(r, true)}</span> <span class="otw">${oddsTag(r)}</span></div>${marks(r)}
     <div class="oshiw">${oshiInner(r)}</div><div class="fpw">${favpInner(r)}</div><div class="cdw">${candInner(r)}</div><div class="nrw">${nrInner(r)}</div>${modelPick(r, true)}${rtBox(r)}${evBox(r)}
     <details class="more"><summary>くわしく(理由・コース・全馬の評価)</summary>${detailInner(r)}</details></div></details>`;
 }
@@ -1794,7 +1798,7 @@ function skipRow(r) {
     <b>${esc(r.venue)} ${r.rno}R</b><span class="tm num">${esc(r.start || "")}</span>
     <span class="r">${esc(shortReason(r.pred.reason))}</span><span class="czs">${chaosTag(r, true)}</span>
     ${done ? `<span class="rs num">${res.order.slice(0, 3).join("-")}</span>` : ""}</summary>
-    <div class="rc-m" style="padding-top:2px">${meta(r)}</div>${marks(r)}<div class="oshiw">${oshiInner(r)}</div><div class="fpw">${favpInner(r)}</div><div class="cdw">${candInner(r)}</div><div class="nrw">${nrInner(r)}</div>${rtBox(r)}${evBox(r)}${detailInner(r)}</details>`;
+    <div class="rc-m" style="padding-top:2px">${meta(r)} <span class="otw">${oddsTag(r)}</span></div>${marks(r)}<div class="oshiw">${oshiInner(r)}</div><div class="fpw">${favpInner(r)}</div><div class="cdw">${candInner(r)}</div><div class="nrw">${nrInner(r)}</div>${rtBox(r)}${evBox(r)}${detailInner(r)}</details>`;
 }
 
 const evCls = v => v >= 1 ? "ev up" : "ev";
@@ -2504,11 +2508,33 @@ async function myTotal(votes) {
       <tr><td>収支</td><td class="${rt >= st ? "good" : "neg"}"><b>${yen(rt - st)}(${pct(rt, st)})</b></td></tr></tbody></table>`
     : `結果待ち ${wait}点`;
 }
-setInterval(() => { if (!$("#v-vote").hidden) renderVote(); if (!$("#v-race").hidden) { drawNextBuy(); drawPushRaces(); } }, 60000);
+setInterval(() => { if (!$("#v-vote").hidden) renderVote(); if (!$("#v-race").hidden) { drawNextBuy(); drawPushRaces(); oddsTick(); } }, 60000);
+// 「◯分前」を進める
+function oddsTick() {
+  if (!state.day || oddsState.busy) return;
+  drawOddsBar();
+  for (const r of allRaces()) { const box = document.getElementById("r-" + r.id); if (box && r.odds_time && !r.result) box.querySelectorAll(".otw").forEach(el => { el.innerHTML = oddsTag(r); }); }
+}
 
 // ---------------------------------------------------------------- オッズ(アプリでその場で取る)
 // Androidアプリは netkeiba から直接オッズを取れる(KeibaApp.fetch)。開いたとき・「オッズ更新」で、発走前のレースを取り直す。
 // ブラウザでは GitHub の更新(開催日は10分ごと)のときのオッズのまま
+// ★ netkeiba の API(action=init)は、netkeiba が最後に保存した数字を返すだけで、取った時刻より何十分も古いことがある(2026-12-26 に確かめた。
+//   README「オッズ更新で取れるのは、いつのオッズか」)。返事に付いている「何時何分のオッズか」(official_datetime)を r.odds_time に入れて出す。
+//   最新を取りに行く action=update は、無料では回数の上限があるので使っていない
+const offTime = j => { const m = /^(\d{4}-\d\d-\d\d) (\d\d:\d\d:\d\d)$/.exec(String(((j || {}).data || {}).official_datetime || "")); return m ? `${m[1]}T${m[2]}+09:00` : null; };
+const ODDS_OLD = 10;                   // 発走まで60分以内のレースで、これより前(分)のオッズは「古い」と色を付ける
+const oddsAge = r => r.odds_time ? Math.max(0, Math.floor((Date.now() - Date.parse(r.odds_time)) / 60000)) : null;
+const oddsOld = r => oddsAge(r) >= ODDS_OLD && (untilClose(state.day.date, r) ?? 999) <= 60;
+// 「9:56 時点(12分前)」。時刻が分からなければ空。日付が違うときは日付も
+function oddsWhen(r) {
+  const a = oddsAge(r), t = r.odds_time;
+  if (a == null) return "";
+  const d = t.slice(0, 10).replace(/-/g, "") === jstDate() ? "" : `${+t.slice(5, 7)}/${+t.slice(8, 10)} `;
+  return `${d}${+t.slice(11, 13)}:${t.slice(14, 16)} 時点(${a < 1 ? "1分以内" : a < 120 ? a + "分前" : Math.floor(a / 60) + "時間前"})`;
+}
+// 発走前のレースのカードに出す「オッズ 9:56 時点(12分前)」
+const oddsTag = r => r.result || !oddsWhen(r) ? "" : `<span class="otm${oddsOld(r) ? " old" : ""}">オッズ ${oddsWhen(r)}</span>`;
 const canLive = () => !KOCHI && !!(window.KeibaApp && typeof window.KeibaApp.fetch === "function");
 const fetchWait = {};
 let fetchSeq = 0;
@@ -2522,11 +2548,12 @@ function appFetch(url) {
   });
 }
 // 馬番 -> [単勝オッズ, 人気]。発売前は空。netkeiba の API(JSON)→ 単勝オッズのページ の順に試す(keiba.py の fetch_odds と同じ)
-async function liveOdds(rid) {
+async function liveOdds(rid, ts = []) {
   const out = {};
   try {
     const j = JSON.parse(await appFetch("https://race.netkeiba.com/api/api_get_jra_odds.html?pid=api_get_jra_odds&input=UTF-8" +
       "&output=json&race_id=" + rid + "&type=1&action=init&compress=0"));
+    ts.push(offTime(j));
     for (const [k, v] of Object.entries(((j.data || {}).odds || {})["1"] || {})) {
       const od = parseFloat(v[0]), nk = parseInt(v[2], 10);
       if (od > 0) out[+k] = [od, nk || null];
@@ -2556,10 +2583,11 @@ async function liveOdds(rid) {
   return out;
 }
 // ワイドのオッズ "小さい馬番-大きい馬番" -> [下限, 上限](keiba.py の parse_wide_odds と同じ)
-async function liveWide(rid) {
+async function liveWide(rid, ts = []) {
   const j = JSON.parse(await appFetch("https://race.netkeiba.com/api/api_get_jra_odds.html?pid=api_get_jra_odds&input=UTF-8" +
     "&output=json&race_id=" + rid + "&type=5&action=init&compress=0"));
   const out = {};
+  ts.push(offTime(j));
   for (const [k, v] of Object.entries(((j.data || {}).odds || {})["5"] || {})) {
     const a = +k.slice(0, 2), b = +k.slice(2, 4), lo = parseFloat(v[0]), hi = parseFloat(v[1]);
     if (lo > 0) out[Math.min(a, b) + "-" + Math.max(a, b)] = [lo, hi > 0 ? hi : lo];
@@ -2568,10 +2596,11 @@ async function liveWide(rid) {
 }
 
 // 3連複のオッズ "小さい順-…" -> オッズ(keiba.py の parse_trio_odds と同じ)。pair があればその2頭を含む組だけ
-async function liveTrio(rid, pair) {
+async function liveTrio(rid, pair, ts = []) {
   const j = JSON.parse(await appFetch("https://race.netkeiba.com/api/api_get_jra_odds.html?pid=api_get_jra_odds&input=UTF-8" +
     "&output=json&race_id=" + rid + "&type=7&action=init&compress=0"));
   const out = {};
+  ts.push(offTime(j));
   for (const [k, v] of Object.entries(((j.data || {}).odds || {})["7"] || {})) {
     const us = [+k.slice(0, 2), +k.slice(2, 4), +k.slice(4, 6)].sort((a, b) => a - b), o = parseFloat(String(v[0]).replace(/,/g, ""));
     if (o > 0 && (!pair || pair.every(u => us.includes(u)))) out[us.join("-")] = o;
@@ -2684,7 +2713,7 @@ function evData(r) {
     return {k: x.k, c: x.k.split("-").map(Number), p: x.p, o: x.o, ev: W.trio ? x.ev : x.p * mid,
             pev: ppair && ppair[x.k] != null ? ppair[x.k] * mid : null, keep: x.k === hk, ret: done ? (pay[x.k] || 0) : null};
   }).sort((a, b) => b.p - a.p) : [];
-  const src = !W ? "" : W.trio ? (done && !preFresh(r) ? "確定オッズで計算" : `${hhmm(r.trio_pair_at) ? hhmm(r.trio_pair_at) + " の" : "発走前の"}オッズで計算`)
+  const src = !W ? "" : W.trio ? (done && !preFresh(r) ? "確定オッズで計算" : `${!r.result && r.odds_time ? hhmm(r.odds_time) + " 時点の" : hhmm(r.trio_pair_at) ? hhmm(r.trio_pair_at) + " に取った" : "発走前の"}オッズで計算`)
     : `ワイドはまだ目安(発走の${PRE.fresh}分前から3連複のオッズで計算)`;
   return {tan, wide, W, hasP, src, done};
 }
@@ -2821,7 +2850,7 @@ function drawOddsBar() {
   let t;
   if (oddsState.busy) t = "オッズを取っています…";
   else if (oddsState.at && oddsState.day === d.date)
-    t = `オッズ ${hm(new Date(oddsState.at))} にアプリで取得` + (oddsState.ng ? `(${oddsState.ok}R。${oddsState.ng}Rは発売前か取れず)` : `(${oddsState.ok}R)`);
+    t = `オッズ ${hm(new Date(oddsState.at))} にアプリで取得` + `(${oddsState.ok}R${oddsState.ch ? `・${oddsState.ch}Rで変化` : "・前と同じ数字"}${oddsState.ng ? `。${oddsState.ng}Rは発売前か取れず` : ""})`;
   else {
     const at = Object.values(d.races || {}).map(r => r.odds_at || "").sort().pop();
     t = at ? `オッズ ${+at.slice(5, 7)}/${+at.slice(8, 10)} ${at.slice(11, 16)} の分` : "オッズ まだ";
@@ -2829,7 +2858,9 @@ function drawOddsBar() {
   // PC が取ったオッズが入っていれば、その時刻(発走が近いレースを1分おきに取っている)
   const pcAt = Object.values(d.races || {}).filter(r => r.odds_src === "PC").map(r => r.odds_at || "").sort().pop();
   if (!oddsState.busy && pcAt && d.date === jstDate()) t += ` · PC ${pcAt.slice(11, 16)}`;
-  el.innerHTML = `<span>${esc(t)}</span>` +
+  // 次のレースのオッズが、本当は何時の数字か
+  const nx = d.date === jstDate() && !oddsState.busy ? allRaces().filter(r => centerOkR(r) && !r.result && r.odds_time && (untilClose(d.date, r) ?? -1) > 0)[0] : null;
+  el.innerHTML = `<span>${esc(t)}${nx ? `<span class="otm${oddsOld(nx) ? " old" : ""}">次の${esc(nx.venue)}${nx.rno}Rは ${oddsWhen(nx)}</span>` : ""}</span>` +
     (canLive() ? `<button class="btn sm" id="oddsupd" ${oddsState.busy ? "disabled" : ""}>オッズ更新</button>` : "");
   el.classList.toggle("stick", canLive() && d.date >= jstDate());      // 終わった日はオッズが変わらないので上に残さない
   if (canLive()) $("#oddsupd").onclick = () => refreshOdds(true);
@@ -2866,6 +2897,7 @@ function updateOddsDom(r) {
     const ho = r.horses.find(h => h.umaban === +el.dataset.mo);
     if (ho && ho.odds) el.textContent = ho.odds + "倍";
   });
+  box.querySelectorAll(".otw").forEach(el => { el.innerHTML = oddsTag(r); });
   const sw = box.querySelector(".oshiw");
   if (sw) sw.innerHTML = oshiInner(r);
   const fw = box.querySelector(".fpw");
@@ -2893,16 +2925,17 @@ async function refreshOdds(manual) {
   }
   oddsState.busy = true; drawOddsBar();
   const sig0 = pickSig();
-  let ok = 0, ng = 0;
+  let ok = 0, ng = 0, ch = 0;
   const q = todo.slice();
   await Promise.all([0, 1, 2, 3].map(async () => {          // 4つずつ並べて取る
     while (q.length) {
       const r = q.shift();
-      const o = await liveOdds(r.id).catch(() => ({}));
+      const ts = [], o = await liveOdds(r.id, ts).catch(() => ({}));
       if (!Object.keys(o).length) { ng++; continue; }
       ok++;
+      if (r.horses.some(h => o[h.umaban] && o[h.umaban][0] !== h.odds)) ch++;
       for (const h of r.horses) if (o[h.umaban]) { h.odds = o[h.umaban][0]; h.ninki = o[h.umaban][1]; }
-      const w = await liveWide(r.id).catch(() => ({}));
+      const w = await liveWide(r.id, ts).catch(() => ({}));
       if (Object.keys(w).length) {
         if (r.trio_pair && !r.gw) r.gw = r.wide_odds;      // サーバーが3連複と同じ時刻に取ったワイドを残しておく(時刻のちがう2つを組み合わせない)
         r.wide_odds = w;
@@ -2910,7 +2943,7 @@ async function refreshOdds(manual) {
       // 3連複の全部の組(組ごとの強さ。期待値の箱に使う)。発走が近いレースと、モデルが買うレース(買い目のオッズ)だけ
       const p = r.pred || {}, ab = ["A", "B"].includes(p.verdict) && p.honmei && p.taikou;
       if (ab || (untilClose(d.date, r) ?? 999) <= PRE.fresh + 5) {
-        const ta = await liveTrio(r.id).catch(() => ({}));
+        const ta = await liveTrio(r.id, null, ts).catch(() => ({}));
         if (Object.keys(ta).length) {
           const tp = trioPairSums(ta);
           if (Object.keys(tp).length && Object.keys(w).length) { r.trio_pair = tp; r.gw = w; r.trio_pair_at = new Date().toISOString(); }
@@ -2920,12 +2953,14 @@ async function refreshOdds(manual) {
           }
         }
       }
+      r.odds_time = ts.filter(Boolean).sort()[0] || null;      // 券種で違えば、いちばん古い時刻
+      r.odds_at = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 19) + "+09:00"; r.odds_src = "app";
       updateOddsDom(r);
     }
   }));
   if (pickSig() !== sig0) drawList();          // 後押しの買い目が変わった
   drawDaySum();
-  Object.assign(oddsState, {at: Date.now(), day: d.date, busy: false, ok, ng});
+  Object.assign(oddsState, {at: Date.now(), day: d.date, busy: false, ok, ng, ch});
   drawOddsBar();
 }
 // ---------------------------------------------------------------- PC が取ったオッズ(odds-live ブランチの latest.json)
@@ -2942,12 +2977,13 @@ function applyPcOdds(j) {
   for (const [rid, s] of Object.entries(j.races || {})) {
     const r = (state.day.races || {})[rid], at = Date.parse(s.at || "");
     if (!r || !r.horses || r.result || isNaN(at)) continue;
-    if (at <= (Date.parse(r.trio_pair_at || r.odds_at || "") || 0)) continue;       // 手元の方が新しい
+    // 手元の方が新しい(何時のオッズかが両方分かればそれで、無ければ取った時刻で比べる)
+    if (s.off && r.odds_time ? Date.parse(s.off) <= Date.parse(r.odds_time) : at <= Math.max(Date.parse(r.trio_pair_at || "") || 0, Date.parse(r.odds_at || "") || 0)) continue;
     for (const h of r.horses) { const o = (s.odds || {})[h.umaban]; if (o) { h.odds = o[0]; h.ninki = o[1]; } }
     if (s.wide && Object.keys(s.wide).length) { r.wide_odds = s.wide; r.gw = s.wide; }
     if (s.tp && Object.keys(s.tp).length) { r.trio_pair = s.tp; r.trio_pair_at = s.at; }
     if (s.trio && Object.keys(s.trio).length) r.trio_odds = s.trio;
-    r.odds_at = s.at; r.odds_src = "PC";
+    r.odds_at = s.at; r.odds_src = "PC"; r.odds_time = s.off || null;
     updateOddsDom(r);
     n++;
   }
