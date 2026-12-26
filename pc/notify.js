@@ -175,7 +175,7 @@ async function notifyDue({ list, snap, fresh, day, now, work, pm, send, cfg: cfg
 }
 const startMsOf = (day, hhmm) => Date.UTC(+day.slice(0, 4), +day.slice(4, 6) - 1, +day.slice(6, 8), +hhmm.slice(0, 2) - 9, +hhmm.slice(3, 5));
 
-module.exports = { oshi2Picks, oshi2Mate2, favpPick, pairProbs, racePicks, message, notifyDue, config, zs, PRE, OSHI2, FAVP };
+module.exports = { oshi2Picks, oshi2Mate2, favpPick, pairProbs, racePicks, message, notifyDue, config, post, zs, PRE, OSHI2, FAVP };
 
 // ---- 設定・試し(node pc\notify.js --setup / --test) ----
 if (require.main === module) {

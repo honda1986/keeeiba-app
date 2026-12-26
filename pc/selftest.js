@@ -94,6 +94,14 @@ t("何時時点のオッズか: netkeiba の時刻を読んで、通知に付け
   assert.ok(N.message(race, "20261129", 3, pk, null, "2026-11-29T15:31:20+09:00").message.endsWith("(オッズは 15:31 時点。締切は発走2分前)"));
   assert.ok(N.message(race, "20261129", 3, pk).message.endsWith("\n(締切は発走2分前)"));
 });
+t("送れないときの知らせ: 10分続いたら1日1回。送れたら数え直す。前の日の失敗は数えない(2026-12-26)", () => {
+  const R = require("./runner.js"), d = "20261226", t0 = 1e12, m = 60e3, st = {};
+  const go = (min, ok, day) => { const x = R.noteSend(st, ok, t0 + min * m, day || d); if (x) st.alertDay = day || d; return x; };
+  assert.deepStrictEqual([go(0, false), go(9, false), go(10, false), go(11, false), go(300, false)], [false, false, true, false, false]);
+  assert.deepStrictEqual([go(301, true), go(302, false), go(311, false), go(312, false)], [false, false, false, true]);
+  assert.deepStrictEqual([go(1000, false, "20261227"), go(1009, false, "20261227"), go(1010, false, "20261227")], [false, false, true]);
+  assert.ok(!/ntfy|token|github_pat/i.test(JSON.stringify(R.ALERT)));
+});
 t("通知の中身: 買い目が無ければ送らない。種類を絞れる。期待値ワイドは送らない(2026-12-25)", () => {
   assert.deepStrictEqual(Object.keys(N.racePicks({ pred: { verdict: "見送り" } }, { odds: {}, wide: {}, tp: {} }, null)), ["od", "oshi", "model", "favp"]);
   const race = { id: "202605050811", venue: "東京", rno: 11, start: "15:40", names: { 3: "ア", 7: "イ" } };

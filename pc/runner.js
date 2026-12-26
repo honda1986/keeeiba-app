@@ -7,6 +7,7 @@
 //   3. pc/odds.js で、発走が近いレースのオッズを取る
 //   4. 新しいオッズがあれば odds-live ブランチへ送る(latest.json と snap/日付.json。履歴は残さない = いつも1コミット)。
 //      無くても5分おきに「動いている」の印(heartbeat.json)を送る
+//   5. 10分以上 GitHub に送れなければ、スマホに1回知らせる(ntfy。2026-12-26。ログインの期限が切れて、気づかないまま止まっていたため)
 //
 // フォルダ(install.ps1 が作る):
 //   C:\keiba\keeeiba-app … このリポジトリの pc/ だけ      C:\keiba\odds-live … 送る枝の写し
@@ -36,6 +37,7 @@ const LOCK = path.join(LOGDIR, TASK + ".lock");
 const LOCK_STALE_MIN = 10;      // これより古いロックは、強制終了で残ったものとみなして捨てる
 const PULL_EVERY_MIN = 10;      // GitHub(main)の pc/ を取り込む間隔
 const BEAT_EVERY_MIN = 5;       // 新しいオッズが無くても「動いている」の印を送る間隔
+const ALERT_AFTER_MIN = 10;     // これだけ続けて GitHub に送れなければ、スマホに知らせる
 const HOURS = [8 * 60 + 40, 17 * 60 + 40];   // 動く時間帯(日本時間)。中央の発走は 9:30 ごろ〜16:40 ごろ
 const KEEP_DAYS = 7;            // work の日別の覚え書きを残す日数
 
@@ -135,6 +137,31 @@ function pushLive(st, what) {
   return true;
 }
 
+// ---- 5. 送れないときの知らせ ----
+// 送れたか(ok)を覚える。続けて送れない時間が ALERT_AFTER_MIN 分以上で、まだ知らせていなければ true。
+// 前の日の失敗は数えない(その日の最初の失敗から数え直す)。知らせるのは、送れるようになるまで1日1回
+function noteSend(st, ok, now, day) {
+  if (ok) { delete st.failSince; delete st.failDay; delete st.alertDay; return false; }
+  if (st.failDay !== day || !st.failSince) { st.failSince = now; st.failDay = day; }
+  return (now - st.failSince) / 60000 >= ALERT_AFTER_MIN && st.alertDay !== day;
+}
+const ALERT = {
+  title: "競馬のオッズを送れていません",
+  message: "PC から GitHub へ " + ALERT_AFTER_MIN + "分以上送れていません。PC で GitHub のログインを確認してください。\n(買い目の通知は、このまま届きます)",
+  tags: ["warning"], priority: 4, click: "https://github.com/honda1986/keeeiba-app/blob/main/pc/README.md",
+};
+async function afterSend(st, ok) {
+  if (!noteSend(st, ok, Date.now(), today8())) return;
+  saveState(st);
+  try {
+    const notify = require("./notify"), cfg = notify.config();
+    if (!cfg.topic) return;                       // 通知の設定をしていない
+    await notify.post(cfg, ALERT);
+    st.alertDay = today8();
+    log("送れていないことをスマホに知らせました");
+  } catch (e) { log("送れていないことを知らせられず(次の回でもう一度): " + e.message); }
+}
+
 function cleanup() {
   try {
     const limit = Date.now() - KEEP_DAYS * 86400e3;
@@ -146,7 +173,7 @@ function cleanup() {
   } catch (e) { /* 片づけは失敗してもよい */ }
 }
 
-function main() {
+async function main() {
   const hm = jst().getUTCHours() * 60 + jst().getUTCMinutes();
   if (!FORCE && (hm < HOURS[0] || hm > HOURS[1])) return;          // 時間帯の外は何もしない(ログも出さない)
   if (!takeLock()) { console.log("前の回がまだ動いています"); return; }
@@ -155,7 +182,7 @@ function main() {
     pullCode(st);
     // 今日は中央の開催が無いと分かっていれば、30分は見に行かない
     if (!FORCE && st.noRacesDay === today8() && minsSince(st.noRacesAt) < 30) { saveState(st); return; }
-    if (!DRY && !ensureLive()) { saveState(st); return; }
+    if (!DRY && !ensureLive()) { await afterSend(st, false); saveState(st); return; }
     const args = [path.join(REPO, "pc", "odds.js"), "--work=" + WORK];
     if (DRY) args.push("--dry"); else args.push("--out=" + LIVE);
     const r = run(process.execPath, args, { timeout: 90 * 1000 });
@@ -165,11 +192,13 @@ function main() {
     if (show.length && (changed || DRY || !noraces || st.noRacesDay !== today8())) log(show.join("\n"));
     if (noraces) { st.noRacesDay = today8(); st.noRacesAt = Date.now(); }
     if (!DRY && !noraces) {
-      if (changed) pushLive(st, "新しいオッズ");
+      let ok = null;                              // null = この回は送っていない
+      if (changed) ok = pushLive(st, "新しいオッズ");
       else if (minsSince(st.lastPush) >= BEAT_EVERY_MIN) {
         try { fs.writeFileSync(path.join(LIVE, "heartbeat.json"), JSON.stringify({ at: isoJst(), source: "PC" })); } catch (e) { /* 次の回で */ }
-        pushLive(st, "動いている印");
+        ok = pushLive(st, "動いている印");
       }
+      if (ok !== null) await afterSend(st, ok);
     }
     if (st.cleanDay !== today8()) { st.cleanDay = today8(); cleanup(); }
     saveState(st);
@@ -179,4 +208,5 @@ function main() {
     dropLock();
   }
 }
-main();
+module.exports = { noteSend, ALERT };
+if (require.main === module) main();
