@@ -769,6 +769,24 @@ class Parse(unittest.TestCase):
         st = lambda h, m: datetime(2026, 12, 26, h, m, tzinfo=K.JST)
         self.assertEqual([J.near(x, now) for x in (st(10, 50), st(11, 45), st(11, 46), st(10, 45), None)], [True, True, False, False, False])
 
+    def test_use_jra(self):
+        # JRA公式から取るレース(2026-12-26〜): 60分以内は全部。それより先は、その日の、買い目か候補があるか、もう JRA公式から取ったレースだけ
+        import keiba_push as PU
+        from datetime import datetime
+        at = lambda h, m, dd=26: datetime(2026, 12, dd, h, m, tzinfo=K.JST)
+        now, cuts = at(10, 0), PU.load()["cuts"]
+        no = {"center": "jra", "horses": [{"umaban": u, "odds": 2.0 + u} for u in range(1, 9)],
+              "pred": {"verdict": "見送り", "horses": [{"umaban": u, "push": 0.0, "push2": -9.0, "nr": 0.0} for u in range(1, 9)]}}
+        no["pred"]["horses"][0]["push"] = (cuts["win_top"][L.OSHI2["fav_q"]] + cuts["win_top"][L.FAVP["w_q"]]) / 2
+        self.assertFalse(K.has_picks(no))
+        buy = dict(no, pred=dict(no["pred"], verdict="A"))
+        fav = dict(no, pred=dict(no["pred"], horses=[dict(h, push2=cuts["pair_top"][L.FAVP["x_q"]]) if h["umaban"] == 1 else h for h in no["pred"]["horses"]]))
+        self.assertTrue(K.has_picks(buy) and K.has_picks(fav))
+        self.assertFalse(K.has_picks({}))
+        go = lambda rc, st: K.use_jra(rc, st, now)
+        self.assertEqual([go(no, at(10, 50)), go(no, at(13, 0)), go(buy, at(13, 0)), go(fav, at(13, 0)), go(dict(no, odds_by="JRA"), at(13, 0))], [True, False, True, True, True])
+        self.assertEqual([go(buy, at(13, 0, 27)), go(buy, at(9, 50)), go(buy, None), go(dict(buy, center="nar"), at(13, 0))], [False] * 4)
+
     def test_jra_reader_same(self):
         # JRA公式のページの読み取りは、PC とアプリで同じ文字(片方だけ直さない)
         rx = re.compile(r"// ---- JRA公式のページの読み取り\(.*?// ---- JRA公式のページの読み取り ここまで ----", re.S)

@@ -437,7 +437,7 @@ def parse_odds_form(html):
     return out
 
 
-JRA = J.Site()             # JRA公式のオッズ(発走60分以内のレース。keiba_jra.py)
+JRA = J.Site()             # JRA公式のオッズ(発走60分以内と、買い目か候補があるレース。keiba_jra.py)
 ODDS_TIME = {}             # レース -> netkeiba が付けた「何時何分のオッズか」(official_datetime。ワイド・3連複の API から)
 
 
@@ -1043,6 +1043,33 @@ def predict_past(rc, d, today):
     return L.predict(rc, today, probs=pr)
 
 
+def has_picks(rc):
+    """買い目か候補があるレースか(前の更新の予想とオッズで見る)。モデル・後押しの買い目・1番人気の単勝(候補)・押と狙の馬連(候補)。
+    アプリの hasPicks と同じ(3連複の期待値の候補は発走30分以内だけなので、見なくてよい)"""
+    import keiba_cand as C
+    import keiba_nerai as N
+    import keiba_push as PU
+    p = rc.get("pred") or {}
+    if p.get("verdict") in ("A", "B"):
+        return True
+    hs = p.get("horses") or []
+    pw, p2 = {h["umaban"]: h.get("push") for h in hs}, {h["umaban"]: h.get("push2") for h in hs}
+    od = {h["umaban"]: h.get("odds") for h in rc.get("horses") or [] if not h.get("scratched")}
+    cuts = (PU.load() or {}).get("cuts") or {}
+    win, pair, nc = cuts.get("win_top") or {}, cuts.get("pair_top") or {}, ((N.load(N.APP_FILE) or {}).get("cuts") or {}).get("hi")
+    return bool(L.oshi2_picks(pw, p2, od, win.get(L.OSHI2["fav_q"]), pair.get(L.OSHI2["x_q"]))
+                or L.favp_pick(pw, p2, od, win.get(L.FAVP["w_q"]), pair.get(L.FAVP["x_q"]))
+                or C.race_picks(rc, False, pair.get(C.CAND["x_q"]), nc)[1])
+
+
+def use_jra(rc, st, now):
+    """オッズを JRA公式から取るレースか(中央・発走前・その日のレース)。発走60分以内は全部、それより先は買い目か候補があるレースだけ(2026-12-26〜)。
+    一度 JRA公式から取ったレースは、買い目が消えてもそのまま(取り先が行ったり来たりすると、買い目が出たり消えたりする)"""
+    if st is None or rc.get("center") != "jra":
+        return False
+    return J.near(st, now) or (now < st and st.date() == now.date() and (rc.get("odds_by") == "JRA" or has_picks(rc)))
+
+
 def run_day(d, now, backfill=False):
     """1日分を進める。
     ふつう(当日) … 発走前は出馬表・馬柱・オッズを取って予想を作り直し、発走後は固定して結果を照合
@@ -1100,8 +1127,8 @@ def run_day(d, now, backfill=False):
         near = st is not None and st - now <= timedelta(minutes=ODDS_NEAR[0])
         if not started and not backfill and minutes_since(rc.get("odds_at"), now) > (ODDS_NEAR[1] if near else ODDS_REFRESH):
             ODDS_TIME.pop(rid, None)
-            # 発走60分以内は JRA公式から(2026-12-26〜。netkeiba は何十分も古いことがある)。取れなければ netkeiba
-            jo = JRA.odds(rid, d, datetime.now(JST)) if center_of(rid) == "jra" and J.near(st, now) else None
+            # 発走60分以内と、買い目か候補があるレースは JRA公式から(2026-12-26〜。netkeiba は何十分も古いことがある)。取れなければ netkeiba
+            jo = JRA.odds(rid, d, datetime.now(JST)) if use_jra(rc, st, now) else None
             # JRA公式が取れず、netkeiba の数字が前に JRA公式から取った分より古ければ、前の分のまま
             keep = False
             if not jo and rc.get("odds_by") == "JRA" and rc.get("odds_time"):
@@ -1181,7 +1208,7 @@ def run_day(d, now, backfill=False):
         if rc.get("result") and rc.get("pred"):
             rc["settle"] = L.settle(rc["pred"], rc["result"])
 
-    pmap(one, sorted(races))
+    pmap(one, sorted(races, key=lambda k: (races[k].get("start") or "", k)))      # 発走が近い順(JRA公式は1つずつ取るので、近いレースを先に)
     if not backfill:
         merge_pc_odds(d, day)             # PC が取った発走前のオッズ(あれば。この更新より新しい分だけ)
     # 馬場差の表に無い日(前回の学習より後の日)を、この日の全レースの馬柱から足してから予想する

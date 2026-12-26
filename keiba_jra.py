@@ -2,7 +2,7 @@
 """JRA公式サイトのオッズ(単勝・ワイド・3連複)を読む(2026-12-26〜)。
 
 netkeiba の API は、最後に保存した数字を返すだけで何十分も古いことがある。JRA公式のページは発走30分前からは1〜2分前の数字だった
-(README「オッズ更新で取れるのは、いつのオッズか」)。発走が WITHIN 分以内のレースだけ、こちらから取る。取れなければ netkeiba に戻す。
+(README「オッズ更新で取れるのは、いつのオッズか」)。発走が WITHIN 分以内のレースと、買い目か候補があるレース(keiba.use_jra)は、こちらから取る。取れなければ netkeiba に戻す。
 
 ・ページは https://www.jra.go.jp/JRADB/accessO.html に cname を POST すると返る(Shift_JIS)。cname の終わりの2けたは計算で作らず、
   入口(ENTRY)→ 開催日 → レース と、ページのリンクをたどって読む。リンクは1日の間は同じなので、覚えておいて使い回す
@@ -17,7 +17,7 @@ import requests
 
 URL = "https://www.jra.go.jp/JRADB/accessO.html"
 ENTRY = "pw15oli00/6D"
-WITHIN = 60                # 発走までこの分以内のレースだけ取る
+WITHIN = 60                # 発走までこの分以内のレースは全部取る(それより先は、買い目か候補があるレースだけ。keiba.use_jra)
 WAIT = 0.5                 # 1リクエストごとの間隔(秒)
 DOWN_AFTER = 2             # 続けてこの数だけ取れなければ、このプロセスではもう見に行かない
 KINDS = {"1": "win", "5": "wide", "7": "trio"}

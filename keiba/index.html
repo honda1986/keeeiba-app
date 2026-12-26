@@ -957,7 +957,7 @@ function daySumInner() {
       「1人気 単勝 候補」は、1番人気に押のマークがあるときの1番人気の単勝(過去5年 ${(favpStat() || {}).roi || "-"}%。まだ候補で記録を取っているところ)。
       ${cdOn ? `「3連複 候補」は、後押しと狙い目を足した確率で期待値が ${CAND.min_ev.toFixed(1)}以上の3連複(<b>発走の${PRE.fresh}分前から</b>)、「押と狙 馬連 候補」は、後押しも狙い目も強い馬 × 1番人気。どちらも記録を取っているところ${cdPast ? "(この日は確定オッズで再現した分)" : ""}。` : ""}
       ${nrOn ? `「狙い目 単勝」は、単勝${NR_MAX}倍以下の「狙」の馬を全部、単勝で買っていたら(過去5年 ${nrStat().strong.tan.toFixed(0)}%。目安で、買い目には入れていない)。` : ""}
-      ${rs.some(r => r.center === "jra" && !r.result) ? `これからのレースは、最後に取ったオッズで出します(オッズが動くと買い目も替わる)。発走60分以内のレースは JRA公式の数字(1〜3分前)、それより先のレースと、JRA公式が取れなかったときは netkeiba の数字で、<b>何十分か前のことがあります</b>。いつのオッズかは「オッズ ◯:◯ 時点」で分かります。買う前に IPAT のオッズも見てください。` : ""}</details>`;
+      ${rs.some(r => r.center === "jra" && !r.result) ? `これからのレースは、最後に取ったオッズで出します(オッズが動くと買い目も替わる)。発走60分以内のレースと、買い目か候補があるレースは JRA公式の数字(ふつう1〜4分前。発走が遠いレースのワイドは、たまに30分ほど前)、ほかのレースと、JRA公式が取れなかったときは netkeiba の数字で、<b>何十分か前のことがあります</b>。いつのオッズかは「オッズ ◯:◯ 時点」で分かります。買う前に IPAT のオッズも見てください。` : ""}</details>`;
 }
 function drawDaySum() {
   const el = $("#daysum");
@@ -994,7 +994,7 @@ function renderRace() {
       <button id="next" aria-label="次の日" ${i < 0 || i >= state.days.length - 1 ? "disabled" : ""}>▶</button>
     </div>
     <div class="oddsbar" id="oddsbar"></div>
-    ${canLive() && !canJra() ? `<div class="srcnote">このアプリは前の版です。<a class="ext" href="https://github.com/honda1986/keeeiba-app/releases/download/apk/keiba.apk" target="_blank" rel="noopener">新しい版を入れる</a>と、発走60分以内のレースのオッズを JRA公式から取ります(今は netkeiba の数字で、古いことがあります)。</div>` : ""}
+    ${canLive() && !canJra() ? `<div class="srcnote">このアプリは前の版です。<a class="ext" href="https://github.com/honda1986/keeeiba-app/releases/download/apk/keiba.apk" target="_blank" rel="noopener">新しい版を入れる</a>と、発走60分以内のレースと、買い目か候補があるレースのオッズを JRA公式から取ります(今は netkeiba の数字で、古いことがあります)。</div>` : ""}
     <div id="nextbuy"></div>
     ${state.noRace && d.date === state.noRace.pick ? `<div class="srcnote">今日 ${fmtD(state.noRace.today).slice(5)} は${KOCHI ? "高知" : "中央"}の開催がありません。
       ${state.noRace.next ? "次の開催の予想を出しています(出馬表は土曜分が木曜、日曜分が金曜に出ます)。" : "最後の開催を出しています。"}</div>` : ""}
@@ -2524,7 +2524,7 @@ function oddsTick() {
 }
 
 // ---------------------------------------------------------------- オッズ(アプリでその場で取る)
-// Androidアプリは、発走60分以内のレースは JRA公式から(KeibaApp.post。2026-12-26 の版から)、ほかは netkeiba から直接オッズを取れる(KeibaApp.fetch)。開いたとき・「オッズ更新」で、発走前のレースを取り直す。
+// Androidアプリは、発走60分以内のレースと、買い目か候補があるレース(hasPicks)は JRA公式から(KeibaApp.post。2026-12-26 の版から)、ほかは netkeiba から直接オッズを取れる(KeibaApp.fetch)。開いたとき・「オッズ更新」で、発走前のレースを取り直す。
 // ブラウザでは GitHub の更新(開催日は10分ごと)のときのオッズのまま
 // ★ netkeiba の API(action=init)は、netkeiba が最後に保存した数字を返すだけで、取った時刻より何十分も古いことがある(2026-12-26 に確かめた。
 //   README「オッズ更新で取れるのは、いつのオッズか」)。返事に付いている「何時何分のオッズか」(official_datetime)を r.odds_time に入れて出す。
@@ -2556,7 +2556,7 @@ function appCall(go) {
     go(id);
   });
 }
-// ---------------- JRA公式のオッズ(2026-12-26〜。発走60分以内のレース)
+// ---------------- JRA公式のオッズ(2026-12-26〜。発走60分以内のレースと、買い目か候補があるレース)
 // ---- JRA公式のページの読み取り(keiba_jra.py と同じ。pc/odds.js と keiba/index.html は同じ文字。test_keiba.py が見比べる) ----
 const jraTxt = (s) => String(s || "").replace(/<[^>]+>/g, "").replace(/,/g, "").trim();
 const jraNum = (s) => { const t = jraTxt(s); return /^\d+(\.\d+)?$/.test(t) && +t > 0 ? +t : null; };
@@ -3015,6 +3015,12 @@ function updateOddsDom(r) {
   drawNextBuy();
 }
 // 後押しの買い目の並び(オッズを取り直して1番人気などが変わったら、一覧を作り直す)
+// 買い目か候補があるレースか(いま手元にあるオッズで見る。keiba.py の has_picks と同じ)
+const hasPicks = r => { const cd = candOf(r); return picksOf(r).length > 0 || !!(cd && (cd.trio.length || cd.uma.length)); };
+// オッズを JRA公式から取るレースか: 発走60分以内は全部、それより先は買い目か候補があるレースだけ。
+// 一度 JRA公式から取ったレースは、買い目が消えてもそのまま(取り先が行ったり来たりすると、買い目が出たり消えたりする)
+const useJra = (r, d) => canJra() && d === jstDate() && r.center === "jra" &&
+  ((untilClose(d, r) ?? 999) <= JRA_WITHIN - 2 || r.odds_by === "JRA" || hasPicks(r));
 const pickSig = () => allRaces().map(r => { const so = oshiOf(r);
   return so && so.picks.length ? r.id + ":" + so.picks.map(x => x.type + x.c.join("-")).join("+") : ""; }).join(",");
 async function refreshOdds(manual) {
@@ -3030,12 +3036,14 @@ async function refreshOdds(manual) {
   let ok = 0, ng = 0, ch = 0;
   jraBad = 0;
   const q = todo.slice().sort((a, b) => (a.start || "").localeCompare(b.start || ""));      // 発走が近い順
-  await Promise.all([0, 1, 2, 3].map(async () => {          // 4つずつ並べて取る
-    while (q.length) {
-      const r = q.shift();
+  // JRA公式は1つずつ、netkeiba は3つずつ並べて取る(別々に進めるので、JRA公式を待つ間も netkeiba の分は進む)。JRA公式が取れない回は全部で netkeiba から
+  const qj = q.filter(r => useJra(r, d.date)), qn = q.filter(r => !qj.includes(r));
+  const next = k => k ? qn.shift() || (jraBad >= 2 ? qj.shift() : null) : qj.shift() || qn.shift();
+  await Promise.all([0, 1, 2, 3].map(async k => {
+    for (let r; (r = next(k));) {
       const p = r.pred || {}, ab = ["A", "B"].includes(p.verdict) && p.honmei && p.taikou, m = untilClose(d.date, r) ?? 999;
       const wantTrio = ab || m <= PRE.fresh + 5;
-      const jo = canJra() && d.date === jstDate() && m <= JRA_WITHIN - 2 ? await liveJra(r.id, d.date, wantTrio).catch(() => null) : null;
+      const jo = useJra(r, d.date) ? await liveJra(r.id, d.date, wantTrio).catch(() => null) : null;
       const ts = jo ? [jo.time] : [], o = jo ? jo.win : await liveOdds(r.id, ts).catch(() => ({}));
       if (!Object.keys(o).length) { ng++; continue; }
       ok++;
