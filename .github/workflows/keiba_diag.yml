@@ -9,6 +9,10 @@ on:
         description: '対象日 YYYYMMDD(空で本日)'
         required: false
         default: ''
+      mode:
+        description: '空 = 応答の形 / odds = オッズが新しいか(1分おきに取り方を変えて並べる。tools/odds_fresh.py)'
+        required: false
+        default: ''
 
 permissions:
   contents: read
@@ -23,4 +27,7 @@ jobs:
         with:
           python-version: '3.11'
       - run: pip install requests beautifulsoup4 numpy
-      - run: python keiba.py --diag ${{ github.event.inputs.date && format('--date {0}', github.event.inputs.date) || '' }}
+      - if: ${{ github.event.inputs.mode == 'odds' }}
+        run: python tools/odds_fresh.py 9 3
+      - if: ${{ github.event.inputs.mode != 'odds' }}
+        run: python keiba.py --diag ${{ github.event.inputs.date && format('--date {0}', github.event.inputs.date) || '' }}
