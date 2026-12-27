@@ -6,6 +6,7 @@
   python tools/experiments/time_model.py pusheval DIR                     # 後押しの式の当たり方を比べる
   DIR/ds.pkl … (train_model.build の rows, {rid: 結果}) を先に置く
 形: base = 今のまま / swap = spd_* を外して新しい数値 / both = 両方 / none = どちらも無し(参考)
+    dup = 今の指数をもう1組そのまま足す(参考。both の良さが、タイムの材料の数が増えただけのせいでないかを見る)
 決まり(先に決めた): 形は 2024/1〜2025/6 の当たり方(対数の損失)で1つ選ぶ。2025/7〜2026/12 で、選んだ形の損失が今よりはっきり小さく
 (開催日ごとに引き直した95%の幅が0をまたがない)、モデルの買い目・後押しの買い目の回収率も下がらなければ採用"""
 import glob, json, os, pickle, sys, time
@@ -15,7 +16,7 @@ HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.join(HERE, "..
 sys.path[:0] = [ROOT, os.path.join(HERE, "..")]
 import keiba as K, keiba_model as M, keiba_time as KT
 import train_model as TM
-FORMS = ("base", "swap", "both", "none")
+FORMS = ("base", "swap", "both", "none", "dup")
 ITERS = {1: 616, 2: 887, 3: 422, 4: 578}                     # keiba_model_meta.json の種ごとの学習の回数(÷1.15)
 RAW = ("nt_total", "nt_best", "nt_last", "nt_mean3", "nt_best_surf", "nt_best_dist")
 RELN = ("nt_total", "nt_best", "nt_last", "nt_mean3", "nt_best_surf")
@@ -88,6 +89,8 @@ def matrix(S):
 
 
 def cols(names, form):
+    if form == "dup":
+        return cols(names, "base") + [i for i, n in enumerate(names) if n.startswith("spd_")]
     return [i for i, n in enumerate(names) if not (n.startswith("nt_") and form in ("base", "none") or n.startswith("spd_") and form in ("swap", "none"))]
 
 
