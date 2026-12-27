@@ -88,7 +88,7 @@ jobs:
           echo "LIVE_STARTED=$STARTED" >> "$GITHUB_ENV"
           if [ "$END" -gt $(( STARTED + 18000 )) ]; then END=$(( STARTED + 18000 )); fi
           save() {
-            git add keiba/data.json keiba/days keiba/past keiba/history.json
+            git add keiba/data.json keiba/days keiba/past keiba/time keiba/history.json
             if git diff --cached --quiet; then echo "変更なし"; return 0; fi
             git commit -m "keiba: 更新(開催日)" -q
             for i in 1 2 3 4 5; do

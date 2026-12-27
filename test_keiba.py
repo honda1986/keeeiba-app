@@ -769,6 +769,44 @@ class Parse(unittest.TestCase):
         st = lambda h, m: datetime(2026, 12, 26, h, m, tzinfo=K.JST)
         self.assertEqual([J.near(x, now) for x in (st(10, 50), st(11, 45), st(11, 46), st(10, 45), None)], [True, True, False, False, False])
 
+    def test_time_figures(self):
+        # 過去のタイムの数値(keiba_time.py。2026-12-27〜): 馬場差・コース・斤量のちがう走りを、同じ物差しに直せるか(作りものの走りで)
+        import random
+        import keiba_time as T
+        from datetime import date, timedelta
+        rnd, rs, runs = random.Random(1), T.Runs(), {}
+        power = {h: rnd.gauss(0, .5) for h in range(120)}                    # 馬の力(1kmあたり秒。+速い)
+        course = {("東京", "芝", 1600): 58.5, ("中山", "芝", 2000): 60.5, ("中山", "ダ", 1800): 63.0}
+        for k in range(150):
+            d = date(2026, 1, 1) + timedelta(days=2 * k); v, s, m = list(course)[k % 3]; go = rnd.choice((-1.0, 0.0, 1.5))
+            for rc in range(2):
+                for u, h in enumerate(rnd.sample(range(120), 12), 1):
+                    kin = rnd.choice((53.0, 55.0, 58.0)); t = (course[(v, s, m)] + go + T.KIN * (kin - 55) - power[h] + rnd.gauss(0, .1)) * m / 1000
+                    runs.setdefault(h, []).insert(0, {"date": d.isoformat(), "venue": v, "surface": s, "dist": m, "baba": "良", "time": round(t, 1), "last3f": 35.0, "kinryo": kin,
+                                                      "margin": 0.5, "rank": u, "n": 12, "umaban": u, "pass": [u], "cls": 2, "race_name": "1勝クラス{}".format(rc)})
+        for h, xs in runs.items():
+            for i in range(len(xs)):
+                rs.add("20261224", xs[i:i + 5])
+        horses = [{"umaban": h + 1, "kinryo": 55.0, "past": xs[:5]} for h, xs in runs.items() if len(xs) >= 5]
+        races = {"x": {"center": "jra", "venue": "東京", "surface": "芝", "dist": 1600, "horses": horses}, "n": {"center": "nar", "venue": "高知", "surface": "ダ", "dist": 1400, "horses": horses}}
+        t = T.day_table(rs, "20261225", races)
+        self.assertEqual(list(t), ["x"])
+        xs = [(x["t"], power[int(u) - 1]) for u, x in t["x"]["h"].items() if x["t"] is not None]
+        ax, ay = sum(a for a, _ in xs) / len(xs), sum(b for _, b in xs) / len(xs)
+        r = sum((a - ax) * (b - ay) for a, b in xs) / (sum((a - ax) ** 2 for a, _ in xs) * sum((b - ay) ** 2 for _, b in xs)) ** .5
+        self.assertGreater(r, .95)                                           # 数値の並びが、本当の力の並びとほぼ同じ
+        self.assertAlmostEqual(ax, 100, delta=3)                             # 1勝クラスの平均が 100
+        self.assertAlmostEqual(t["x"]["a"] - 10.0, 58.5 + .17, delta=.6)     # 100 の馬の直したタイムが、東京芝1600 のふつう(1kmあたり)
+        self.assertTrue(all(q[0] < "261225" and len(q) == 14 for x in t["x"]["h"].values() for q in x["r"]))
+        # その日より後の走りは使わない
+        early = T.figures(rs, "20260601")
+        self.assertIsNone(early)                                             # seen(載った日)が後なので、まだ1つも無い
+        self.assertEqual([T.total([100.0]), T.total([100.0, 50.0]), T.total([90.0, 100.0])], [100.0, (5 * 100 + 4 * 90) / 9, (5 * 90 + 4 * 100) / 9])
+        # 斤量が重い馬は、そのぶん引く
+        a = T.day_table(rs, "20261225", {"x": dict(races["x"], horses=[dict(h, kinryo=60.0) for h in horses])})
+        u = next(u for u, x in t["x"]["h"].items() if x["t"] is not None)
+        self.assertAlmostEqual(t["x"]["h"][u]["t"] - a["x"]["h"][u]["t"], 1.0, delta=.11)
+
     def test_use_jra(self):
         # JRA公式から取るレース(2026-12-26〜): 60分以内は全部。それより先は、その日の、買い目か候補があるか、もう JRA公式から取ったレースだけ
         import keiba_push as PU

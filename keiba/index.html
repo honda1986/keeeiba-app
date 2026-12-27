@@ -368,6 +368,25 @@ dialog.sheet .close{display:block;width:100%;margin-top:10px;padding:9px;border-
 .rtr .v{text-align:right;font-size:15.5px;font-weight:800}
 .rtr .rk{font-size:12px;font-weight:700;text-align:center;padding:1px 0;border-radius:6px;background:var(--surface2);color:var(--muted)}
 .rtr .rk.in{background:var(--good-bg);color:var(--good)}
+/* タイムの数値(2026-12-27)。並びはレーティングの欄と同じ。馬の行を押すと、過去の走りごとの直し方が開く */
+.tmr>summary{cursor:pointer}
+.tmr>.rtr{grid-template-columns:18px 24px minmax(0,1fr) 46px 12px}
+.tmr>.rtr.d{grid-template-columns:18px 24px minmax(0,1fr) 34px 46px 12px}
+.tmr .v{white-space:nowrap}
+.tmr .ar{font-size:11px;color:var(--muted);text-align:right}
+.tmr .ar::before{content:"▾"}
+.tmr[open] .ar::before{content:"▴"}
+.tmr .n small.runs{display:flex;flex-wrap:wrap;gap:1px 9px;white-space:normal}
+.tmr .runs em{font-style:normal}
+.tmr .runs em.x{opacity:.62}
+.tmr .n small.runs b{color:var(--ink);font-weight:700}
+.tmd{margin:0 0 8px 25px;padding:2px 10px;background:var(--surface2);border-radius:8px}
+.tmd>div{padding:7px 0;font-size:12px;line-height:1.5;color:var(--ink2);font-variant-numeric:tabular-nums}
+.tmd>div+div{border-top:1px solid var(--line)}
+.tmd .h{display:flex;gap:8px;justify-content:space-between;align-items:baseline}
+.tmd .h b{font-size:14px;color:var(--ink)}
+.tmd .w{color:var(--muted);font-size:11.5px}
+.tmd .w span{white-space:nowrap;margin-right:7px}
 .rtnote{font-size:11.5px;color:var(--muted);line-height:1.65;padding-top:8px;border-top:1px solid var(--line)}
 .evc{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 0 6px}
 .evc::-webkit-scrollbar{display:none}
@@ -1051,6 +1070,7 @@ function drawList() {
     if (pr && !e.target.closest("a,button,summary,input,select")) togglePick(pr.dataset.pr, +row.dataset.pu);
   };
   drawPickBar();
+  loadTime();
 }
 
 function waitRow(r) {
@@ -1675,7 +1695,7 @@ function card(r) {
   const k = raceKind(r);
   return `<details class="rc k-${k}" id="r-${esc(r.id)}"${RC_OPEN.has(r.id) ? " open" : ""}><summary class="rcs">${rcSumInner(r)}</summary>
     <div class="rcb"><div class="rc-m">${meta(r)} <span class="czs">${chaosTag(r, true)}</span> <span class="otw">${oddsTag(r)}</span></div>${marks(r)}
-    <div class="oshiw">${oshiInner(r)}</div><div class="fpw">${favpInner(r)}</div><div class="cdw">${candInner(r)}</div><div class="nrw">${nrInner(r)}</div>${modelPick(r, true)}${rtBox(r)}${evBox(r)}
+    <div class="oshiw">${oshiInner(r)}</div><div class="fpw">${favpInner(r)}</div><div class="cdw">${candInner(r)}</div><div class="nrw">${nrInner(r)}</div>${modelPick(r, true)}${rtBox(r)}<div class="tmw">${tmBox(r)}</div>${evBox(r)}
     <details class="more"><summary>くわしく(理由・コース・全馬の評価)</summary>${detailInner(r)}</details></div></details>`;
 }
 
@@ -1800,7 +1820,7 @@ function skipRow(r) {
     <b>${esc(r.venue)} ${r.rno}R</b><span class="tm num">${esc(r.start || "")}</span>
     <span class="r">${esc(shortReason(r.pred.reason))}</span><span class="czs">${chaosTag(r, true)}</span>
     ${done ? `<span class="rs num">${res.order.slice(0, 3).join("-")}</span>` : ""}</summary>
-    <div class="rc-m" style="padding-top:2px">${meta(r)} <span class="otw">${oddsTag(r)}</span></div>${marks(r)}<div class="oshiw">${oshiInner(r)}</div><div class="fpw">${favpInner(r)}</div><div class="cdw">${candInner(r)}</div><div class="nrw">${nrInner(r)}</div>${rtBox(r)}${evBox(r)}${detailInner(r)}</details>`;
+    <div class="rc-m" style="padding-top:2px">${meta(r)} <span class="otw">${oddsTag(r)}</span></div>${marks(r)}<div class="oshiw">${oshiInner(r)}</div><div class="fpw">${favpInner(r)}</div><div class="cdw">${candInner(r)}</div><div class="nrw">${nrInner(r)}</div>${rtBox(r)}<div class="tmw">${tmBox(r)}</div>${evBox(r)}${detailInner(r)}</details>`;
 }
 
 const evCls = v => v >= 1 ? "ev up" : "ev";
@@ -2915,6 +2935,55 @@ function rtBox(r) {
   const xs = ratings(r);
   return xs.length ? `<details class="rtbox"${RTV.open ? " open" : ""}><summary><span>レーティング</span><span class="rts">${rtSummary(xs)}</span></summary><div class="rtin">${rtInner(r, xs)}</div></details>` : "";
 }
+// ---------------------------------------------------------------- タイムの数値(2026-12-27〜 利用者の希望。keiba_time.py が作る keiba/time/日付.json)
+// 過去5走のタイムを、コース・馬場と天気・斤量・ペース・相手をそろえて直した数値。100 = 1勝クラスの平均、1点 = 1kmあたり0.1秒(1600mなら約1馬身)。
+// まとめの数値は、今日と同じ芝ダの走りの、前走ほど重い平均から今日の斤量ぶんを引いたもの。予想・買い目には使わない(見るだけ)
+const TIME_FROM = "20260104";           // この日のレースから作ってある
+const TMV = {open: store.get("keiba-tm-open") === "1", days: {}};
+async function loadTime() {
+  const d = state.day && state.day.date;
+  if (KOCHI || !d || d < TIME_FROM || d in TMV.days || !Object.values(state.day.races || {}).some(r => r.center === "jra")) return;
+  TMV.days[d] = null;
+  try { TMV.days[d] = (await getJSON(`${DATA}time/${d}.json`)).races || null; } catch (e) { return; }      // まだ無い日は何も出さない
+  if (!state.day || state.day.date !== d) return;
+  for (const r of allRaces()) { const el = document.getElementById("r-" + r.id), w = el && el.querySelector(".tmw"); if (w) w.innerHTML = tmBox(r); }
+}
+const tmTime = s => { const t = Math.round(s * 10); return `${Math.floor(t / 600)}:${String(Math.floor(t % 600 / 10)).padStart(2, "0")}.${t % 10}`; };
+// [{u, t(まとめの数値。同じ芝ダの走りが無ければ null), runs, sec(直したタイム)}](数値の高い順)
+function timeRows(r) {
+  const x = state.day && (TMV.days[state.day.date] || {})[r.id];
+  if (!x) return [];
+  const hs = (r.horses || []).filter(h => !h.scratched);
+  return hs.map(h => { const v = x.h[h.umaban] || {t: null, r: []}; return {u: h.umaban, kin: h.kinryo || 55, t: v.t, runs: v.r, sec: x.a != null && v.t != null ? (x.a - v.t / 10) * r.dist / 1000 : null, a: x.a}; })
+    .sort((a, b) => (b.t ?? -1e9) - (a.t ?? -1e9) || a.u - b.u);
+}
+const tmSign = (n, v) => v ? `<span>${n} ${v > 0 ? "+" + v : "−" + -v}</span>` : "";
+function tmInner(r, xs) {
+  const res = r.result, done = !!(res && (res.order || []).length >= 3), km = r.dist / 1000;
+  return xs.map((x, i) => {
+    const rk = done ? res.order.indexOf(x.u) + 1 : 0, best = Math.max(...x.runs.filter(q => q[2] === r.surface).map(q => q[9]));
+    const nums = x.runs.map(q => q[2] !== r.surface ? `<em class="x">${q[2]}${q[9]}</em>` : q[9] === best ? `<b>${q[9]}</b>` : `<em>${q[9]}</em>`).join("");
+    const runs = x.runs.map(q => {
+      const [d, v, s, m, b, rank, n, sec, kin, p, go, kn, pc, op] = q;
+      const eq = s === r.surface && x.a != null ? (x.a - p / 10 + 0.02 * (x.kin - 55)) * km : null;
+      return `<div><div class="h"><span>${+d.slice(2, 4)}/${+d.slice(4)} ${esc(v)} ${s}${m} ${esc(b || "")} ${rank ? rank + "着" : "-"}${n ? "/" + n + "頭" : ""} ${kin ? kin + "kg" : ""}</span><b>${p}</b></div>
+        ${tmTime(sec)}${eq ? ` → 今日の条件なら <b>${tmTime(eq)}</b>` : ""}
+        <div class="w">${tmSign("馬場・天気", go) + tmSign("斤量", kn) + tmSign("ペース", pc) + tmSign("相手", op) || "直しなし"}</div></div>`;
+    }).join("");
+    return `<details class="tmr"><summary class="rtr${done ? " d" : ""}"><span class="k num">${x.t == null ? "" : i + 1}</span><span class="evu">${x.u}</span>
+      <span class="n">${esc(hname(r, x.u))}<small>${x.sec ? "直したタイム " + tmTime(x.sec) : x.runs.length ? r.surface + "の走りなし" : "過去の走りなし"}</small><small class="runs">${nums}</small></span>
+      ${done ? `<span class="rk ${rk && rk <= 3 ? "in" : ""}">${rk ? rk + "着" : "-"}</span>` : ""}<span class="v num">${x.t == null ? "-" : x.t.toFixed(1)}</span><span class="ar"></span></summary>
+      ${runs ? `<div class="tmd">${runs}</div>` : ""}</details>`;
+  }).join("") + `<div class="rtnote"><b>大きいほど速い。</b>100 = 1勝クラスの平均的な走り。1点 = 1kmあたり0.1秒で、1600mなら約1馬身の差です。
+    過去のタイムを、競馬場と距離・馬場と天気・斤量・ペース・相手をそろえて直しました。大きい数字は前走ほど重く見た平均、小さい数字は左が前走。馬を押すと、走りごとの直し方が見られます。
+    「今日の条件」は、${esc(r.venue)}${r.surface}${r.dist}m・ふつうの良馬場・今日の斤量のとき(勝ち馬の実際のタイムは、ふつうこれより1kmあたり0.6秒ほど速い)。
+    数値1位の馬は勝率22%・3着内51%で、1番人気(33%・66%)には届かず、単勝を買い続けると回収率は81%です。予想と買い目には使っていません。</div>`;
+}
+const tmSummary = xs => xs.filter(x => x.t != null).slice(0, 3).map(x => `<span>${x.u}番<b>${Math.round(x.t)}</b></span>`).join("");
+function tmBox(r) {
+  const xs = timeRows(r);
+  return xs.some(x => x.t != null) ? `<details class="rtbox tmbox"${TMV.open ? " open" : ""}><summary><span>タイムの数値</span><span class="rts">${tmSummary(xs)}</span></summary><div class="rtin tmin">${tmInner(r, xs)}</div></details>` : "";
+}
 function evBox(r) {
   if (!r.horses || !r.horses.some(h => h.odds)) return "";
   const D = evData(r);
@@ -2939,6 +3008,7 @@ document.addEventListener("click", e => {
 document.addEventListener("toggle", e => {
   const d = e.target;
   if (d && d.matches && d.matches("details.evbox")) { EVV.open = d.open; store.set("keiba-ev-open", d.open ? "1" : "0"); }
+  if (d && d.matches && d.matches("details.tmbox")) { TMV.open = d.open; store.set("keiba-tm-open", d.open ? "1" : "0"); return; }
   if (d && d.matches && d.matches("details.rtbox")) { RTV.open = d.open; store.set("keiba-rt-open", d.open ? "1" : "0"); }
   if (d && d.matches && d.matches("details.nrr")) { const cd = d.dataset.l === "cand"; (cd ? CDL : NRL).open = d.open; store.set(cd ? "keiba-cd-open" : "keiba-nr-open", d.open ? "1" : "0"); }
 }, true);
@@ -3639,6 +3709,11 @@ function pushRule() {
       <li><b>レーティング</b>(レースのカードの欄)モデルの3着内の確率に、この後押しを足して、レースの中の強さを1つの数字にしたもの。平均的な馬が50で、10点上なら勝つ見込みが約2倍。
         オッズは使わない。後押しで動くのは、ほとんどの馬で3点まで。過去5年の1位の馬は 勝率 29.6%・3着内 61.5%・単勝 82%・複勝 86%。
         1位が2位を15点以上はなしていると 勝率 47.8%・3着内 78.2% だが、単勝は 81% で、<b>強い順は分かっても、もうけにはならない</b></li>
+      <li><b>タイムの数値</b>(レースのカードの欄。2026年のレースから)過去5走のタイムを、競馬場と距離・馬場と天気・斤量・ペース・相手をそろえて直した数値。
+        100 が1勝クラスの平均で、1点は1kmあたり0.1秒(1600mなら約1馬身)。馬場と天気は、良・稍重の文字ではなく、その日のその競馬場のタイムが全体にどれだけ速かったかで直す。
+        2頭を比べて数値が上の馬が先着した割合は、タイムそのままだと 57%、競馬場と距離を直すと 62%、馬場と天気も直すと 64%、ペースと相手まで直すと 66%(人気順は 70%。2025年7月〜2026年12月の4,424レース)。
+        斤量は、同じ馬の続けた2走から測ると1kgで1kmあたり0.02秒ほどと小さく、当たり方はほとんど変わらない。枠と、同じ日の中の気温・雨の変化は、足しても良くならなかったので入れていない。
+        <b>予想と買い目には使っていない</b></li>
       <li><b>ワイドの的中率を上げても、3連複の回収率は上がらない</b>今の買うレースで◎○を「オッズでいちばん来そうな組」に替えると、
         2頭とも3着内は 44.5% → 50.7% に上がるが、ワイドの回収率は 90% → 85%、3連複は 85% → 84% と変わらない(当たりやすい組は配当が安い)。
         回収率を動かすのは的中率ではなく、<b>買われすぎていない馬を買うこと</b></li>

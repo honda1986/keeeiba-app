@@ -1889,8 +1889,22 @@ def main():
             ahead = run_day(nd, now)
             if ahead["races"]:
                 show(ahead)
+        time_figures([d] + [(datetime.strptime(d, "%Y%m%d") + timedelta(days=k)).strftime("%Y%m%d") for k in range(1, AHEAD_DAYS + 1)])
     if not a.no_history:
         build_history()
+
+
+def time_figures(days):
+    """過去のタイムを同じ条件に直した数値(keiba_time.py。アプリの「タイムの数値」)。馬柱がそろった日・変わった日だけ作る。作れなくても更新は続ける"""
+    if "jra" not in CENTERS:
+        return
+    import keiba_time as KT
+    for d in days:
+        try:
+            if os.path.exists(day_path(d)) and KT.update(OUT, d, load_day(d)["races"]):
+                print("タイムの数値を作った", d)
+        except Exception as e:
+            print("タイムの数値を作れなかった(次の更新でまたやる):", d, type(e).__name__, e)
 
 
 def repredict():
