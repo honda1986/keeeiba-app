@@ -3,6 +3,7 @@
   P(1着→2着→3着) = Σ_s P(s | レース) × Π 着ごとの条件つきロジット(点数 = 今の式の材料 + 脚質の材料 × 展開 s の重み)
 同じ展開の中では脚質の近い馬がそろって上下するので、独立に決まる今の式より「一緒に来やすさ」を表せる。
   python tools/experiments/scenario.py prep DIR PUSHPKL NERAINPZ DS   # 材料
+  python tools/experiments/scenario.py bias DIR                       # 馬場の傾向(その日の先のレースの、前の馬・内の馬の来方)
   python tools/experiments/scenario.py run DIR                         # 半年ごとに、それより前だけで式を作って当てる(約1〜2分)
   python tools/experiments/scenario.py eval DIR [形,形]                # 当たり方と回収率
   python tools/experiments/scenario.py lead DIR DS                    # 実際に先頭だった馬・ペースを、あとの馬柱の通過順から戻す(scen の前に)
@@ -10,6 +11,7 @@
     scen = どの馬が逃げるか × そのときハイ・平均・スローのどれになるか × その展開での着順(実際に逃げた馬と実際のペースで学ばせる)
     pop8 = 人気1〜8番の直しと、1番人気の抜け方・上位8頭の占める割合 / marg = pop8 + 3着内率を別の式で出し、組の確率を合わせ直す
     pair = 1頭ごとの3着内率は今の式のまま、脚質の組み合わせ(逃げ−追込 など10通り)の「一緒に来やすさ」だけを直す
+    bias = 今の式 + 馬場の傾向 × 脚質・枠 / bmix3 = mix3 の展開の割合にも馬場の傾向を入れる / waku = 今の式 + 枠の傾向だけ / hind = bias と同じ形で、その日のほかの全レース(あとのレースも)の傾向を使う(本当は使えない。上限を見るため)
     scen+ ・ marg+ = 今の式との混ぜ合わせ(混ぜる割合は選ぶ期間だけで決める)
 決まり(先に決めた): 2024/1〜2025/6 で形を1つ選び、2025/7〜 で3連複の対数尤度がはっきり良く(開催日ごとに引き直した95%の幅が0をまたがない)、回収率も下がらなければ採用"""
 import glob, json, os, pickle, sys, time
@@ -19,7 +21,7 @@ HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.join(HERE, "..
 import train_cand as TC
 import keiba_cand as C
 N = 18
-HALF = ["20240101", "20240701", "20250101", "20250701", "20260101", "20260701", "20270101"]
+HALF = os.environ.get("SC_HALF", "20240101,20240701,20250101,20250701,20260101,20260701,20270101").split(",")      # ほかの期間で確かめるときは区切りを変える
 FORMS = {"base": (0, 1), "sty": (1, 1), "mix2": (1, 2), "mix3": (1, 3)}          # (脚質の材料を入れるか, 展開の数)
 
 
@@ -217,6 +219,37 @@ def marg(tr, te, P):
     return out
 
 
+def bias(S):
+    """馬場の傾向。1レースごとに Σ(3着内に来た − 今の式の見込み)×(前に行く度・外枠)。同じ日・同じ場・同じ芝ダで足して、レース数+3 で割る
+    T [R, 2] その日の先のレースだけ / P [R, 2] 同じ場・芝ダの前の開催日(8日以内) / H [R, 2] その日のほかの全レース(あとも。上限を見るため) / NB 先のレースの数"""
+    from datetime import date
+    D = load(S); P3 = Mix(0, 1).fit(D).trio(D); R = len(P3); V = np.zeros((R, 2)); key = {}
+    for g, p in enumerate(P3):
+        n = D["M"][g].sum(); T = np.array(TC.trio_idx(n)); y = -np.bincount(T.ravel(), np.tile(p, 3), n); y[D["I"][g]] += 1; V[g] = y @ D["Z"][g, :n][:, [0, 2]]
+        key.setdefault((str(D["rid"][g])[4:6], int(D["G"][g, 4])), {}).setdefault(str(D["date"][g]), []).append((str(D["rid"][g])[-2:], g))
+    T, Q, H, NB = np.zeros((R, 2)), np.zeros((R, 2)), np.zeros((R, 2)), np.zeros(R, int); dt = lambda x: date(int(x[:4]), int(x[4:6]), int(x[6:]))
+    for days in key.values():
+        for d, rs in days.items():
+            rs = sorted(rs); a = V[[g for _, g in rs]]; pv = [V[g] for e, xs in days.items() if 0 < (dt(d) - dt(e)).days <= 8 for _, g in xs]
+            for i, (_, g) in enumerate(rs):
+                T[g] = a[:i].sum(0) / (i + 3); H[g] = (a.sum(0) - a[i]) / (len(rs) - 1 + 3); NB[g] = i; Q[g] = np.sum(pv, 0) / (len(pv) + 3) if pv else 0
+    np.savez(S + "/bias.npz", BT=T, BP=Q, BH=H, NB=NB, BV=V); k = NB >= 2; c = lambda x, y: np.corrcoef(x, y)[0, 1]
+    print("レースの傾向どうしの相関: 先のレース→このレース 前 {:.3f} 枠 {:.3f} / 前の開催日→ 前 {:.3f} 枠 {:.3f} / ほかの全レース→ 前 {:.3f} 枠 {:.3f}".format(*[c(x[k, j], V[k, j]) for x in (T, Q, H) for j in (0, 1)]))
+
+
+def waku_x(D):
+    """今の8つ + 枠の傾向 × 外枠 だけ(その日の先のレース・前の開催日)"""
+    um = D["Z"][:, :, 2]; return np.concatenate([D["X"], np.stack([um * D["BT"][:, 1:] / .08, um * D["BP"][:, 1:] / .08], axis=2)], axis=2)
+
+
+def bias_x(D, hind):
+    """今の8つ + (傾向 × 前に行く度・逃げ・追込)+(枠の傾向 × 外枠)。先のレースと前の開催日を別々に"""
+    fr, um, sy = D["Z"][:, :, 0], D["Z"][:, :, 2], D["SY"]; o = []
+    for b in ([D["BH"]] if hind else [D["BT"], D["BP"]]):
+        f, i = b[:, :1] / .3, b[:, 1:] / .08; o += [fr * f, (sy == 0) * f, (sy == 3) * f, um * i]
+    return np.concatenate([D["X"], np.stack(o, axis=2)], axis=2)
+
+
 def ipf(p, t, T, it=12):
     """組の確率 p を、1頭ごとの3着内率が t になるように合わせ直す"""
     n = len(t)
@@ -248,7 +281,7 @@ def pair(tr, te, m):
 
 def load(S):
     o = {}
-    for f in ("/sc.npz", "/lead.npz"):
+    for f in ("/sc.npz", "/lead.npz", "/bias.npz"):
         if os.path.exists(S + f):
             z = np.load(S + f); o.update({k: z[k] for k in z.files})
     return o
@@ -265,6 +298,12 @@ def job(a):
         p, v = scen(tr, te); pickle.dump({"p": p, "v": v}, open(out, "wb")); return form, h, round(time.time() - t)
     if form == "pair":
         p, c = pair(tr, te, Mix(0, 1).fit(tr)); pickle.dump({"p": p, "v": c}, open(out, "wb")); return form, h, round(time.time() - t)
+    if form in ("bias", "hind", "bmix3", "waku"):
+        for x in (tr, te):
+            x["X"] = waku_x(x) if form == "waku" else bias_x(x, form == "hind")
+            if form == "bmix3":
+                x["G"] = np.column_stack([x["G"][:, :7], x["BT"][:, 0] / .3, x["BP"][:, 0] / .3])          # 道悪・コースの代わりに馬場の傾向
+        m = (Mix(1, 3, x["X"].shape[2]) if form == "bmix3" else Mix(0, 1, x["X"].shape[2])).fit(tr); pickle.dump({"p": m.trio(te), "v": m.split(m.v)}, open(out, "wb")); return form, h, round(time.time() - t)
     if form in ("pop8", "marg"):
         for x in (tr, te):
             x["X"] = pop_x(x)
@@ -282,7 +321,7 @@ FORMS["odds"] = (0, 1)                                    # 払戻の見積も�
 def run(S, forms):
     t = time.time()
     with ProcessPoolExecutor(4) as ex:
-        print([x for x in ex.map(job, [(S, f, h) for f in forms for h in range(6)])], round(time.time() - t), "秒")
+        print([x for x in ex.map(job, [(S, f, h) for f in forms for h in range(len(HALF) - 1)])], round(time.time() - t), "秒")
 
 
 def blend(S, f):
@@ -303,7 +342,7 @@ def blend(S, f):
 def evaluate(S, forms):
     D = load(S); pay = pickle.load(open(S + "/pay.pkl", "rb")); d = D["date"]; nr = D["X"][:, :, 7]; m20 = D["O"] <= 20; weak = (nr <= np.quantile(nr[m20], .2)) & (D["O"] <= C.CAND["weak_odds"])
     rec = {f: [] for f in forms}; days, meta = [], []
-    for h in range(6):
+    for h in range(len(HALF) - 1):
         te = np.flatnonzero((d >= HALF[h]) & (d < HALF[h + 1])); od = pickle.load(open("{}/r_odds_{}.pkl".format(S, h), "rb")); P = {f: pickle.load(open("{}/r_{}_{}.pkl".format(S, f, h), "rb"))["p"] for f in forms}
         def hits(g):
             n = D["M"][g].sum(); pos = {int(u): i for i, u in enumerate(D["U"][g, :n])}; ix = {t: z for z, t in enumerate(zip(*TC.trio_idx(n)))}; o = {}
@@ -327,7 +366,7 @@ def evaluate(S, forms):
                 iu = np.triu_indices(n, 1); q = np.clip(pr[iu], 1e-9, 1 - 1e-9); yy = np.array([a in I3 and b in I3 for a, b in zip(*iu)]); s = np.flatnonzero((p * est >= C.CAND["min_ev"]) & (est <= C.CAND["max_est"]) & ~w) if D["live"][g] else []
                 rec[f].append((np.log(max(p[z0], 1e-12)), np.where(yy, np.log(q), np.log(1 - q)).sum(), len(s), sum(H.get(int(k), 0) for k in s), sum(int(k) in H for k in s), int(np.argmax(p)) in H))
     days = np.array(days); rng = np.random.default_rng(0)
-    for nm, a, b in (("選ぶ期間", "20240101", "20250701"), ("答え合わせ", "20250701", "20270101")):
+    for nm, a, b in (("選ぶ期間", "20240101", "20250701"), ("答え合わせ", "20250701", "20270101")) if "SC_HALF" not in os.environ else [("この期間", a, b) for a, b in zip(HALF, HALF[1:])] + [("通し", HALF[0], HALF[-1])]:
         k = (days >= a) & (days < b); u, ix = np.unique(days[k], return_inverse=True); print("■ {} {}レース".format(nm, k.sum())); B0 = np.array(rec["base"], float)[k]; bi = rng.integers(0, len(u), (4000, len(u)))
         for f in forms:
             A = np.array(rec[f], float)[k]; o = []
@@ -342,6 +381,8 @@ if __name__ == "__main__":
         prep(*a[1:5])
     elif a[0] == "lead":
         lead(a[1], a[2])
+    elif a[0] == "bias":
+        bias(a[1])
     elif a[0] == "blend":
         blend(a[1], a[2])
     elif a[0] == "run":
