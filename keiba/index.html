@@ -335,18 +335,12 @@ dialog.sheet .close{display:block;width:100%;margin-top:10px;padding:9px;border-
 .cbox>summary{font-size:12.5px}
 .ev{font-size:11px;color:var(--muted)}
 .ev.up{color:var(--good);font-weight:800}
-/* 期待値の欄(2026-11-30 作り直し。カードに直に出す) */
+/* 期待値の欄(2026-11-30 作り直し。2026-12-27 から、たたんで見出しだけ) */
 .evbox{border-top:1px solid var(--line)}
-.evbox>summary{display:flex;align-items:center;gap:8px;padding:10px 14px;font-size:13px;font-weight:600;color:var(--ink2)}
+.evbox>summary{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 14px;font-size:13px;font-weight:600;color:var(--ink2)}
 .evbox>summary::after{content:"▾";color:var(--muted)}
 .evbox[open]>summary::after{content:"▴"}
-.evbox .evt{flex:none;display:flex;flex-direction:column;line-height:1.25}
-.evbox .evk{font-size:10.5px;font-weight:500;color:var(--muted)}
-.evbox .evk:empty{display:none}
-.evbox .evs{margin-left:auto;min-width:0;font-size:12px;font-weight:500;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.evbox .evs b{font-size:13.5px;color:var(--ink);font-variant-numeric:tabular-nums}
 
-.evbox .evs small{font-size:11px;margin-left:1px}
 .evin{padding:0 14px 12px}
 /* 馬のレーティング(2026-12-22)。たたみ方は期待値の欄と同じ */
 .rtbox{border-top:1px solid var(--line)}
@@ -486,12 +480,6 @@ details.rc[open]>summary .chev{transform:rotate(180deg)}
 .bc em{font-style:normal;font-weight:800}
 .bc.hit{background:var(--good-bg);color:var(--good)}
 .bc.lose{background:var(--surface2);color:var(--muted)}
-.rcs .l4{display:flex;align-items:center;gap:6px;margin-top:6px;font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden}
-.rcs .l4 .lb{flex:none;font-size:10.5px;font-weight:700}
-.rcs .l4 b{font-size:13px;color:var(--ink);font-variant-numeric:tabular-nums}
-.sv{padding:0 5px;border-radius:6px}
-.sv.up{background:var(--good);color:var(--surface)!important}
-.sv.nr{background:var(--good-bg);color:var(--good)!important}
 .rcb{border-top:1px solid var(--line);padding-top:8px}
 .rcb>.rc-m{padding:0 14px 6px}
 .rc{scroll-margin-top:64px}
@@ -1051,7 +1039,7 @@ function renderRace() {
 }
 
 // レースは発走順にそのまま並べる(2026-12-05。前は買い目のあるレースを上に出していた)。
-// 1レースは小さいカード(時刻・場・◎○▲・買い目・期待値の4行)で、押すと中身(買い目の箱・期待値・くわしく)が開く
+// 1レースは小さいカード(時刻・場・◎○▲・買い目の3行)で、押すと中身(買い目の箱・期待値・くわしく)が開く
 function drawList() {
   const box = $("#rlist");
   if (!box) return;
@@ -1631,7 +1619,7 @@ function detailInner(r) {
     <div class="mkrow"><button class="btn sm" data-mk="${esc(r.id)}">買い目を作る</button></div>
     ${p.horses.length ? table(r) : ""}`;
 }
-// たたんだカードの4行: ① 時刻・場・R・レース名・荒れ度・結果/締切 ② ◎○▲(馬番・馬名・3着内か着順) ③ 買い目の札 ④ 期待値
+// たたんだカードの3行: ① 時刻・場・R・レース名・荒れ度・結果/締切 ② ◎○▲(馬番・馬名・3着内か着順) ③ 買い目の札(④ 期待値 は 2026-12-27 に外した。利用者の希望)
 function rcSumInner(r) {
   const res = r.result, done = !!(res && (res.order || []).length >= 3), p = r.pred || {};
   const m = !done && state.day ? untilClose(state.day.date, r) : null;
@@ -1678,9 +1666,7 @@ function rcSumInner(r) {
   // 狙い目の馬・人気なのに弱い馬の帯(買い目ではないので、札とは別の行)
   const nh = nrHorses(r), nx = (x, mk, c) => `<span class="${c}">${mk}<b class="n">${x.u} ${esc(hname(r, x.u))}</b><small class="${x.rk && x.rk <= 3 ? "in" : ""}">${x.od}倍${x.rk == null ? "" : " · " + (x.rk ? x.rk + "着" : "着外")}</small></span>`;
   const ln = nh.hi.length + nh.lo.length ? `<div class="nb">${nh.hi.map(x => nx(x, nrb, "hi")).join("")}${nh.lo.map(x => nx(x, nrw, "lo")).join("")}</div>` : "";
-  const D = r.horses && r.horses.some(h => h.odds) ? evData(r) : null;
-  const l4 = D ? `<div class="l4"><span class="lb">${D.hasP ? "後押し込み" : "期待値"}</span>${evSummary(r, D)}</div>` : "";
-  return l1 + lp + ln + l2 + l3 + l4;
+  return l1 + lp + ln + l2 + l3;
 }
 // 開いているカード(描き直しても開いたまま。このタブのあいだだけ覚える)
 const RC_OPEN = new Set((() => { try { const v = JSON.parse(sessionStorage.getItem("keiba-rc-open") || "[]"); return Array.isArray(v) ? v : []; } catch (e) { return []; } })());
@@ -2807,9 +2793,9 @@ function wideEv(r, win) {
 }
 const pctS = v => (v * 100).toFixed(v < 0.1 ? 1 : 0) + "%";
 // ---------------------------------------------------------------- 期待値の欄(2026-11-30 作り直し)
-// カードに「期待値」の欄を出す(前は「くわしく」の中)。たたんでいても、見出しにいちばん高い期待値(後押し込みがあればそちら)を出す。
+// カードの中の「期待値(単勝・ワイド)」の欄。最初はたたんでおき、見出しに数字は出さない(2026-12-27。あまり見ないので、という利用者の希望)。
 // 開く・たたむ・並び順・もっと見るは、この端末で覚えておく。オッズが新しくなると描き直す(updateOddsDom)
-const EVV = {sort: store.get("keiba-ev-sort") || "p", more: store.get("keiba-ev-more") === "1", open: store.get("keiba-ev-open") === "1"};
+const EVV = {sort: store.get("keiba-ev-sort") || "p", more: store.get("keiba-ev-more") === "1", open: store.get("keiba-ev-open2") === "1"};
 const EV_N = {tan: [5, 18], wide: [6, 15]};       // 出す数 [ふだん, もっと見る]
 const hhmm = t => { const d = Date.parse(t || ""); return isNaN(d) ? "" : new Date(d + 9 * 3600e3).toISOString().slice(11, 16); };
 function evData(r) {
@@ -2853,16 +2839,6 @@ const evP = v => v == null ? `<span class="evp na">-</span>` : `<span class="evp
 function evU(r, u) {
   const h = r.horses.find(x => x.umaban === u) || {}, c = WAKU_C[h.waku] || ["var(--surface2)", "var(--ink)"];
   return `<span class="evu" style="background:${c[0]};color:${c[1]}">${u}</span>`;
-}
-const evKind = (r, D = evData(r)) => !D ? "" : D.hasP ? "後押し込みの最高" : "いちばん高い";
-// たたんでいても見える見出し: いちばん高い期待値(後押し込みがあればそちら)
-function evSummary(r, D = evData(r)) {
-  if (!D) return "";
-  const m = x => D.hasP && x.pev != null ? x.pev : x.ev;
-  const best = rows => rows.reduce((a, x) => (!a || m(x) > m(a)) ? x : a, null);
-  const t = best(evPick(D.tan, EV_N.tan[0], "p")), w = best(evPick(D.wide, EV_N.wide[0], "p"));
-  const b = (x, lab) => x ? `${lab} <b class="sv${evLv(m(x))}">${m(x).toFixed(2)}</b><small>(${x.u || x.k})</small>` : "";
-  return [b(t, "単勝"), b(w, "ワイド")].filter(Boolean).join(" · ");
 }
 function evInner(r, D = evData(r)) {
   if (!D) return `<div class="evmsg">単勝のオッズがまだありません(発売前)。</div>`;
@@ -2987,7 +2963,7 @@ function tmBox(r) {
 function evBox(r) {
   if (!r.horses || !r.horses.some(h => h.odds)) return "";
   const D = evData(r);
-  return `<details class="evbox"${EVV.open ? " open" : ""}><summary><span class="evt">期待値<small class="evk">${evKind(r, D)}</small></span><span class="evs">${evSummary(r, D)}</span></summary>
+  return `<details class="evbox"${EVV.open ? " open" : ""}><summary>期待値(単勝・ワイド)</summary>
     <div class="evin" data-rid="${esc(r.id)}">${evInner(r, D)}</div></details>`;
 }
 // 並び順・もっと見るを押したら、出ている期待値の欄を全部描き直す。開く・たたむは覚えて、次に描くカードもそうする
@@ -3007,7 +2983,7 @@ document.addEventListener("click", e => {
 }, true);
 document.addEventListener("toggle", e => {
   const d = e.target;
-  if (d && d.matches && d.matches("details.evbox")) { EVV.open = d.open; store.set("keiba-ev-open", d.open ? "1" : "0"); }
+  if (d && d.matches && d.matches("details.evbox")) { EVV.open = d.open; store.set("keiba-ev-open2", d.open ? "1" : "0"); }
   if (d && d.matches && d.matches("details.tmbox")) { TMV.open = d.open; store.set("keiba-tm-open", d.open ? "1" : "0"); return; }
   if (d && d.matches && d.matches("details.rtbox")) { RTV.open = d.open; store.set("keiba-rt-open", d.open ? "1" : "0"); }
   if (d && d.matches && d.matches("details.nrr")) { const cd = d.dataset.l === "cand"; (cd ? CDL : NRL).open = d.open; store.set(cd ? "keiba-cd-open" : "keiba-nr-open", d.open ? "1" : "0"); }
@@ -3048,10 +3024,7 @@ function updateOddsDom(r) {
   });
   const ev = box.querySelector(".evin");
   if (ev) {
-    const D = evData(r), es = box.querySelector(".evs"), ek = box.querySelector(".evk");
-    ev.innerHTML = evInner(r, D);
-    if (es) es.innerHTML = evSummary(r, D);
-    if (ek) ek.textContent = evKind(r, D);
+    ev.innerHTML = evInner(r);
   }
   const rt = box.querySelector(".rtin"), xr = rt ? ratings(r) : [];
   if (xr.length) { rt.innerHTML = rtInner(r, xr); box.querySelector(".rts").innerHTML = rtSummary(xr); }      // 取消と「押」のマークが替わる
