@@ -11,6 +11,7 @@ import unittest
 
 import keiba as K
 import keiba_logic as L
+import keiba_waku as WK
 
 
 def run(rank, n=14, margin=None, dist=1600, surface="芝", baba="良", venue="東京",
@@ -1013,6 +1014,21 @@ class Speed(unittest.TestCase):
         new = [dict(r, date="2026-05-03") for r in recs[30:]]
         SP.extend(tb, new)
         self.assertLess(tb["t"]["V"]["20260503|東京|芝"], -0.3)   # 基準は2日の真ん中なので約 -0.5
+
+
+class Waku(unittest.TestCase):
+    """枠の傾向(アプリの目安)。オッズの見込みとの差なので、オッズが同じ馬どうしなら内が来れば −、外が来れば +"""
+    def rc(self, order, **k):
+        return dict({"center": "jra", "venue": "中山", "surface": "芝", "result": {"order": order, "odds": {str(u): 10.0 for u in range(1, 11)}}}, **k)
+
+    def test_race_value(self):
+        self.assertAlmostEqual(WK.race_value(self.rc([1, 2, 3])), -1.05)       # 見込みは10頭とも 0.3
+        self.assertAlmostEqual(WK.race_value(self.rc([10, 9, 8])), 1.05)
+        self.assertIsNone(WK.race_value(self.rc([1, 2]))); self.assertIsNone(WK.race_value({"result": None}))
+
+    def test_day_values(self):
+        out = WK.day_values({"a": self.rc([1, 2, 3]), "b": self.rc([1, 3, 2]), "c": self.rc([1, 2, 3], center="nar"), "d": self.rc([10, 9, 8], surface="ダ"), "e": self.rc([], surface="ダ")})
+        self.assertEqual({k: v[1] for k, v in out.items()}, {"中山芝": 2, "中山ダ": 1}); self.assertLess(out["中山芝"][0], -1.0); self.assertGreater(out["中山ダ"][0], 0.5)
 
 
 class Concurrency(unittest.TestCase):

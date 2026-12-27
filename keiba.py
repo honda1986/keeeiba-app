@@ -43,6 +43,7 @@ import keiba_jra as J
 import keiba_logic as L
 import keiba_model as KM
 import keiba_speed as SP
+import keiba_waku as WK
 
 JST = timezone(timedelta(hours=9))
 # 保存先。高知の最終レースのアプリは KEIBA_OUT=keiba/kochi(データ・予想・収支を中央と分ける)
@@ -1564,7 +1565,7 @@ def build_history():
     """日別ファイルから、期間で絞れる形の成績を作る。
     days  … 日ごとの合計と、印・負けパターンの集計(アプリが期間で足し合わせる)
     races … 買ったレース1件ずつ(条件・券種ごとの投資と払戻)"""
-    days, races = [], []
+    days, races, waku = [], [], []
     for f in sorted(glob.glob(OUT + "/days/*.json")):
         if os.path.basename(f)[:8] < HISTORY_FROM:
             continue
@@ -1572,6 +1573,7 @@ def build_history():
         if not day:
             continue
         d = day["date"]
+        waku += [[d, k, *v] for k, v in WK.day_values(day.get("races", {})).items()]      # 枠の傾向(アプリの目安)
         # stats は「出どころ(live=当日 / backfill=再現)|中央/地方」ごとに分ける(アプリで絞り込む)
         row = {"date": d, "races": 0, "buy": 0, "settled": 0, "stake": 0, "ret": 0, "hit": 0,
                "src": [], "stats": {}, "races_c": {}, "buy_c": {}}
@@ -1633,7 +1635,7 @@ def build_history():
                 "alt": alt_bets(p, rc.get("result") or {})})
         days.append(row)
     hist = {"updated": datetime.now(JST).isoformat(timespec="seconds"), "unit": L.UNIT,
-            "days": days, "races": races, "oshi2": oshi2_history(), "oshi2_pre": oshi2_history(pre=True), "favp": favp_history(), "favp_pre": favp_history(pre=True), "nerai": nerai_history(), "nerai_pre": nerai_history(pre=True), "cand": cand_history(), "push": push_history()}
+            "days": days, "races": races, "oshi2": oshi2_history(), "oshi2_pre": oshi2_history(pre=True), "favp": favp_history(), "favp_pre": favp_history(pre=True), "nerai": nerai_history(), "nerai_pre": nerai_history(pre=True), "cand": cand_history(), "push": push_history(), "waku": waku}
     save(OUT + "/history.json", hist)
     return hist
 
