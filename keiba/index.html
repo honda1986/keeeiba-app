@@ -14,7 +14,7 @@
   --pos:#1c5cab; --pos-bg:#e3eefb; --neg:#c22f2f; --neg-bg:#fbe7e6;
   --good:#0b6e0b; --good-bg:#e2f3e2;
   --shadow:0 1px 2px rgba(20,20,20,.06);
-  --s1:#2a78d6; --s2:#eb6834; --s3:#00a37f; --s4:#6b2fb0; --s5:#806a14;
+  --s1:#2a78d6; --s2:#eb6834; --s3:#00a37f; --s4:#6b2fb0; --s5:#806a14; --s6:#c2256b;
   --font:system-ui,-apple-system,"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP","Segoe UI",sans-serif;
 }
 @media (prefers-color-scheme:dark){
@@ -25,7 +25,7 @@
     --accent:#efb54c; --accent-bg:#3a2d12; --accent-line:#6e5420;
     --pos:#7fb2f0; --pos-bg:#1d3150; --neg:#f08a8a; --neg-bg:#3d2020;
     --good:#5bd35b; --good-bg:#16301a;
-    --shadow:none; --s1:#3987e5; --s2:#d95f2a; --s3:#00a888; --s4:#bf6fee; --s5:#b09c30;
+    --shadow:none; --s1:#3987e5; --s2:#d95f2a; --s3:#00a888; --s4:#bf6fee; --s5:#b09c30; --s6:#d41183;
   }
 }
 :root[data-theme="dark"]{
@@ -35,7 +35,7 @@
   --accent:#efb54c; --accent-bg:#3a2d12; --accent-line:#6e5420;
   --pos:#7fb2f0; --pos-bg:#1d3150; --neg:#f08a8a; --neg-bg:#3d2020;
   --good:#5bd35b; --good-bg:#16301a;
-  --shadow:none; --s1:#3987e5; --s2:#d95f2a; --s3:#00a888; --s4:#bf6fee; --s5:#b09c30;
+  --shadow:none; --s1:#3987e5; --s2:#d95f2a; --s3:#00a888; --s4:#bf6fee; --s5:#b09c30; --s6:#d41183;
 }
 *{box-sizing:border-box;margin:0;padding:0}
 html{-webkit-text-size-adjust:100%}
@@ -936,6 +936,9 @@ function daySumInner() {
   // 候補の買い目(3連複の期待値・押と狙の馬連。記録中)
   const cd3 = [], cdu = [], cdOn = !!state.cand && rs.some(r => r.center === "jra"); let cdPast = false;
   for (const r of rs) { const cd = candOf(r); if (cd) { cdPast = cdPast || cd.past; for (const x of [...cd.trio, ...cd.uma]) (x.type === "3連複" ? cd3 : cdu).push({stake: 100, done: cd.done, ret: x.ret || 0, hit: x.ret > 0}); } }
+  // 後押しの馬(後押しの買い目の x)を、単勝で買っていたら(2026-12-27 利用者の希望。買い目ではなく目安)
+  const opOn = !!state.push && rs.some(r => r.center === "jra");
+  const opp = opOn ? rs.flatMap(r => { const so = oshiOf(r), t = ((r.result || {}).payout || {})["単勝"] || {}; return so ? [...new Set(so.picks.map(x => x.x))].map(u => ({stake: 100, done: so.done, ret: so.done ? t[u] || 0 : 0, hit: so.done && t[u] > 0})) : []; }) : [];
   // 狙い目の馬(「狙」= 単勝20倍以下)を全部、単勝で買っていたら(2026-12-24 利用者の希望。買い目ではなく目安)
   const nrOn = !!nrStat() && rs.some(r => r.center === "jra");
   const nrp = nrOn ? rs.filter(r => r.center === "jra").flatMap(r => nrHorses(r).hi.map(x => ({stake: 100, done: x.rk != null, ret: x.pay, hit: x.pay > 0}))) : [];
@@ -953,6 +956,7 @@ function daySumInner() {
     ${line("後押し ワイド", "ワイド × 2番人気" + (hasPre ? "(確定オッズの人気)" : ""), sp.filter(x => x.type === "ワイド" && !x.add))}
     ${line("後押し 足した", "ワイド × 式の相手" + (hasPre ? "(確定オッズ)" : ""), sp.filter(x => x.add))}
     ${hasPre ? line("後押し 発走前", "馬連・ワイド・足したワイド(発走前のオッズ)", spp) : ""}
+    ${opOn ? line("後押し 単勝", "後押しの馬(後押しの買い目の馬)を、単勝で買っていたら" + (hasPre ? "(確定オッズで選んだ分)" : "") + "(目安。買い目ではない)", opp) : ""}
     ${line("モデル 3連複", "3連複 ◎-○-▲", mp, "R")}
     ${fpp.length ? line("1人気 単勝<small>候補</small>", "1番人気に押があるときの1番人気の単勝(記録中。買い目ではない)", fpp) : ""}
     ${cdOn && (cd3.length || !cdPast) ? line("3連複<small>候補</small>", "後押しと狙い目を足した確率で、期待値 " + CAND.min_ev.toFixed(1) + "以上の3連複。「弱」の馬が入る組は除く(記録中。買い目ではない)", cd3) : ""}
@@ -961,6 +965,7 @@ function daySumInner() {
     <details class="ft"><summary>買い目の説明(1点100円)</summary>${hasPre ? "後押しの 馬連・ワイド は確定オッズの人気、「発走前」は発走前に最後に取ったオッズの人気で選んだ分。" : ""}後押しの買い目は、1番人気の後押しが弱いレース(1番人気が ${OSHI2.fav_min_odds.toFixed(1)}倍以下は除く)で、後押し(2頭とも3着内の式)が上5%の馬と2番人気の馬連・ワイド、
       それに「足した」= その馬と組むと 2頭とも3着内の式がいちばん強い馬(2番人気を除く)とのワイド(1頭3点)。
       過去5年の回収率は 馬連 ${oshi2Stat("uma")}%・ワイド ${oshi2Stat("wide")}%・足したワイド ${oshi2Stat("wide2")}%、3点で ${oshi2Stat("all3")}%(年に約300頭)。
+      ${opOn ? `「後押し 単勝」は、後押しの馬を単勝で買っていたら(過去5年 ${oshi2Stat("tan")}%。目安で、買い目には入れていない)。` : ""}
       「1人気 単勝 候補」は、1番人気に押のマークがあるときの1番人気の単勝(過去5年 ${(favpStat() || {}).roi || "-"}%。まだ候補で記録を取っているところ)。
       ${cdOn ? `「3連複 候補」は、後押しと狙い目を足した確率で期待値が ${CAND.min_ev.toFixed(1)}以上の3連複(<b>発走の${PRE.fresh}分前から</b>)、「押と狙 馬連 候補」は、後押しも狙い目も強い馬 × 1番人気。どちらも記録を取っているところ${cdPast ? "(この日は確定オッズで再現した分)" : ""}。` : ""}
       ${nrOn ? `「狙い目 単勝」は、単勝${NR_MAX}倍以下の「狙」の馬を全部、単勝で買っていたら(過去5年 ${nrStat().strong.tan.toFixed(0)}%。目安で、買い目には入れていない)。` : ""}
@@ -1905,15 +1910,16 @@ function hasLastYear() {
 const srcOk = s => state.src === "all" || s === state.src;
 const centerOk = c => state.mcenter === "all" || c === state.mcenter;
 
-// 累積収支のグラフ。pts: [{date, v: {g, m, t, u, n}, c: {…}, has: {…}}] 日付順(v = その日の収支、c = 累積、has = その日に成績があるか)。
+// 累積収支のグラフ。pts: [{date, v: {g, m, t, u, p, n}, c: {…}, has: {…}}] 日付順(v = その日の収支、c = 累積、has = その日に成績があるか)。
 // 全部同じ円の軸。実線 = 買い目(後押し・モデル)、破線 = 候補(3連複の期待値・押と狙の馬連。買っていたらの収支。2026-12-23〜)、
-// 点線 = 目安(狙い目の単勝。2026-12-25〜)。ln = 線の形、key = history.json の記録(無ければ出さない)。
+// 点線 = 目安(後押しの馬の単勝 2026-12-27〜・狙い目の単勝 2026-12-25〜)。ln = 線の形、key = history.json の記録(無ければ出さない)。
 // 上の名前を押すと、その線を消す/戻す(候補は点数が多く、金額の幅が大きいため。消した線は覚えておき、目盛りは残った線に合わせる)
 const CUM = [
   {k: "g", name: "後押しの買い目", c: "var(--s1)"},
   {k: "m", name: "モデルの買い目", c: "var(--s2)"},
   {k: "t", name: "3連複の期待値(候補)", c: "var(--s3)", key: "cand", ln: "5 2.5", cls: "ds"},
   {k: "u", name: "押と狙の馬連(候補)", c: "var(--s4)", key: "cand", ln: "5 2.5", cls: "ds"},
+  {k: "p", name: "後押しの馬の単勝(目安)", c: "var(--s6)", key: "oshi2", ln: "1.5 2", cls: "dt"},
   {k: "n", name: "狙い目の単勝(目安)", c: "var(--s5)", key: "nerai", ln: "1.5 2", cls: "dt"}];
 const CG = {W: 600, H: 200, L: 52, R: 10, T: 10, B: 24, off: new Set((store.get("keiba-cum-off") || "").split(",").filter(Boolean))};
 const cumAll = () => CUM.filter(x => !x.key || ((state.hist || {})[x.key] || []).length);
@@ -2099,17 +2105,19 @@ function renderMoney() {
     return t[0] ? `<b>${t[0]}点 · 的中 ${t[1]} · 回収率 ${pct(t[2], t[0] * 100)}</b>` : "まだありません"; };
   const add4 = (a, r) => [a[0] + r[1], a[1] + r[2], a[2] + r[3]];
   const fpS = in2(h.favp).reduce(add4, [0, 0, 0]), fpPre = in2(h.favp_pre).reduce(add4, [0, 0, 0]);    // 1番人気の単勝(候補)
+  const opS = in2(SD).filter(r => r.length > 10).reduce((a, r) => [a[0] + r[1], a[1] + r[9], a[2] + r[10]], [0, 0, 0]);       // 後押しの馬の単勝(目安。2026-12-27〜)
   const nrS = in2(h.nerai).reduce((a, r) => a.map((v, i) => v + r[i + 1]), Array(8).fill(0));       // 狙い目(keiba.nerai_history)
   const cdS = (a, b, j) => (h.cand || []).filter(r => r[0] >= a && r[0] <= b).reduce((t, r) => t.map((v, i) => v + r[j + i]), [0, 0, 0]);     // 候補の買い目(keiba.cand_history)。j = 1 3連複、4 馬連
   const cdL = [1, 4].map(j => cdS(gFrom > CAND.from ? gFrom : CAND.from, to, j)), cdP = [1, 4].map(j => cdS(gFrom, to < CAND.from ? to : "20261222", j));
   const fpLive = (h.favp || []).filter(r => r[0] >= PUSH_FROM).reduce(add4, [0, 0, 0]);
   // 日ごと(2つの買い方を並べる。グラフ・表・カレンダー)
   const dates = [...new Set([...Object.keys(gDay), ...Object.keys(byDay)])].sort();
-  // グラフには候補の買い目(3連複の期待値・押と狙の馬連)と、狙い目の馬の単勝(目安)も。表・カレンダーには入れない
-  const cDay = Object.fromEntries(in2(h.cand).map(r => [r[0], r])), nDay = Object.fromEntries(in2(h.nerai).map(r => [r[0], r])), cum5 = {g: 0, m: 0, t: 0, u: 0, n: 0};
+  // グラフには候補の買い目(3連複の期待値・押と狙の馬連)と、後押しの馬・狙い目の馬の単勝(目安)も。表・カレンダーには入れない
+  const cDay = Object.fromEntries(in2(h.cand).map(r => [r[0], r])), nDay = Object.fromEntries(in2(h.nerai).map(r => [r[0], r])),
+    oDay = Object.fromEntries(in2(SD).filter(r => r.length > 10).map(r => [r[0], r])), cum5 = {g: 0, m: 0, t: 0, u: 0, p: 0, n: 0};
   const pts2 = [...new Set([...dates, ...Object.keys(cDay), ...Object.keys(nDay)])].sort().map(d => {
-    const c = cDay[d], q = nDay[d], has = {g: !!gDay[d], m: !!byDay[d], t: !!(c && c[1]), u: !!(c && c[4]), n: !!(q && q[1])};
-    const v = {g: has.g ? gDay[d].ret - gDay[d].n * 100 : 0, m: has.m ? byDay[d].ret - byDay[d].stake : 0, t: has.t ? c[3] - c[1] * 100 : 0, u: has.u ? c[6] - c[4] * 100 : 0, n: has.n ? q[3] - q[1] * 100 : 0};
+    const c = cDay[d], q = nDay[d], o = oDay[d], has = {g: !!gDay[d], m: !!byDay[d], t: !!(c && c[1]), u: !!(c && c[4]), p: !!(o && o[1]), n: !!(q && q[1])};
+    const v = {g: has.g ? gDay[d].ret - gDay[d].n * 100 : 0, m: has.m ? byDay[d].ret - byDay[d].stake : 0, t: has.t ? c[3] - c[1] * 100 : 0, u: has.u ? c[6] - c[4] * 100 : 0, p: has.p ? o[10] - o[1] * 100 : 0, n: has.n ? q[3] - q[1] * 100 : 0};
     for (const k in v) cum5[k] += v[k];
     return {date: d, v, has, c: {...cum5}};
   });
@@ -2163,6 +2171,7 @@ function renderMoney() {
       ${(h.oshi2_pre || []).length ? sumRow("後押しの買い目(発走前のオッズ)", "3点を、発走前に最後に取ったオッズで選んだ分(11/15 から)", gPre[0], gPre[1], gPre[0] * 100, gPre[2], "点") : ""}
       ${sumRow("モデルの買い目", "3連複 ◎-○-▲", rs.length, hit, S, R)}
       ${(h.favp || []).length ? sumRow("1番人気の単勝(候補)", "1番人気に押のマークがあるとき(確定オッズの人気)。記録中で、グラフ・表には入れていない", fpS[0], fpS[1], fpS[0] * 100, fpS[2], "点") : ""}
+      ${SD.some(r => r.length > 10) ? sumRow("後押しの馬の単勝(目安)", "後押しの買い目の馬を、単勝で買っていたら(確定オッズの人気で選んだ分)。グラフの点線。後押しの買い目の収支・表には入れていない", opS[0], opS[1], opS[0] * 100, opS[2], "点") : ""}
       ${(h.nerai || []).length ? sumRow("狙い目の馬の単勝(目安)", "後押しとは別の式。単勝20倍以下の「狙」の馬を全部買ったとき。グラフの点線。表には入れていない", nrS[0], nrS[1], nrS[0] * 100, nrS[2], "点")
         + sumRow("狙い目の馬の複勝(目安)", "同じ馬を複勝で", nrS[0], nrS[3], nrS[0] * 100, nrS[4], "点") + sumRow("来にくい馬の単勝(目安)", "狙い目とは逆の、オッズのわりに来にくい馬。買わないほうがいい馬の目安", nrS[5], nrS[6], nrS[5] * 100, nrS[7], "点") : ""}
       ${(h.favp_pre || []).length ? sumRow("1番人気の単勝(候補・発走前のオッズ)", "発走前に最後に取ったオッズの1番人気で(11/15 から)", fpPre[0], fpPre[1], fpPre[0] * 100, fpPre[2], "点") : ""}
@@ -2179,7 +2188,7 @@ function renderMoney() {
         ${fpLive[0] ? `<b>${fpLive[0]}点 · 的中 ${fpLive[1]} · 回収率 ${pct(fpLive[2], fpLive[0] * 100)}</b>` : "まだありません"}。</div>
     </div>
     ${pts2.length >= 2 ? `<div class="sec">累積収支</div><div id="cumbox">${cumChart(pts2)}</div><p class="legendnote">指でなぞると日ごとの数字が出ます。名前を押すと、その線を消したり戻したりできます。${h.cand ? `
-      <b>破線は候補</b>(全部 1点100円で買っていたら。まだ買い目には入れていない)で、12/22 までは確定オッズでの再現、12/23 からは発走前のオッズで選んだ記録。たくさん試した中で残った形なので、これからも線のとおりに増えるとは限らない。${(h.nerai || []).length ? "<b>点線は狙い目の単勝</b>(目安。「狙」の馬を全部、単勝で買っていたら。20倍以下かは確定オッズで決める)。" : ""}` : ""}</p>` : ""}
+      <b>破線は候補</b>(全部 1点100円で買っていたら。まだ買い目には入れていない)で、12/22 までは確定オッズでの再現、12/23 からは発走前のオッズで選んだ記録。たくさん試した中で残った形なので、これからも線のとおりに増えるとは限らない。${(h.nerai || []).length ? "<b>点線は目安</b>で、後押しの馬の単勝(後押しの買い目の馬を単勝で買っていたら)と、狙い目の単勝(「狙」の馬を全部、単勝で買っていたら。20倍以下かは確定オッズで決める)。" : ""}` : ""}</p>` : ""}
     ${dates.length ? `<div class="sec">${byMonth ? "月ごと" : "日ごと"}の収支</div>${perTbl}
       ${byMonth ? "" : `<p class="legendnote">行を押すとその日のレースを開きます。</p>`}` : `<div class="empty">この期間の結果はまだありません。</div>`}
     <div class="sec">年ごとの回収率(全期間)</div>${yrTbl}
