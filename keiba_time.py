@@ -16,6 +16,7 @@ keiba_time.py -- 過去の走りのタイムを、同じ条件に直した数値
 ■ 予想・買い目には使っていない(アプリに出すだけ)。前からある keiba_speed.py(モデルの材料)とは別
 ■ ファイル: keiba/time/YYYYMMDD.json(アプリがその日を開いたときに読む)
 """
+import functools
 import glob
 import gzip
 import json
@@ -31,17 +32,20 @@ FLOOR = 10.0                                    # まとめの数値で、いち
 MAX_MARGIN = 2.5                                # 大きく負けた走りは、基準づくりに使わない
 
 
+@functools.lru_cache(maxsize=None)
+def center(venue):
+    vi = L.venue_info(venue)[1]
+    return vi[0] if vi else "?"
+
+
 def usable(r):
-    return (r.get("surface") in ("芝", "ダ") and r.get("time") and (r.get("dist") or 0) >= 800 and r.get("date") and r.get("venue"))
+    """数値にする走りか。地方の走りは含めない(2026-12-27。利用者の希望)"""
+    return (r.get("surface") in ("芝", "ダ") and r.get("time") and (r.get("dist") or 0) >= 800 and r.get("date") and r.get("venue")
+            and center(r["venue"]) != "nar")
 
 
 def run_key(r):
     return (r["date"], r["venue"], r["surface"], r["dist"], r.get("race_name"), r.get("n"), r.get("umaban"))
-
-
-def center(venue):
-    vi = L.venue_info(venue)[1]
-    return vi[0] if vi else "?"
 
 
 class Runs:
@@ -74,7 +78,7 @@ class Runs:
 
 def load(out, until, years=YEARS):
     """開催日 until までの、years 年分の馬柱(keiba/past)。中央の出馬表の分だけ使う(2026年1〜10月は地方の出馬表も集めていて、
-    混ぜるとクラスの差・ペース・相手の基準が地方に寄り、当たり方が1ポイントほど下がる。中央の馬が地方で走った分は入る)"""
+    混ぜるとクラスの差・ペース・相手の基準がずれて、当たり方が1ポイントほど下がる。中央の馬が地方で走った分は usable が外す)"""
     rs, lo = Runs(), str(int(until[:4]) - years) + until[4:]
     for f in sorted(glob.glob(out + "/past/*.json.gz")):
         d = os.path.basename(f)[:8]
