@@ -73,15 +73,17 @@ class Runs:
 
 
 def load(out, until, years=YEARS):
-    """開催日 until までの、years 年分の馬柱(keiba/past)"""
+    """開催日 until までの、years 年分の馬柱(keiba/past)。中央の出馬表の分だけ使う(2026年1〜10月は地方の出馬表も集めていて、
+    混ぜるとクラスの差・ペース・相手の基準が地方に寄り、当たり方が1ポイントほど下がる。中央の馬が地方で走った分は入る)"""
     rs, lo = Runs(), str(int(until[:4]) - years) + until[4:]
     for f in sorted(glob.glob(out + "/past/*.json.gz")):
         d = os.path.basename(f)[:8]
         if lo <= d <= until:
             with gzip.open(f, "rt", encoding="utf-8") as g:
-                for hs in json.load(g).values():
-                    for runs in hs.values():
-                        rs.add(d, runs)
+                for rid, hs in json.load(g).items():
+                    if "01" <= rid[4:6] <= "10":
+                        for runs in hs.values():
+                            rs.add(d, runs)
     return rs
 
 
@@ -243,7 +245,7 @@ def update(out, d, races, rs=None):
     if rs is None:
         rs = load(out, d)
         for rc in races.values():                 # まだ保存していない分
-            for h in rc.get("horses") or []:
+            for h in (rc.get("horses") or []) if rc.get("center") == "jra" else []:
                 rs.add(d, h.get("past") or [])
     t = day_table(rs, d, races)
     if not t:

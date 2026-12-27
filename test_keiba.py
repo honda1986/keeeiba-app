@@ -807,6 +807,18 @@ class Parse(unittest.TestCase):
         u = next(u for u, x in t["x"]["h"].items() if x["t"] is not None)
         self.assertAlmostEqual(t["x"]["h"][u]["t"] - a["x"]["h"][u]["t"], 1.0, delta=.11)
 
+    def test_time_load_jra_only(self):
+        # 走りの集まりは、中央の出馬表の分だけ(地方の出馬表を混ぜると基準が地方に寄る。2026-12-27)
+        import gzip
+        import tempfile
+        import keiba_time as T
+        run = lambda v, u: {"date": "2026-01-10", "venue": v, "surface": "ダ", "dist": 1400, "time": 86.0, "umaban": u, "n": 12, "race_name": "x", "cls": 2}
+        with tempfile.TemporaryDirectory() as t:
+            os.makedirs(t + "/past")
+            with gzip.open(t + "/past/20260201.json.gz", "wt", encoding="utf-8") as g:
+                json.dump({"202605010101": {"1": [run("東京", 1), run("高知", 2)]}, "202654020101": {"1": [run("高知", 3)]}}, g)
+            self.assertEqual([(r[1]) for r in T.load(t, "20260301").rows], ["東京", "高知"])
+
     def test_use_jra(self):
         # JRA公式から取るレース(2026-12-26〜): 60分以内は全部。それより先は、その日の、買い目か候補があるか、もう JRA公式から取ったレースだけ
         import keiba_push as PU
