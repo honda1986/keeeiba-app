@@ -415,9 +415,9 @@ class Parse(unittest.TestCase):
         self.assertEqual(L.oshi_picks({2: None}, odds, 0.2171), [])
         # アプリの数字(index.html の OSHI2・PRE)と同じ。消した買い目(割安ワイド・堅い買い目)がアプリに残っていないこと
         html = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "keiba", "index.html"), encoding="utf-8").read()
-        m = re.search(r'const OSHI2 = \{x_q: "([\d.]+)", fav_q: "([\d.]+)", max_odds: (\d+), fav_min_odds: ([\d.]+)\};', html)
-        self.assertEqual((m.group(1), m.group(2), float(m.group(3)), float(m.group(4))),
-                         (L.OSHI2["x_q"], L.OSHI2["fav_q"], L.OSHI2["max_odds"], L.OSHI2["fav_min_odds"]))
+        m = re.search(r'const OSHI2 = \{x_q: "([\d.]+)", fav_q: "([\d.]+)", max_odds: (\d+), fav_min_odds: ([\d.]+), margin: ([\d.]+)\};', html)
+        self.assertEqual((m.group(1), m.group(2), float(m.group(3)), float(m.group(4)), float(m.group(5))),
+                         (L.OSHI2["x_q"], L.OSHI2["fav_q"], L.OSHI2["max_odds"], L.OSHI2["fav_min_odds"], L.OSHI2["margin"]))
         m = re.search(r"const PRE = \{pt: ([\d.]+), alpha: ([\d.]+), fresh: ([\d.]+)\};", html)
         self.assertEqual([float(x) for x in m.groups()], [L.PRE[k] for k in ("pt", "alpha", "fresh")])
         self.assertNotIn("割安", html)
@@ -547,9 +547,9 @@ class Parse(unittest.TestCase):
         js = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "pc", "notify.js"), encoding="utf-8").read()
         m = re.search(r"const PRE = \{ pt: ([\d.]+), alpha: ([\d.]+) \};", js)
         self.assertEqual((float(m.group(1)), float(m.group(2))), (L.PRE["pt"], L.PRE["alpha"]))
-        m = re.search(r"const OSHI2 = \{ x_q: \"([\d.]+)\", fav_q: \"([\d.]+)\", max_odds: ([\d.]+), fav_min_odds: ([\d.]+) \};", js)
-        self.assertEqual((m.group(1), m.group(2), float(m.group(3)), float(m.group(4))),
-                         (L.OSHI2["x_q"], L.OSHI2["fav_q"], L.OSHI2["max_odds"], L.OSHI2["fav_min_odds"]))
+        m = re.search(r"const OSHI2 = \{ x_q: \"([\d.]+)\", fav_q: \"([\d.]+)\", max_odds: ([\d.]+), fav_min_odds: ([\d.]+), margin: ([\d.]+) \};", js)
+        self.assertEqual((m.group(1), m.group(2), float(m.group(3)), float(m.group(4)), float(m.group(5))),
+                         (L.OSHI2["x_q"], L.OSHI2["fav_q"], L.OSHI2["max_odds"], L.OSHI2["fav_min_odds"], L.OSHI2["margin"]))
         m = re.search(r"const FAVP = \{ x_q: \"([\d.]+)\", w_q: \"([\d.]+)\", max_odds: ([\d.]+) \};", js)
         self.assertEqual((m.group(1), m.group(2), float(m.group(3))), (L.FAVP["x_q"], L.FAVP["w_q"], L.FAVP["max_odds"]))
 
@@ -565,8 +565,30 @@ class Parse(unittest.TestCase):
         self.assertEqual(L.oshi2_picks({1: -0.5}, {4: 0.2}, {1: 2, 4: 12}, -0.3, 0.15), [])        # 5頭いない
         self.assertEqual(L.oshi2_picks({1: -0.5}, p2, od, None, 0.15), [])
         self.assertEqual(L.oshi2_picks({1: -0.5}, p2, {**od, 1: 2.0}, -0.3, 0.15), [])       # 1番人気が2.0倍以下は買わない(2026-11-28)
-        self.assertEqual(len(L.oshi2_picks({1: -0.5}, p2, {**od, 1: 2.01}, -0.3, 0.15)), 2)
+        self.assertEqual(L.oshi2_picks({1: -0.5}, p2, {**od, 1: 2.1}, -0.3, 0.15), [])       # 5%の余裕(2026-12-30〜)で 2.1倍以下も
+        self.assertEqual(len(L.oshi2_picks({1: -0.5}, p2, {**od, 1: 2.11}, -0.3, 0.15)), 2)
+        self.assertEqual(len(L.oshi2_picks({1: -0.5}, p2, {**od, 1: 2.01}, -0.3, 0.15, margin=1)), 2)      # 前の決め方
         self.assertEqual([x["mate2"] for x in pk], [None, None])                               # 組の確率が無ければ足さない
+
+    def test_oshi2_margin(self):
+        # オッズの線に 5% の余裕: ぎりぎりの分は買わない。アプリ・PC の通知とも同じ答えになること
+        p2 = {4: 0.2}; base = {1: 3.0, 2: 4.0, 3: 6.0, 4: 12.0, 5: 25.0}; A, W = {1: -0.5}, {1: -0.5, 2: -0.4}
+        cs = [(A, p2, base, 1), (A, p2, {**base, 4: 19.0}, 1), (A, p2, {**base, 4: 19.1}, 0),        # x は 19.0倍以下
+              (A, p2, {**base, 1: 3.9}, 0), (A, p2, {**base, 1: 4.0, 2: 4.2}, 1), (A, p2, {**base, 1: 4.0, 2: 4.1}, 0),   # 1・2番人気の差
+              (W, p2, {**base, 1: 3.9}, 1), (W, {2: 0.2}, {**base, 1: 3.9}, 0),                    # 2番人気も弱ければ問わない(x が2番人気なら問う)
+              (A, p2, {**base, 3: 4.1}, 0), (A, p2, {**base, 3: 4.2}, 1),                            # 相手(2番人気)と次の人気の差
+              (A, {2: 0.2}, base, 1), (A, {2: 0.2}, {**base, 3: 11.9}, 0), (A, {2: 0.2}, {**base, 2: 5.9}, 1)]      # x が2番人気なら、相手は3番人気・次は4番人気
+        for pw, q, od, n in cs:
+            self.assertEqual(len(L.oshi2_picks(pw, q, od, -0.3, 0.15)), n, (pw, q, od))
+        self.assertEqual(len(L.oshi2_picks(A, p2, {**base, 1: 3.9}, -0.3, 0.15, margin=1)), 1)
+        import shutil, subprocess
+        if shutil.which("node"):
+            here = os.path.dirname(os.path.abspath(__file__)); html = open(os.path.join(here, "keiba", "index.html"), encoding="utf-8").read()
+            fn = re.search(r"\nconst OSHI2 = .*?\n(?=//|const FAVP)", html, re.S).group(0) + re.search(r"\nfunction oshi2Picks\(.*?\n}\n", html, re.S).group(0)
+            js = "const cs=" + json.dumps([c[:3] for c in cs]) + ";const N=require(" + json.dumps(os.path.join(here, "pc", "notify.js")) + ");const oshi2Mate2=()=>null;" + fn \
+                + "\nconsole.log(JSON.stringify(cs.map(c=>[oshi2Picks(...c,-0.3,0.15).length,N.oshi2Picks(...c,-0.3,0.15).length])))"
+            got = json.loads(subprocess.run(["node", "-e", js], capture_output=True, text=True, check=True).stdout)
+            self.assertEqual(got, [[c[3]] * 2 for c in cs])
 
     def test_oshi2_mate2(self):
         # 足す相手(2026-12-07〜): x と組んだ「2頭とも3着内の式」の確率がいちばん高い馬(x・相手を除く)。ワイドだけ足す

@@ -51,7 +51,11 @@ t("後押しの買い目: 1番人気の後押しが弱いレースで、2頭と�
   assert.deepStrictEqual(N.oshi2Picks({}, p2, od, -0.3, 0.15), []);                                          // 1番人気の後押しが無い
   assert.deepStrictEqual(N.oshi2Picks({ 1: -0.5 }, { 4: 0.2 }, { 1: 2, 4: 12 }, -0.3, 0.15), []);             // 5頭いない
   assert.deepStrictEqual(N.oshi2Picks({ 1: -0.5 }, p2, Object.assign({}, od, { 1: 2.0 }), -0.3, 0.15), []);   // 1番人気が2.0倍以下は買わない
-  assert.strictEqual(N.oshi2Picks({ 1: -0.5 }, p2, Object.assign({}, od, { 1: 2.1 }), -0.3, 0.15).length, 2);
+  // オッズの線に 5% の余裕(2026-12-30〜): 1番人気 2.1倍以下・後押しの馬 19.0倍より上・1番人気と2番人気の差が 5% 未満は買わない
+  assert.strictEqual(N.oshi2Picks({ 1: -0.5 }, p2, Object.assign({}, od, { 1: 2.1 }), -0.3, 0.15).length, 0);
+  assert.strictEqual(N.oshi2Picks({ 1: -0.5 }, p2, Object.assign({}, od, { 1: 2.11 }), -0.3, 0.15).length, 2);
+  assert.deepStrictEqual([19.0, 19.1].map((o) => N.oshi2Picks({ 1: -0.5 }, p2, Object.assign({}, od, { 4: o }), -0.3, 0.15).length), [2, 1]);
+  assert.strictEqual(N.oshi2Picks({ 1: -0.5 }, p2, Object.assign({}, od, { 1: 3.9 }), -0.3, 0.15).length, 0);
   // 足す相手(2026-12-07): x と組んだ確率がいちばん高い馬(2番人気を除く)。test_keiba の test_oshi2_mate2 と同じ
   const pp = { "1-2": 0.5, "2-3": 0.6, "2-4": 0.4, "2-5": 0.1, "1-4": 0.3, "3-4": 0.35, "4-5": 0.05 };
   assert.deepStrictEqual(N.oshi2Picks({ 1: -0.5 }, p2, od, -0.3, 0.15, pp).map((x) => [x.u, x.mate, x.mate2]), [[2, 3, 1], [4, 2, 3]]);

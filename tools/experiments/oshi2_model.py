@@ -47,7 +47,7 @@ for g, (s0, n) in enumerate(zip(st, sizes)):
     rank = {u: k + 1 for k, u in enumerate(sorted(pm, key=lambda u: -pm[u]))}
     inv = {u: 1 / o for u, o in od.items()}; s = sum(inv.values())
     pay = D["info"][rid]["result"].get("payout") or {}
-    for pk in L.oshi2_picks(pw, p2, od, fcut, xcut):
+    for pk in L.oshi2_picks(pw, p2, od, fcut, xcut, margin=1):
         key = "-".join(str(x) for x in sorted((pk["u"], pk["mate"])))
         x, f, m = pk["u"], pk["fav"], pk["mate"]
         X.append(dict(y=D["year"][g], uma=(pay.get("馬連") or {}).get(key, 0), wide=(pay.get("ワイド") or {}).get(key, 0),

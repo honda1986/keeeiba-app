@@ -20,7 +20,7 @@ WHEN = ("前日の夜21時", "当日の朝9時", "60分前", "30分前", "10分�
 
 
 def picks(hs, od):
-    return {p["u"]: p["mate"] for p in L.oshi2_picks({h["umaban"]: h.get("push") for h in hs}, {h["umaban"]: h.get("push2") for h in hs}, od, W2, X2)}
+    return {p["u"]: p["mate"] for p in L.oshi2_picks({h["umaban"]: h.get("push") for h in hs}, {h["umaban"]: h.get("push2") for h in hs}, od, W2, X2, margin=1)}
 
 
 def when(s):

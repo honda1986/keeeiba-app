@@ -76,7 +76,7 @@ def picks(wv, qv, fcut, xcut, rmask=None):
         s0, n = st[g], sizes[g]
         us = h["u"][s0:s0 + n].astype(int); od = {int(u): float(o) for u, o in zip(us, h["odds"][s0:s0 + n])}
         pw = {int(u): float(v) for u, v in zip(us, wv[s0:s0 + n])}; p2 = {int(u): float(v) for u, v in zip(us, qv[s0:s0 + n])}
-        pk = L.oshi2_picks(pw, p2, od, fcut, xcut)
+        pk = L.oshi2_picks(pw, p2, od, fcut, xcut, margin=1)
         if not pk:
             continue
         rc = D["info"][D["rid"][g]]; pay = rc["result"].get("payout") or {}

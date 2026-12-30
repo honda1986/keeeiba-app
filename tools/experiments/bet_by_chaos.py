@@ -168,7 +168,7 @@ OB = defaultdict(list); lvc = defaultdict(int)
 for g, (s0, n) in enumerate(zip(st, sizes)):
     us = h["u"][s0:s0 + n].astype(int); od = {int(u): float(o) for u, o in zip(us, h["odds"][s0:s0 + n])}
     pw = {int(u): float(v) for u, v in zip(us, w[s0:s0 + n])}; p2 = {int(u): float(v) for u, v in zip(us, q[s0:s0 + n])}
-    pks = KL.oshi2_picks(pw, p2, od, fcut, xcut)
+    pks = KL.oshi2_picks(pw, p2, od, fcut, xcut, margin=1)
     if not pks:
         continue
     pay = D["info"][D["rid"][g]]["result"].get("payout") or {}

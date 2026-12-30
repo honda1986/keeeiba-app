@@ -28,7 +28,7 @@ const CONF = process.env.KEIBA_NOTIFY_CONF || path.join(__dirname, "..", "..", "
 const APP = "https://honda1986.github.io/keeeiba-app/keiba/";
 // 買い目の決め方の数字(keiba_logic.py と同じ。test_keiba.py が見比べる)
 const PRE = { pt: 0.75, alpha: 0.35 };
-const OSHI2 = { x_q: "0.95", fav_q: "0.2", max_odds: 20.0, fav_min_odds: 2.0 };
+const OSHI2 = { x_q: "0.95", fav_q: "0.2", max_odds: 20.0, fav_min_odds: 2.0, margin: 1.05 };
 const FAVP = { x_q: "0.95", w_q: "0.9", max_odds: 50.0 };
 const KINDS = ["oshi", "model", "favp"], KIND_NO = { oshi: "1", model: "2", favp: "3" };
 
@@ -39,16 +39,20 @@ const winOdds = (odds, gone) => {
   for (const k of Object.keys(odds || {})) { const u = +k, v = odds[k]; const x = Array.isArray(v) ? v[0] : v; if (x > 1 && !(gone || []).includes(u)) o[u] = +x; }
   return o;
 };
-// 後押しの買い目: 1番人気の後押し(push)が favCut 以下(1番人気が2.0倍以下は除く)のレースで、push2 が xCut 以上の馬(1番人気でない・20倍以下)× 2番人気
+// 後押しの買い目: 1番人気の後押し(push)が favCut 以下(1番人気が2.1倍以下は除く)のレースで、push2 が xCut 以上の馬(1番人気でない・19倍以下)× 2番人気。
+// 2026-12-30 から、オッズの線に 5% の余裕(margin。keiba_logic.OSHI2 の説明。締切までに替わりそうな、線ぎりぎりの分は知らせない)
 // push・push2 = {馬番: 後押し}、od = {馬番: 単勝オッズ}、pp = 組 -> 2頭とも3着内の式の確率(pairProbs。無ければ足す相手は null)
 // -> [{u, mate(2番人気。u が2番人気なら3番人気), fav, mate2(足す相手。ワイドだけ)}]
 function oshi2Picks(push, push2, od, favCut, xCut, pp) {
   const us = Object.keys(od).map(Number);
   if (us.length < 5 || favCut == null || xCut == null) return [];
   const rank = [...us].sort((a, b) => od[a] - od[b] || a - b), fav = rank[0];
-  if (push[fav] == null || push[fav] > favCut || od[fav] <= OSHI2.fav_min_odds) return [];     // 1番人気が2.0倍以下は買わない
+  if (push[fav] == null || push[fav] > favCut || od[fav] <= OSHI2.fav_min_odds * OSHI2.margin + 1e-9) return [];     // 1番人気が2.1倍以下は買わない
+  // 人気の順が入れ替わりにくいだけ離れているか(5%)。2番人気の後押しも弱ければ、1番人気が替わっても買うレース
+  const apart = (a, b) => od[b] >= od[a] * OSHI2.margin - 1e-9, weak2 = push[rank[1]] != null && push[rank[1]] <= favCut;
   const noOdds = Object.keys(pp || {}).flatMap((k) => k.split("-").map(Number)).filter((v) => !us.includes(v));
-  return us.sort((a, b) => a - b).filter((u) => u !== fav && od[u] <= OSHI2.max_odds && push2[u] != null && push2[u] >= xCut)
+  return us.sort((a, b) => a - b).filter((u) => u !== fav && od[u] * OSHI2.margin <= OSHI2.max_odds + 1e-9 && push2[u] != null && push2[u] >= xCut)
+    .filter((u) => { const [, m, n] = rank.filter((v) => v !== u); return (apart(fav, rank[1]) || (weak2 && u !== rank[1])) && apart(m, n); })
     .map((u) => { const mate = rank.filter((v) => v !== u)[1]; return { u, mate, fav, mate2: oshi2Mate2(pp, u, [mate].concat(noOdds)) }; });
 }
 // 足す相手: u と組んだ確率(pp)がいちばん高い馬(skip を除く。同じなら馬番の小さい方)。keiba_logic.oshi2_mate2 と同じ

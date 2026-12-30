@@ -123,7 +123,7 @@ diff = [0, 0, 0, 0.0, 0.0, 0]      # 相手が違う点数・今の式だけ当�
 for g, (s0, n) in enumerate(zip(st0, sizes)):
     us = h["u"][s0:s0 + n].astype(int); od = {int(u): float(o) for u, o in zip(us, h["odds"][s0:s0 + n])}
     pw = {int(u): float(v) for u, v in zip(us, w0[s0:s0 + n])}; p2 = {int(u): float(v) for u, v in zip(us, q0[s0:s0 + n])}
-    if not L.oshi2_picks(pw, p2, od, fcut, xcut):
+    if not L.oshi2_picks(pw, p2, od, fcut, xcut, margin=1):
         continue
     pay = (D["info"][D["rid"][g]]["result"].get("payout") or {}).get("ワイド") or {}
     got = {}
@@ -132,7 +132,7 @@ for g, (s0, n) in enumerate(zip(st0, sizes)):
         for j in range(pst[g], pst[g] + D["psz"][g]):
             a, b = int(h["u"][p["ia"][j]]), int(h["u"][p["ib"][j]])
             rp["{}-{}".format(min(a, b), max(a, b))] = float(pp[j])
-        got[lab] = {pk["u"]: pk["mate2"] for pk in L.oshi2_picks(pw, p2, od, fcut, xcut, rp)}
+        got[lab] = {pk["u"]: pk["mate2"] for pk in L.oshi2_picks(pw, p2, od, fcut, xcut, rp, margin=1)}
         for u, m2 in got[lab].items():
             if m2 is None:
                 continue

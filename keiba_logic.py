@@ -285,8 +285,11 @@ OSHI = {"q": "0.95", "max_odds": 20.0}
 # 足す相手(2026-12-07〜): x と組んだ「2頭とも3着内の式」の確率(keiba_push.pair_probs)がいちばん高い馬(x・相手を除く。87% が1番人気)の
 #  ワイドを1点足す(x 1頭につき3点)。足した1点はほぼトントン(ワイド 100〜105%)だが、当たる x が 13% → 24%、続けて外れる数が 44 → 18頭、
 #  もうけは同じ(前の年までだけで作った式で 2023〜2026年 +41,030円 → +46,960円)。馬連は足さない(94.8%)。tools/experiments/oshi2_mate.py
-OSHI2 = {"x_q": "0.95", "fav_q": "0.2", "max_odds": 20.0, "fav_min_odds": 2.0}
-# 成績を1番人気のオッズで分けて見る境目(2026-12-30〜。買い方は変えていない。1番人気が 2.0〜2.5倍 と 2.5倍より上。tools/experiments/oshi2_margin.py)
+# 余裕(2026-12-30〜。margin = 1.05 倍。利用者の希望): 締切までにオッズが動いて買い目が替わりそうな、線ぎりぎりの分は買わない。x は 20/1.05 = 19.0倍以下、
+#  1番人気は 2.0×1.05 = 2.1倍より上、1番人気と2番人気(2番人気の後押しも弱く、x でもなければ問わない)・相手と次の人気 のオッズがどちらも 1.05倍以上離れている。
+#  発走前のずれを5年に当てはめると、頭数は 26% 減って 馬連・ワイドの2点で 107.8% → 111.4%(もうけは同じくらい)。tools/experiments/oshi2_yoyu.py
+OSHI2 = {"x_q": "0.95", "fav_q": "0.2", "max_odds": 20.0, "fav_min_odds": 2.0, "margin": 1.05}
+# 成績を1番人気のオッズで分けて見る境目(2026-12-30〜。1番人気が 2.1〜2.5倍 と 2.5倍より上。tools/experiments/oshi2_margin.py)
 OSHI2_SPLIT = 2.5
 
 
@@ -308,12 +311,14 @@ def oshi2_mate2(pp, u, skip):
     return best[1] if best else None
 
 
-def oshi2_picks(push, push2, odds, fav_cut, x_cut, pp=None):
+def oshi2_picks(push, push2, odds, fav_cut, x_cut, pp=None, margin=None):
     """後押しの買い目。push = 馬番 -> 後押し(1着の式)、push2 = 馬番 -> 後押し(2頭とも3着内の式)、odds = 馬番 -> 単勝オッズ、
     fav_cut = 1番人気の後押しが弱い境目(これ以下)、x_cut = 後押しが強い境目(これ以上)、
     pp = 組 -> 2頭とも3着内の式の確率(keiba_push.pair_probs。足す相手を決める。無ければ足さない)。
     -> [{"u": 馬番, "mate": 相手(2番人気。u が2番人気なら3番人気), "fav": 1番人気, "mate2": 足す相手(ワイドだけ。無ければ None)}](馬番の順)。
-    1番人気が弱くない・1番人気が fav_min_odds 倍以下・馬が5頭いない・境目が無いなら []"""
+    1番人気が弱くない・1番人気が fav_min_odds 倍以下・馬が5頭いない・境目が無いなら []。
+    margin = オッズの線に持たせる余裕(無ければ OSHI2["margin"]。1 なら 2026-12-30 までの、余裕の無い決め方)"""
+    mg = OSHI2["margin"] if margin is None else margin
     od = {int(u): float(o) for u, o in (odds or {}).items() if o and float(o) > 1.0}
     if len(od) < 5 or fav_cut is None or x_cut is None:
         return []
@@ -321,14 +326,18 @@ def oshi2_picks(push, push2, odds, fav_cut, x_cut, pp=None):
     pw = {int(u): v for u, v in (push or {}).items() if v is not None}
     p2 = {int(u): v for u, v in (push2 or {}).items() if v is not None}
     fav = rank[0]
-    if fav not in pw or pw[fav] > fav_cut or od[fav] <= OSHI2["fav_min_odds"]:
+    if fav not in pw or pw[fav] > fav_cut or od[fav] <= OSHI2["fav_min_odds"] * mg + 1e-9:
         return []
+    apart = lambda a, b: od[b] >= od[a] * mg - 1e-9                 # 人気の順が入れ替わりにくいだけ離れているか
+    weak2 = pw.get(rank[1]) is not None and pw[rank[1]] <= fav_cut   # 2番人気の後押しも弱ければ、1番人気が替わっても買うレース
     pp_us = {int(t) for k in (pp or {}) for t in k.split("-")}      # 組に出てくる馬(オッズの無い馬 = 取消は足す相手にしない)
     out = []
     for u in sorted(od):
-        if u == fav or od[u] > OSHI2["max_odds"] or u not in p2 or p2[u] < x_cut:
+        if u == fav or od[u] * mg > OSHI2["max_odds"] + 1e-9 or u not in p2 or p2[u] < x_cut:
             continue
-        mate = [v for v in rank if v != u][1]
+        mate, nxt = [v for v in rank if v != u][1:3]
+        if not (apart(fav, rank[1]) or (weak2 and u != rank[1])) or not apart(mate, nxt):
+            continue
         out.append({"u": u, "mate": mate, "fav": fav, "mate2": oshi2_mate2(pp, u, {mate} | (set(pp_us) - set(od)))})
     return out
 

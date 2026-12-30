@@ -118,7 +118,7 @@ if os.environ.get("KEIBA_CACHE"):
         pw = {int(u): float(v) for u, v in zip(us, w[s0:s0 + n])}; p2 = {int(u): float(v) for u, v in zip(us, q[s0:s0 + n])}
         pay = rc["result"].get("payout") or {}
         waku = {hh["umaban"]: hh.get("waku") for hh in rc["horses"]}
-        for pk in L.oshi2_picks(pw, p2, od, fcut, xcut):
+        for pk in L.oshi2_picks(pw, p2, od, fcut, xcut, margin=1):
             x, m = pk["u"], pk["mate"]
             um = (pay.get("馬連") or {}).get(key2(x, m), 0)
             yr = D["year"][g]

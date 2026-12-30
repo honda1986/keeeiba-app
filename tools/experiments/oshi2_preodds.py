@@ -46,7 +46,7 @@ def pick(od):
         a,n=st[g],B['sizes'][g]; us=B['u'][a:a+n]; o=od[a:a+n]
         i=int(np.lexsort((us,o))[0])
         if B['w'][a+i]>FC or o[i]<=2: continue
-        for p in L.oshi2_picks(dict(zip(us.tolist(),B['w'][a:a+n])),dict(zip(us.tolist(),B['q'][a:a+n])),dict(zip(us.tolist(),o)),FC,XC):
+        for p in L.oshi2_picks(dict(zip(us.tolist(),B['w'][a:a+n])),dict(zip(us.tolist(),B['q'][a:a+n])),dict(zip(us.tolist(),o)),FC,XC, margin=1):
             k='-'.join(map(str,sorted((p['u'],p['mate'])))); pay=B['pay'][g]; out[g,p['u']]=(p['mate'],(pay.get('馬連') or {}).get(k,0),(pay.get('ワイド') or {}).get(k,0))
     return out
 def run(a):

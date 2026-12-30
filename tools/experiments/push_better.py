@@ -198,10 +198,10 @@ def bets(w, q, pp):
     st, ps = np.concatenate([[0], np.cumsum(sizes)[:-1]]), np.concatenate([[0], np.cumsum(D["psz"])[:-1]])
     for g, (a, n) in enumerate(zip(st, sizes)):
         us = [int(v) for v in u[a:a + n]]; od = dict(zip(us, map(float, h["odds"][a:a + n]))); pw = dict(zip(us, w[a:a + n])); p2 = dict(zip(us, q[a:a + n]))
-        if not L.oshi2_picks(pw, p2, od, fc, xc):
+        if not L.oshi2_picks(pw, p2, od, fc, xc, margin=1):
             continue
         rp = {"{}-{}".format(*sorted((int(u[P["ia"][j]]), int(u[P["ib"][j]])))): float(pp[j]) for j in range(ps[g], ps[g] + D["psz"][g])}; pay = D["info"][D["rid"][g]]["result"].get("payout") or {}
-        for k in L.oshi2_picks(pw, p2, od, fc, xc, rp):
+        for k in L.oshi2_picks(pw, p2, od, fc, xc, rp, margin=1):
             for t, b in (("馬連", k["mate"]), ("ワイド", k["mate"]), ("足したワイド", k["mate2"])):
                 if b:
                     out.append((ry[g], g, k["u"], t, (pay.get(t[-3:]) or {}).get("{}-{}".format(*sorted((k["u"], b))), 0)))
