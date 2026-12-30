@@ -18,8 +18,8 @@ def prep():
     import train_model as T, train_push as TP
     races = T.load_races(); rows = pickle.load(open(T.CACHE, "rb"))[1]; D = TP.build(rows, races, log=lambda *a: None)
     w, q, _, _ = TP.loyo(D, log=lambda *a: None); h = D["H"]
-    pickle.dump({"sizes": np.array(D["sizes"]), "u": h["u"].astype(int), "odds": h["odds"], "w": w, "q": q,
-                 "pay": [D["info"][r]["result"].get("payout") or {} for r in D["rid"]]}, open(FN, "wb"))
+    pickle.dump({"sizes": np.array(D["sizes"]), "u": h["u"].astype(int), "odds": h["odds"], "w": w, "q": q, "rid": D["rid"], "date": D["date"],
+                 "order": [D["info"][r]["result"]["order"] for r in D["rid"]], "pay": [D["info"][r]["result"].get("payout") or {} for r in D["rid"]]}, open(FN, "wb"))
 
 
 if not os.path.exists(FN):
