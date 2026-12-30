@@ -1336,6 +1336,7 @@ def oshi2_history(pre=False):
     馬連とワイド。2026-12-07 から、足す相手〈x と組んだ2頭とも3着内の式の確率がいちばん高い馬〉のワイドも)の日ごとの成績
     [日付, 頭数, 馬連の的中, 馬連の払戻, ワイドの的中, ワイドの払戻, 足したワイドの点数, 的中, 払戻,
     後押しの馬〈x〉の単勝の的中, 払戻](点数は 頭数×2 + 足したワイドの点数。単勝は買い目ではなく「単勝で買っていたら」の目安で、点数 = 頭数)。
+    うしろの10個は、そのうち1番人気が L.OSHI2_SPLIT(2.5倍)以下だった分を同じ並びで(2026-12-30〜)。
     PUSH_FROM より前の日は push_model.json の days2(その年を除いて作った式で再現)、PUSH_FROM からは予想に入っている push・push2 で数える。
     人気と20倍以下は確定オッズ(pre なら発走前に最後に取ったオッズ。PUSH_FROM からの日だけ)で決める。
     足す相手の組の確率(keiba_push.pair_probs)も同じ: 確定オッズ(単勝・3連複の組の強さ trio_pair_final・ワイド wide_final)、
@@ -1351,7 +1352,7 @@ def oshi2_history(pre=False):
         if os.path.basename(f)[:8] < PUSH_FROM:
             continue
         day = load(f, None)
-        row = [(day or {}).get("date")] + [0] * 10
+        row = [(day or {}).get("date")] + [0] * 20
         for rid, rc in ((day or {}).get("races") or {}).items():
             res = rc.get("result") or {}
             if center_of(rid) != "jra" or not target(rid) or len(res.get("order") or []) < 3:
@@ -1369,12 +1370,9 @@ def oshi2_history(pre=False):
                     continue
                 key = "-".join(str(x) for x in sorted((pk["u"], pk["mate"])))
                 vu, vw = (pay.get("馬連") or {}).get(key, 0), (pay.get("ワイド") or {}).get(key, 0)
-                row[1] += 1; row[2] += vu > 0; row[3] += vu; row[4] += vw > 0; row[5] += vw
                 vt = (pay.get("単勝") or {}).get(str(pk["u"]), 0)
-                row[9] += vt > 0; row[10] += vt
-                if pk["mate2"] is not None:
-                    v2 = (pay.get("ワイド") or {}).get("-".join(str(x) for x in sorted((pk["u"], pk["mate2"]))), 0)
-                    row[6] += 1; row[7] += v2 > 0; row[8] += v2
+                v2 = (pay.get("ワイド") or {}).get("-".join(str(x) for x in sorted((pk["u"], pk["mate2"]))), 0) if pk["mate2"] is not None else None
+                L.oshi2_row(row, vu, vw, v2, vt, min(float(o) for o in od.values() if o and float(o) > 1.0))
         if row[1]:
             out.append(row)
     return out

@@ -609,10 +609,32 @@ class Parse(unittest.TestCase):
         # 確定オッズ: 人気は 1・2・3・6・4・5。1番人気 1 の後押しが弱い。後押しの馬 2(相手は3番人気 3)・4(相手は2番人気 2)。5 は20倍超え
         # → 2-3(外れ)・2-4(馬連 900・ワイド 300)。足す相手は 2 と組んだ確率が高い 1(1-2 外れ)・4 と組んだ確率が高い 3(3-4 ワイド 500)。
         #   6 は後押しが無いので組の確率が無い
-        self.assertEqual(out, [["20261107", 3, 0, 0, 1, 400], ["20261115", 2, 1, 900, 1, 300, 2, 1, 500, 1, 400]])
+        # うしろの10個(2026-12-30〜)は、1番人気が 2.5倍(L.OSHI2_SPLIT)以下だった分。このレースは 2.5倍ちょうどなので、前の10個と同じ
+        v = [2, 1, 900, 1, 300, 2, 1, 500, 1, 400]
+        self.assertEqual(out, [["20261107", 3, 0, 0, 1, 400], ["20261115"] + v + v])
         # 発走前のオッズ: 2番人気は 3 → 後押しの馬 2(相手 3)・4(相手 3)→ 2-3(外れ)・3-4(ワイド 500)。
         #   足す相手は 2 には 1(外れ)、4 には 2(2-4 ワイド 300)
-        self.assertEqual(pre, [["20261115", 2, 0, 0, 1, 500, 2, 1, 300, 1, 400]])
+        v = [2, 0, 0, 1, 500, 2, 1, 300, 1, 400]
+        self.assertEqual(pre, [["20261115"] + v + v])
+
+    def test_oshi2_row(self):
+        # 1頭分を日ごとの成績に足す。1番人気が 2.5倍以下ならうしろの10個にも。足す相手がいなければ 足したワイドの点数は 0
+        row = ["20261115"] + [0] * 20
+        L.oshi2_row(row, 900, 0, None, 0, 2.6)
+        self.assertEqual(row[1:], [1, 1, 900, 0, 0, 0, 0, 0, 0, 0] + [0] * 10)
+        L.oshi2_row(row, 0, 300, 500, 400, 2.5)
+        self.assertEqual(row[1:], [2, 1, 900, 1, 300, 1, 1, 500, 1, 400, 1, 0, 0, 1, 300, 1, 1, 500, 1, 400])
+
+    def test_push_days2_split(self):
+        # push_model.json の日ごとの成績: 2.5倍以下の分は全体をこえない・頭数の合計は成績と同じくらい。発走前の見込みの分け方の頭数も合う
+        m = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "keiba", "push_model.json"), encoding="utf-8"))
+        for r in m["days2"]:
+            self.assertEqual(len(r), 21)
+            self.assertTrue(all(0 <= b <= a for a, b in zip(r[1:11], r[11:])), r)
+        pre = m["stats"]["oshi2"].get("pre")
+        if pre:
+            self.assertLessEqual(abs(pre["lo"][0] + pre["hi"][0] - pre["n"]), 1)
+            self.assertEqual(len(pre["yr"]), len(m["stats"]["years"]))
     def test_favp_pick(self):
         # 1番人気に押があるときの1番人気の単勝(2026-12-21〜。候補): 押 = 2頭とも3着内の式が上5%(濃い 2)か、1着の式が上1割(薄い 1)
         od = {1: 3.0, 2: 2.5, 3: 6.0, 4: 12.0, 5: 25.0}

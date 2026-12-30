@@ -252,9 +252,8 @@ def stats(D, w, q, log=print):
             vu, vw = (pay.get("馬連") or {}).get(key, 0), (pay.get("ワイド") or {}).get(key, 0)
             v2 = (pay.get("ワイド") or {}).get("-".join(str(x) for x in sorted((pk["u"], pk["mate2"]))), 0) if pk["mate2"] else 0
             vt = (pay.get("単勝") or {}).get(str(pk["u"]), 0)
-            d = days2.setdefault(D["date"][g], [D["date"][g], 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
-            d[1] += 1; d[2] += int(vu > 0); d[3] += int(vu); d[4] += int(vw > 0); d[5] += int(vw)
-            d[6] += int(pk["mate2"] is not None); d[7] += int(v2 > 0); d[8] += int(v2); d[9] += int(vt > 0); d[10] += int(vt)
+            d = days2.setdefault(D["date"][g], [D["date"][g]] + [0] * 20)       # うしろの10個は、1番人気が L.OSHI2_SPLIT 倍以下だった分
+            L.oshi2_row(d, vu, vw, v2 if pk["mate2"] is not None else None, vt, min(od.values()))
             t = oy2[D["year"][g]]; t[0] += 1; t[1] += vu > 0; t[2] += vu; t[3] += vw > 0; t[4] += vw
             t[5] += pk["mate2"] is not None; t[6] += v2 > 0; t[7] += v2; t[8] += (vu + vw + v2) > 0; t[9] += vt > 0; t[10] += vt
             if D["date"][g] < T.K.PUSH_FROM:
@@ -274,6 +273,7 @@ def stats(D, w, q, log=print):
     out["oshi2"]["all3"] = {"pts": int(pt3), "roi": round(sum(t[2] + t[4] + t[7] for t in oy2.values()) / max(pt3, 1), 1),
                             "x_hit": round(sum(t[8] for t in oy2.values()) / max(tn, 1), 4)}
     out["_days2"] = [days2[k] for k in sorted(days2)]
+    out["oshi2"]["pre"] = oshi2_pre_sim(D, w, q, fcut, xcut, ys)
     out["_past"]["x2"] = past2
     # 1番人気に押があるときの1番人気の単勝(2026-12-21〜。候補。L.favp_pick)。日ごとの成績 [日付, 点数, 的中, 払戻] と5年の成績
     out["favp"], out["_days_fav"] = favp_stats(D, w, q, cuts, ys)
@@ -377,6 +377,64 @@ def save_chaos(model):
     allm["chaos_push"] = model
     json.dump(allm, open(path, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     print("保存:", path, "(chaos_push)")
+
+
+def odds_gaps(info):
+    """発走前に最後に取ったオッズと確定オッズのずれ log(発走前/確定) を、確定オッズの段ごとに。JRA公式から、発走15分前より後に取ったレースだけ。
+    -> (段ごとの配列, レース数)"""
+    X, F, nr = [], [], 0
+    for rid, rc in info.items():
+        fo = {int(k): float(v) for k, v in ((rc.get("result") or {}).get("odds") or {}).items() if v and float(v) > 1}
+        at, st = rc.get("odds_at") or "", rc.get("start") or ""
+        if rc.get("odds_by") != "JRA" or len(fo) < 5 or len(st) != 5 or not 0 <= int(st[:2]) * 60 + int(st[3:]) - int(at[11:13]) * 60 - int(at[14:16]) <= 15:
+            continue
+        nr += 1
+        for h in rc.get("horses") or []:
+            if h.get("odds") and h["odds"] > 1 and h["umaban"] in fo and not h.get("scratched"):
+                X.append(np.log(h["odds"] / fo[h["umaban"]])); F.append(np.log(fo[h["umaban"]]))
+    X = np.array(X); k = np.digitize(F, GAP_BIN)
+    return [X[k == j] if (k == j).sum() >= 15 else X[np.abs(k - j) <= 2] for j in range(len(GAP_BIN) + 1)] if nr else [], nr
+
+
+GAP_BIN = np.log([1.5, 2, 2.5, 3, 4, 5, 7, 10, 14, 20, 30, 50, 80, 150])
+
+
+def oshi2_pre_sim(D, w, q, fcut, xcut, ys, runs=60):
+    """後押しの買い目を、発走前のオッズで選んでいたら5年でいくらになったかの見込み(2026-12-30〜)。昔のレースには発走前のオッズが無いので、
+    これまでの本物のずれ(odds_gaps)を確定オッズの近い馬に当てはめて選び直す。払戻は確定。runs 回の平均。
+    前提: 確定オッズが同じなら、発走前に高かったか低かったかは着順と関係ない。足す相手を決める組の確率は確定オッズのまま(少し甘い)。
+    -> {"races": ずれを数えたレース数, "n": 頭数, "uma"・"wide"・"wide2"・"all3": 回収率, "yr": 年ごとの3点, "lo"・"hi": 1番人気が 2.5倍以下・より上の [頭数, 3点の回収率]}"""
+    T_, nr = odds_gaps(D["info"])
+    if nr < 20 or min(len(t) for t in T_) < 15:
+        return None
+    h, p, sizes = D["H"], D["P"], D["sizes"]; st = np.concatenate([[0], np.cumsum(sizes)[:-1]]); pst = np.concatenate([[0], np.cumsum(D["psz"])[:-1]])
+    u, odds, rg = h["u"].astype(int), h["odds"], np.random.default_rng(1); k = np.digitize(np.log(odds), GAP_BIN); PP = {}; R = np.zeros((runs, len(ys), 2, 5))
+    todo = [g for g, (a, n) in enumerate(zip(st, sizes)) if (q[a:a + n] >= xcut).any() and (w[a:a + n] <= fcut).any()]
+
+    def race_pp(g):
+        if g not in PP:
+            PP[g] = {"{}-{}".format(*sorted((int(u[p["ia"][j]]), int(u[p["ib"][j]])))): float(D["pp_loyo"][j]) for j in range(pst[g], pst[g] + D["psz"][g])} if "pp_loyo" in D else None
+        return PP[g]
+    for r in range(runs):
+        d = np.zeros(len(k))
+        for j, t in enumerate(T_):
+            m = k == j; d[m] = t[rg.integers(0, len(t), m.sum())]
+        o = np.maximum(np.round(odds * np.exp(d), 1), 1.1)
+        for g in todo:
+            s = slice(st[g], st[g] + sizes[g]); i = int(np.lexsort((u[s], o[s]))[0]); fo = float(o[s][i])
+            if w[s][i] > fcut or fo <= L.OSHI2["fav_min_odds"]:
+                continue
+            us = u[s].tolist(); od = dict(zip(us, o[s].tolist())); a = (dict(zip(us, w[s].tolist())), dict(zip(us, q[s].tolist())), od, fcut, xcut)
+            if not L.oshi2_picks(*a):
+                continue
+            pay = D["info"][D["rid"][g]]["result"].get("payout") or {}; val = lambda t, x, y: (pay.get(t) or {}).get("{}-{}".format(*sorted((x, y))), 0)
+            for pk in L.oshi2_picks(*a, race_pp(g)):
+                x, m2 = pk["u"], pk["mate2"]
+                R[r, ys.index(D["year"][g]), int(fo > L.OSHI2_SPLIT)] += (1, val("馬連", x, pk["mate"]), val("ワイド", x, pk["mate"]), m2 is not None, val("ワイド", x, m2) if m2 else 0)
+    roi = lambda A: float(np.mean((A[:, 1] + A[:, 2] + A[:, 4]) / np.maximum(2 * A[:, 0] + A[:, 3], 1))); al = R.sum(axis=(1, 2)); rd = lambda v: round(float(v), 1)
+    return {"races": nr, "n": int(round(al[:, 0].mean())), "uma": rd(np.mean(al[:, 1] / al[:, 0])), "wide": rd(np.mean(al[:, 2] / al[:, 0])), "wide2": rd(np.mean(al[:, 4] / np.maximum(al[:, 3], 1))),
+            "all3": rd(roi(al)), "yr": [rd(roi(R[:, i].sum(axis=1))) for i in range(len(ys))],
+            **{nm: [int(round(R[:, :, i, 0].sum(axis=1).mean())), rd(roi(R[:, :, i].sum(axis=1)))] for i, nm in enumerate(("lo", "hi"))}}
 
 
 def has_push(rc):

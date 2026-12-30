@@ -286,6 +286,8 @@ OSHI = {"q": "0.95", "max_odds": 20.0}
 #  ワイドを1点足す(x 1頭につき3点)。足した1点はほぼトントン(ワイド 100〜105%)だが、当たる x が 13% → 24%、続けて外れる数が 44 → 18頭、
 #  もうけは同じ(前の年までだけで作った式で 2023〜2026年 +41,030円 → +46,960円)。馬連は足さない(94.8%)。tools/experiments/oshi2_mate.py
 OSHI2 = {"x_q": "0.95", "fav_q": "0.2", "max_odds": 20.0, "fav_min_odds": 2.0}
+# 成績を1番人気のオッズで分けて見る境目(2026-12-30〜。買い方は変えていない。1番人気が 2.0〜2.5倍 と 2.5倍より上。tools/experiments/oshi2_margin.py)
+OSHI2_SPLIT = 2.5
 
 
 def oshi2_mate2(pp, u, skip):
@@ -329,6 +331,15 @@ def oshi2_picks(push, push2, odds, fav_cut, x_cut, pp=None):
         mate = [v for v in rank if v != u][1]
         out.append({"u": u, "mate": mate, "fav": fav, "mate2": oshi2_mate2(pp, u, {mate} | (set(pp_us) - set(od)))})
     return out
+
+
+def oshi2_row(row, uma, wide, wide2, tan, fav_odds):
+    """後押しの買い目1頭分を、日ごとの成績 row = [日付, 頭数, 馬連の的中, 払戻, ワイドの的中, 払戻, 足したワイドの点数, 的中, 払戻, 単勝の的中, 払戻,
+    + 1番人気が OSHI2_SPLIT 倍以下だった分を同じ並びで10個] に足す。wide2 = 足したワイドの払戻(足す相手がいなければ None)、fav_odds = 1番人気のオッズ"""
+    v = [1, int(uma > 0), int(uma), int(wide > 0), int(wide), int(wide2 is not None), int((wide2 or 0) > 0), int(wide2 or 0), int(tan > 0), int(tan)]
+    for k in (1, 11) if fav_odds <= OSHI2_SPLIT else (1,):
+        for i, x in enumerate(v):
+            row[k + i] += x
 
 
 def oshi_picks(push, odds, cut):
