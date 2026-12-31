@@ -6,6 +6,7 @@
   python tools/experiments/top8.py join DIR MAT [種,種]       # レースごとの表にする(DIR/top8.npz)
   python tools/experiments/top8.py run DIR 形,形              # 1着・2着・3着の式に足して、半年ごとに、それより前だけで作って当てる
   python tools/experiments/top8.py eval DIR 形,形             # 当たり方と回収率(scenario.evaluate と、1頭ごとの3着内率)
+  python tools/experiments/top8.py stack DIR MAT             # オッズを使わない3着内率(アプリの◎のもと)を、8つの率で補正する。3着以内だけ種1〜4が要る
   python tools/experiments/top8.py rate DIR                  # k着以内率そのものの当たり方
 形: base = 今の「3連複の期待値」の式 / 木のモデル: g3 = 3着以内だけ・g123 = 1〜3着以内・g8 = 1〜8着以内 / 後押しの式: l123・l8 / 両方: a123・a8
 決まり(先に決めた): 2024/1〜2025/6 の3連複の対数尤度で形を1つ選び、2025/7〜 で今よりはっきり良く(開催日ごとに引き直した95%の幅が0をまたがない)、回収率も下がらなければ採用。
@@ -110,6 +111,35 @@ def marg(S, forms):
             A = np.array(L[f])[k]; s = np.bincount(ix, A[:, 0] - B[:, 0], len(u)); q = np.quantile(s[bi].sum(1) / c[bi].sum(1), (.025, .975)); print("  {:<5} 損失 {:.5f} 今との差 {:+.5f}({:+.5f}〜{:+.5f}) いちばん高い馬の3着内 {:.1%}".format(f, A[:, 0].sum() / A[:, 3].sum(), s.sum() / c.sum(), *q, A[:, 1].mean()))
 
 
+def stack(S, mat):
+    """オッズを使わない3着内率(アプリの◎のもと)を、k着以内率8つで補正すると良くなるか。補正の重みは、半年ごとに、それより前だけで合わせる(3着内かどうかのロジスティック回帰 → レースの合計を3に)。
+    s4 = 3着以内を種4本で平均(今のアプリと同じ作り方。比べる相手)/ s1 = 種1本 / c123・c8 = 種1本ずつの k着以内率を合わせる / s4+8 = s4 に残りの7つを足す"""
+    import train_model as TM
+    r = np.load(S + "/rk.npz"); d, pos, n, rid = r["date"], r["pos"], r["n"], r["rid"]; yr = np.array([x[:4] for x in d]); lg = lambda p: np.log(np.clip(p, 1e-4, 1 - 1e-4) / (1 - np.clip(p, 1e-4, 1 - 1e-4))); Y = (pos <= 3).astype(float)
+    def get(k, s):
+        o = np.zeros(len(yr))
+        for y in np.unique(yr):
+            o[yr == y] = np.load("{}/gb_{}_{}_{}.npy".format(S, k, y, s))
+        return o
+    P = {k: get(k, 1) for k in KS}; s4 = np.mean([get(3, s) for s in (1, 2, 3, 4)], axis=0); u, gi = np.unique(rid, return_inverse=True); c = np.bincount(gi); cen = lambda x: x - (np.bincount(gi, x) / c)[gi]
+    Xs = {"s4": [s4], "s1": [P[3]], "c123": [P[k] for k in (1, 2, 3)], "c8": [P[k] for k in KS], "s4+12": [s4, P[1], P[2]], "s4+8": [s4] + [P[k] for k in KS if k != 3]}; sz = (n - 14) / 4; Q = {}
+    for f, xs in Xs.items():
+        X = np.column_stack([np.ones(len(d)), sz] + [cen(lg(x)) for x in xs]); q = np.zeros(len(d))
+        for a, b in zip(SC.HALF, SC.HALF[1:]):
+            tr, te = (d < a) & (n > 4), (d >= a) & (d < b); w = np.zeros(X.shape[1])
+            for _ in range(15):
+                p = 1 / (1 + np.exp(-X[tr] @ w)); w += np.linalg.solve((X[tr] * (p * (1 - p))[:, None]).T @ X[tr] + np.eye(len(w)), X[tr].T @ (Y[tr] - p) - w)
+            q[te] = 1 / (1 + np.exp(-X[te] @ w))
+        t = np.bincount(gi, q); q = np.where(t[gi] > 0, np.minimum(.99, q * np.minimum(3, c[gi]) / np.maximum(t[gi], 1e-9)), 0); Q[f] = np.clip(q, 1e-4, .9999)
+        print(f, "最後の半年の重み", w[2:].round(2))
+    rng = np.random.default_rng(0); L = {f: -(Y * np.log(q) + (1 - Y) * np.log(1 - q)) for f, q in Q.items()}
+    for nm, a, b in (("選ぶ期間", "20240101", "20250701"), ("答え合わせ", "20250701", "20270101")):
+        k = np.flatnonzero((d >= a) & (d < b) & (n >= 3)); ud, ix = np.unique(d[k], return_inverse=True); bi = rng.integers(0, len(ud), (2000, len(ud))); m = np.bincount(ix); g = gi[k]; print("■ {} {}レース オッズを使わない3着内率".format(nm, len(np.unique(g))))
+        for f in Q:
+            s = np.bincount(ix, L[f][k] - L["s4"][k], len(ud)); q = np.quantile(s[bi].sum(1) / m[bi].sum(1), (.025, .975)); o = k[np.lexsort((-Q[f][k], g))]; top = o[np.r_[True, gi[o][1:] != gi[o][:-1]]]
+            print("  {:<5} 損失 {:.5f} 今との差 {:+.5f}({:+.5f}〜{:+.5f}) AUC {:.4f} ◎の勝率 {:.1%} 3着内 {:.1%}".format(f, L[f][k].mean(), s.sum() / m.sum(), *q, TM.auc(Y[k].astype(int), Q[f][k]), (pos[top] == 1).mean(), Y[top].mean()))
+
+
 def rate(S):
     """k着以内率そのものの当たり方(木のモデル。オッズなし)"""
     import train_model as TM
@@ -130,6 +160,8 @@ if __name__ == "__main__":
         join(a[1], a[2], ints(a[3]) if len(a) > 3 else [1])
     elif a[0] == "run":
         run(a[1], a[2].split(","))
+    elif a[0] == "stack":
+        stack(a[1], a[2])
     elif a[0] == "rate":
         rate(a[1])
     else:
