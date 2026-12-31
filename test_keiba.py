@@ -1104,6 +1104,60 @@ class ModelFiles(unittest.TestCase):
         fs = KM.model_files({"models": ["keiba_model.txt", "keiba_model_s2.txt"]})
         self.assertEqual([os.path.basename(f) for f in fs], ["keiba_model.txt", "keiba_model_s2.txt"])
         self.assertEqual(os.path.dirname(fs[1]), KM.HERE)
+        fs = KM.model_files({"models": ["keiba_model.txt"], "topk": {"models": ["keiba_model_k1.txt", "keiba_model_k2.txt"]}})
+        self.assertEqual([os.path.basename(f) for f in fs], ["keiba_model.txt", "keiba_model_k1.txt", "keiba_model_k2.txt"])
+
+    def test_topk_probs(self):
+        """1〜8着以内の確率で補正した3着内率: レースの合計が3・強い順は変わらない・どの率が高くても上がる・頭数が3以下なら全部 0.99"""
+        import keiba_model as KM
+        self.assertEqual(len(KM.TOPK_W), len(KM.TOPK) + 1)
+        p = [.6, .45, .4, .3, .25, .2, .15, .1, .3, .25]
+        a = KM.topk_probs([p] * 8)
+        self.assertAlmostEqual(sum(a), 3, places=6)
+        self.assertEqual(sorted(range(10), key=lambda i: -a[i]), sorted(range(10), key=lambda i: -p[i]))
+        for j in range(8):                  # 5頭目の k着以内率だけを上げると、その馬の3着内率が上がり、ほかの馬は下がる
+            q = [list(p) for _ in range(8)]
+            q[j][4] = .5
+            b = KM.topk_probs(q)
+            self.assertGreater(b[4], a[4])
+            self.assertLess(b[0], a[0])
+            self.assertAlmostEqual(sum(b), 3, places=6)
+        self.assertEqual(KM.topk_probs([[.9, .8, .7]] * 8), [.99] * 3)
+
+    def test_topk_live(self):
+        """当日の予想(probs)と過去の日の作り直し(train_model.wf_month)が同じ式を使う。topk が無いモデル(高知)は今までどおりの平均"""
+        import keiba_model as KM
+        try:
+            import numpy  # noqa: F401
+        except ImportError:
+            self.skipTest("numpy が無い")
+        sys.path.insert(0, os.path.join(KM.HERE, "tools"))
+        import train_model as T
+
+        class B:
+            def __init__(self, p):
+                self.p = p
+
+            def predict(self, X):
+                return self.p[:len(X)]
+        ps = [[.5, .4, .3, .35, .2, .6], [.6, .3, .3, .35, .3, .5]] + [[.1 * k + .02 * i for i in range(6)] for k in range(1, 8)]
+        meta = {"features": ["a"], "l3f_norm": {}, "topk": {"k": list(KM.TOPK), "models": ["x"] * 7, "w": list(KM.TOPK_W)}}
+        saved, rr = dict(KM._MODEL), KM.race_rows
+        KM.race_rows = lambda *a, **k: [(u, {"a": 1}) for u in range(1, 7)]
+        try:
+            KM._MODEL.update({"booster": [B(p) for p in ps], "meta": meta, "tried": True})
+            got = KM.probs({}, None, {})
+            m = [(x + y) / 2 for x, y in zip(ps[0], ps[1])]
+            self.assertAlmostEqual(sum(got.values()), 3, places=6)
+            wf = T.wf_month([{"rid": "r", "u": u} for u in range(1, 7)], m, ps[2:])["r"]
+            self.assertEqual({int(u): v for u, v in wf.items()}, {u: round(v, 4) for u, v in got.items()})
+            KM._MODEL.update({"booster": [B(p) for p in ps[:2]], "meta": {"features": ["a"], "l3f_norm": {}}})
+            old = KM.probs({}, None, {})
+            for u, v in zip(range(1, 7), m):
+                self.assertAlmostEqual(old[u], v * 3 / sum(m))
+        finally:
+            KM._MODEL.update(saved)
+            KM.race_rows = rr
 
 
 class CourseNar(unittest.TestCase):

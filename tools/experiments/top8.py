@@ -167,10 +167,21 @@ def cen8(P, gi, c):
     x = np.clip(P, 1e-4, 1 - 1e-4); x = np.log(x / (1 - x)); return x - (np.bincount(gi, x) / c)[gi]
 
 
-def logi(X, y, l2=1.):
-    w = np.zeros(X.shape[1])
-    for _ in range(15):
-        p = 1 / (1 + np.exp(-X @ w)); w += np.linalg.solve((X * (p * (1 - p))[:, None]).T @ X + l2 * np.eye(len(w)), X.T @ (y - p) - l2 * w)
+def to3(z, gi, c):
+    """レースごとに、合計が3(頭数が3より少なければ頭数)になる切片を探して足す -> 確率"""
+    lo, hi = np.full(len(c), -25.), np.full(len(c), 25.); want = np.minimum(3, c) - 1e-6
+    for _ in range(45):
+        m = (lo + hi) / 2; k = np.bincount(gi, 1 / (1 + np.exp(-z - m[gi]))) < want; lo, hi = np.where(k, m, lo), np.where(k, hi, m)
+    return 1 / (1 + np.exp(-z - ((lo + hi) / 2)[gi])), ((lo + hi) / 2)[gi]
+
+
+def fit3(X, y, gi, l2=1.):
+    """合計を3にする切片を付けたまま、重みを合わせる(切片を決める → 重みを1歩直す、をくり返す)"""
+    _, gi = np.unique(gi, return_inverse=True); c = np.bincount(gi); w = np.zeros(X.shape[1]); w[0] = 1.
+    for _ in range(40):
+        p, _a = to3(X @ w, gi, c); v = p * (1 - p); vs = np.maximum(np.bincount(gi, v), 1e-9); Z = X - np.column_stack([(np.bincount(gi, v * X[:, j]) / vs)[gi] for j in range(X.shape[1])]); st = np.linalg.solve((Z * v[:, None]).T @ Z + l2 * np.eye(len(w)), X.T @ (y - p) - l2 * (w - np.eye(len(w))[0])); w += st
+        if np.abs(st).max() < 1e-6:
+            break
     return w
 
 
@@ -179,7 +190,7 @@ def real(S, ds):
     fix = 補正の重みを、選ぶ期間より前のレース(〜2023年の、その年を除いた確率)だけで1回決めて、ずっと同じに使う形 / upd = 半年ごとに、それより前だけで決め直す形
     s8 = 3着以内を種8本で平均(本数を増やしただけの形。その年を除いたモデルの確率で比べる)"""
     import train_model as TM
-    r = np.load(S + "/rk.npz"); d, pos, n, rid = r["date"], r["pos"], r["n"], r["rid"]; yr = np.array([x[:4] for x in d]); Y = (pos <= 3).astype(float); u, gi = np.unique(rid, return_inverse=True); c = np.bincount(gi); one = np.column_stack([np.ones(len(d)), (n - 14) / 4])
+    r = np.load(S + "/rk.npz"); d, pos, n, rid = r["date"], r["pos"], r["n"], r["rid"]; yr = np.array([x[:4] for x in d]); Y = (pos <= 3).astype(float); u, gi = np.unique(rid, return_inverse=True); c = np.bincount(gi)
     def ly(k, s):
         o = np.zeros(len(d))
         for y in np.unique(yr):
@@ -191,13 +202,18 @@ def real(S, ds):
             o[(d >= a) & (d < b)] = np.load("{}/fw_{}_{}_{}.npy".format(S, k, s, a))
         return o
     tot = lambda q: np.clip(np.minimum(.99, q * (np.minimum(3, c) / np.bincount(gi, q))[gi]), 1e-4, .9999); ex = [k for k in KS if k != 3]; te = d >= SC.HALF[0]
-    L4, F4 = np.mean([ly(3, s) for s in (1, 2, 3, 4)], axis=0), np.mean([fw_(3, s) for s in (1, 2, 3, 4)], axis=0); XL = np.column_stack([one] + [cen8(v, gi, c) for v in [L4] + [ly(k, 1) for k in ex]]); XF = np.column_stack([one] + [cen8(v, gi, c) for v in [F4] + [fw_(k, 1) for k in ex]])
-    Q = {"今": tot(F4)}; w0 = logi(XL[(d < SC.HALF[0]) & (n > 4)], Y[(d < SC.HALF[0]) & (n > 4)]); print("fix の重み(切片・頭数・3着・1・2・4〜8着)", w0.round(3)); Q["fix"] = tot(1 / (1 + np.exp(-XF @ w0))); q = np.full(len(d), .2)
+    L4, F4 = np.mean([ly(3, s) for s in (1, 2, 3, 4)], axis=0), np.mean([fw_(3, s) for s in (1, 2, 3, 4)], axis=0); XL = np.column_stack([cen8(v, gi, c) for v in [L4] + [ly(k, 1) for k in ex]]); XF = np.column_stack([cen8(v, gi, c) for v in [F4] + [fw_(k, 1) for k in ex]])
+    Q = {"今": tot(F4)}; t0 = (d < SC.HALF[0]) & (n > 4); w0 = fit3(XL[t0], Y[t0], gi[t0]); print("fix の重み(3着・1・2・4〜8着)", w0.round(3)); Q["fix"] = np.clip(to3(XF @ w0, gi, c)[0], 1e-4, .9999); q, q3 = np.full(len(d), .2), np.full(len(d), .2)
+    Q["今+直し"] = np.clip(to3(XF[:, :1] @ fit3(XL[t0][:, :1], Y[t0], gi[t0]), gi, c)[0], 1e-4, .9999)
     for a, b in zip(SC.HALF, SC.HALF[1:]):
-        t = (d < a) & (n > 4); q[(d >= a) & (d < b)] = 1 / (1 + np.exp(-XF[(d >= a) & (d < b)] @ logi(XL[t], Y[t])))
-    Q["upd"] = tot(q); t1 = np.column_stack([one, cen8(F4, gi, c)]); w1 = logi(np.column_stack([one, cen8(L4, gi, c)])[(d < SC.HALF[0]) & (n > 4)], Y[(d < SC.HALF[0]) & (n > 4)]); Q["今+直し"] = tot(1 / (1 + np.exp(-t1 @ w1)))
+        t, e = (d < a) & (n > 4), (d >= a) & (d < b); w = fit3(XL[t], Y[t], gi[t]); q[e] = (XF[e] @ w); w3 = fit3(XL[t][:, :3], Y[t], gi[t]); q3[e] = XF[e][:, :3] @ w3
+    print("最後の半年の重み", w.round(3), "3着以内まで", w3.round(3)); Q["upd"] = np.clip(to3(q, gi, c)[0], 1e-4, .9999); Q["upd(1〜3着)"] = np.clip(to3(q3, gi, c)[0], 1e-4, .9999)
+    A, B = np.column_stack([cen8(ly(k, 1), gi, c) for k in [3] + ex]), np.column_stack([cen8(fw_(k, 1), gi, c) for k in [3] + ex]); q1 = np.full(len(d), .2)
+    for a, b in zip(SC.HALF, SC.HALF[1:]):
+        t, e = (d < a) & (n > 4), (d >= a) & (d < b); q1[e] = B[e] @ fit3(A[t], Y[t], gi[t])
+    Q["種1本ずつ"] = np.clip(to3(q1, gi, c)[0], 1e-4, .9999); al = n > 4; print("全部のレースで決めた重み(3着・1・2・4〜8着): 3着だけ種4本", fit3(XL[al], Y[al], gi[al]).round(3), "全部1本", fit3(A[al], Y[al], gi[al]).round(3))
     if os.path.exists(S + "/gb_3_2026_8.npy"):
-        L8 = np.mean([ly(3, s) for s in range(1, 9)], axis=0); Q["(年を除く)今"], Q["(年を除く)s8"], Q["(年を除く)fix"] = tot(L4), tot(L8), tot(1 / (1 + np.exp(-XL @ w0)))
+        L8 = np.mean([ly(3, s) for s in range(1, 9)], axis=0); Q["(年を除く)今"], Q["(年を除く)s8"], Q["(年を除く)fix"] = tot(L4), tot(L8), np.clip(to3(XL @ w0, gi, c)[0], 1e-4, .9999)
     np.savez(S + "/real.npz", **{"q{}".format(i): v for i, v in enumerate(Q.values())}); rows, res = pickle.load(open(ds, "rb")); sel = TM.fixed_selects()["jra"]; rng = np.random.default_rng(0); LS = {f: -(Y * np.log(v) + (1 - Y) * np.log(1 - v)) for f, v in Q.items()}
     for nm, a, b in (("選ぶ期間", "20240101", "20250701"), ("答え合わせ", "20250701", "20270101"), ("通し", "20240101", "20270101")):
         k = np.flatnonzero((d >= a) & (d < b)); ud, ix = np.unique(d[k], return_inverse=True); bi = rng.integers(0, len(ud), (2000, len(ud))); m = np.bincount(ix); g = gi[k]; rs = [rows[i] for i in k]; print("■ {} {}レース".format(nm, len(np.unique(g))))

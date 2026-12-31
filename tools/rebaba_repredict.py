@@ -54,7 +54,7 @@ def model_at(sha):
     if ("m", sha) not in _C:
         import lightgbm as lgb
         meta = json.loads(git("show", sha + ":" + os.path.basename(KM.META_FILE)))
-        names = meta.get("models") or [os.path.basename(KM.MODEL_FILE)]
+        names = [os.path.basename(f) for f in KM.model_files(meta)]
         _C["m", sha] = ([lgb.Booster(model_str=git("show", sha + ":" + n).decode()) for n in names], meta)
     return _C["m", sha]
 
