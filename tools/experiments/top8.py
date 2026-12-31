@@ -7,6 +7,8 @@
   python tools/experiments/top8.py run DIR 形,形              # 1着・2着・3着の式に足して、半年ごとに、それより前だけで作って当てる
   python tools/experiments/top8.py eval DIR 形,形             # 当たり方と回収率(scenario.evaluate と、1頭ごとの3着内率)
   python tools/experiments/top8.py stack DIR MAT             # オッズを使わない3着内率(アプリの◎のもと)を、8つの率で補正する。3着以内だけ種1〜4が要る
+  python tools/experiments/top8.py fw DIR MAT 3 1,2,3,4      # 半年ごとに、それより前だけで学んだ k着以内率(k=3 は種1〜4、ほかは種1)
+  python tools/experiments/top8.py real DIR MODELDS          # それで、今のやり方と、8つの率で補正した形を比べる(モデルの買い目の回収率も)
   python tools/experiments/top8.py rate DIR                  # k着以内率そのものの当たり方
 形: base = 今の「3連複の期待値」の式 / 木のモデル: g3 = 3着以内だけ・g123 = 1〜3着以内・g8 = 1〜8着以内 / 後押しの式: l123・l8 / 両方: a123・a8
 決まり(先に決めた): 2024/1〜2025/6 の3連複の対数尤度で形を1つ選び、2025/7〜 で今よりはっきり良く(開催日ごとに引き直した95%の幅が0をまたがない)、回収率も下がらなければ採用。
@@ -50,6 +52,26 @@ def gb(S, mat, ks, seed):
     t = time.time()
     with ProcessPoolExecutor(4) as ex:
         for o, s in ex.map(gb_job, [(S, mat, k, y, seed) for k in ks for y in ("2022", "2023", "2024", "2025", "2026")]):
+            print(os.path.basename(o), s, "累計", round(time.time() - t), flush=True)
+
+
+def fw_job(a):
+    """半年ごとに、それより前だけで学ぶ(学び方は本番と同じ。k=3 は time_model.py wf の base と同じもの)"""
+    import lightgbm as lgb
+    import time_model as M
+    S, mat, k, seed, x, y = a; out = "{}/fw_{}_{}_{}.npy".format(S, k, seed, x)
+    if os.path.exists(out):
+        return out, 0
+    t = time.time(); z = np.load(mat); names = [str(v) for v in z["names"]]; c = M.cols(names, "base"); X = z["X"][:, c]; nm = [names[i] for i in c]; r = np.load(S + "/rk.npz"); d = r["date"]
+    te = (d >= x) & (d < y); tr = (d < x) & ((r["n"] > k) | (k == 3)); cat = [nm.index(v) for v in ("venue", "style") if v in nm]
+    p = {"objective": "binary", "learning_rate": 0.03, "num_leaves": 31, "min_data_in_leaf": 80, "feature_fraction": 0.7, "bagging_fraction": 0.8, "bagging_freq": 1, "lambda_l2": 5.0, "verbose": -1, "seed": seed, "num_threads": 1}
+    np.save(out, lgb.train(p, lgb.Dataset(X[tr], (r["pos"][tr] <= k).astype(int), categorical_feature=cat), M.ITERS[seed]).predict(X[te], num_threads=1)); return out, round(time.time() - t)
+
+
+def fw(S, mat, ks, seeds):
+    t = time.time()
+    with ProcessPoolExecutor(4) as ex:
+        for o, s in ex.map(fw_job, [(S, mat, k, sd, x, y) for sd in seeds for x, y in zip(SC.HALF, SC.HALF[1:]) for k in ks]):
             print(os.path.basename(o), s, "累計", round(time.time() - t), flush=True)
 
 
@@ -140,6 +162,52 @@ def stack(S, mat):
             print("  {:<5} 損失 {:.5f} 今との差 {:+.5f}({:+.5f}〜{:+.5f}) AUC {:.4f} ◎の勝率 {:.1%} 3着内 {:.1%}".format(f, L[f][k].mean(), s.sum() / m.sum(), *q, TM.auc(Y[k].astype(int), Q[f][k]), (pos[top] == 1).mean(), Y[top].mean()))
 
 
+def cen8(P, gi, c):
+    """確率のロジットから、レースの平均を引く"""
+    x = np.clip(P, 1e-4, 1 - 1e-4); x = np.log(x / (1 - x)); return x - (np.bincount(gi, x) / c)[gi]
+
+
+def logi(X, y, l2=1.):
+    w = np.zeros(X.shape[1])
+    for _ in range(15):
+        p = 1 / (1 + np.exp(-X @ w)); w += np.linalg.solve((X * (p * (1 - p))[:, None]).T @ X + l2 * np.eye(len(w)), X.T @ (y - p) - l2 * w)
+    return w
+
+
+def real(S, ds):
+    """前だけで学んだモデル(fw)で、今のやり方(3着以内を種4本で平均)と、8つの率で補正した形を比べる。モデルの買い目の回収率も。
+    fix = 補正の重みを、選ぶ期間より前のレース(〜2023年の、その年を除いた確率)だけで1回決めて、ずっと同じに使う形 / upd = 半年ごとに、それより前だけで決め直す形
+    s8 = 3着以内を種8本で平均(本数を増やしただけの形。その年を除いたモデルの確率で比べる)"""
+    import train_model as TM
+    r = np.load(S + "/rk.npz"); d, pos, n, rid = r["date"], r["pos"], r["n"], r["rid"]; yr = np.array([x[:4] for x in d]); Y = (pos <= 3).astype(float); u, gi = np.unique(rid, return_inverse=True); c = np.bincount(gi); one = np.column_stack([np.ones(len(d)), (n - 14) / 4])
+    def ly(k, s):
+        o = np.zeros(len(d))
+        for y in np.unique(yr):
+            o[yr == y] = np.load("{}/gb_{}_{}_{}.npy".format(S, k, y, s))
+        return o
+    def fw_(k, s):
+        o = np.full(len(d), .2)
+        for a, b in zip(SC.HALF, SC.HALF[1:]):
+            o[(d >= a) & (d < b)] = np.load("{}/fw_{}_{}_{}.npy".format(S, k, s, a))
+        return o
+    tot = lambda q: np.clip(np.minimum(.99, q * (np.minimum(3, c) / np.bincount(gi, q))[gi]), 1e-4, .9999); ex = [k for k in KS if k != 3]; te = d >= SC.HALF[0]
+    L4, F4 = np.mean([ly(3, s) for s in (1, 2, 3, 4)], axis=0), np.mean([fw_(3, s) for s in (1, 2, 3, 4)], axis=0); XL = np.column_stack([one] + [cen8(v, gi, c) for v in [L4] + [ly(k, 1) for k in ex]]); XF = np.column_stack([one] + [cen8(v, gi, c) for v in [F4] + [fw_(k, 1) for k in ex]])
+    Q = {"今": tot(F4)}; w0 = logi(XL[(d < SC.HALF[0]) & (n > 4)], Y[(d < SC.HALF[0]) & (n > 4)]); print("fix の重み(切片・頭数・3着・1・2・4〜8着)", w0.round(3)); Q["fix"] = tot(1 / (1 + np.exp(-XF @ w0))); q = np.full(len(d), .2)
+    for a, b in zip(SC.HALF, SC.HALF[1:]):
+        t = (d < a) & (n > 4); q[(d >= a) & (d < b)] = 1 / (1 + np.exp(-XF[(d >= a) & (d < b)] @ logi(XL[t], Y[t])))
+    Q["upd"] = tot(q); t1 = np.column_stack([one, cen8(F4, gi, c)]); w1 = logi(np.column_stack([one, cen8(L4, gi, c)])[(d < SC.HALF[0]) & (n > 4)], Y[(d < SC.HALF[0]) & (n > 4)]); Q["今+直し"] = tot(1 / (1 + np.exp(-t1 @ w1)))
+    if os.path.exists(S + "/gb_3_2026_8.npy"):
+        L8 = np.mean([ly(3, s) for s in range(1, 9)], axis=0); Q["(年を除く)今"], Q["(年を除く)s8"], Q["(年を除く)fix"] = tot(L4), tot(L8), tot(1 / (1 + np.exp(-XL @ w0)))
+    np.savez(S + "/real.npz", **{"q{}".format(i): v for i, v in enumerate(Q.values())}); rows, res = pickle.load(open(ds, "rb")); sel = TM.fixed_selects()["jra"]; rng = np.random.default_rng(0); LS = {f: -(Y * np.log(v) + (1 - Y) * np.log(1 - v)) for f, v in Q.items()}
+    for nm, a, b in (("選ぶ期間", "20240101", "20250701"), ("答え合わせ", "20250701", "20270101"), ("通し", "20240101", "20270101")):
+        k = np.flatnonzero((d >= a) & (d < b)); ud, ix = np.unique(d[k], return_inverse=True); bi = rng.integers(0, len(ud), (2000, len(ud))); m = np.bincount(ix); g = gi[k]; rs = [rows[i] for i in k]; print("■ {} {}レース".format(nm, len(np.unique(g))))
+        for f, v in Q.items():
+            bs = LS["(年を除く)今" if f[0] == "(" else "今"]; s = np.bincount(ix, (LS[f] - bs)[k], len(ud)); z = np.quantile(s[bi].sum(1) / m[bi].sum(1), (.025, .975)); o = k[np.lexsort((-v[k], g))]; st = np.flatnonzero(np.r_[True, gi[o][1:] != gi[o][:-1]]); top = o[st]
+            pw = {(x["rid"], x["u"]): v[i] for x, i in zip(rs, k)}; e = TM.evaluate(rs, None, res, TM.pick_sel(sel, pw), "", "trio"); w = TM.evaluate(rs, None, res, TM.pick_model(0, -1, pw), "", "wide"); pay = lambda t: np.mean([((res[rows[i]["rid"]]["result"].get("payout") or {}).get(t) or {}).get(str(rows[i]["u"]), 0) for i in top])
+            print("  {:<8} 損失 {:.5f} 差 {:+.5f}({:+.5f}〜{:+.5f}) AUC {:.4f} | ◎ 勝率 {:.1%} 3着内 {:.1%} 単回 {:.1f}% 複回 {:.1f}% | ◎○ワイド 的中 {:.1%} 回収 {:.1%} | 買い目 {}R 的中 {:.1%} 回収 {:.1%}".format(
+                f, LS[f][k].mean(), s.sum() / m.sum(), *z, TM.auc(Y[k].astype(int), v[k]), (pos[top] == 1).mean(), Y[top].mean(), pay("単勝"), pay("複勝"), w["hit"], w["roi"], e["races"], e["hit"], e["roi"]))
+
+
 def rate(S):
     """k着以内率そのものの当たり方(木のモデル。オッズなし)"""
     import train_model as TM
@@ -154,12 +222,16 @@ if __name__ == "__main__":
         prep(a[1], a[2])
     elif a[0] == "gb":
         gb(a[1], a[2], ints(a[3]), int(a[4]) if len(a) > 4 else 1)
+    elif a[0] == "fw":
+        fw(a[1], a[2], ints(a[3]), ints(a[4]))
     elif a[0] == "lin":
         lin(a[1], ints(a[2]))
     elif a[0] == "join":
         join(a[1], a[2], ints(a[3]) if len(a) > 3 else [1])
     elif a[0] == "run":
         run(a[1], a[2].split(","))
+    elif a[0] == "real":
+        real(a[1], a[2])
     elif a[0] == "stack":
         stack(a[1], a[2])
     elif a[0] == "rate":
