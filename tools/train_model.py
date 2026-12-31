@@ -37,8 +37,6 @@ CACHE = os.environ.get("KEIBA_CACHE", "/tmp/keiba_dataset.pkl")
 # 乱数の種を変えて何本か学び、確率はその平均にする(1本だと学び直しのたびに予想と成績が大きくぶれる。
 # tools/experiments/ensemble_wf.py)。保存は1本目が keiba_model.txt、ほかは keiba_model_s{種}.txt
 SEEDS = [int(x) for x in os.environ.get("KEIBA_SEEDS", "1").split(",") if x.strip()]
-# 1・2・4〜8着以内のモデルも学んで、3着内率を補正するか(中央だけ。keiba_model.TOPK)。0 で使わない
-TOPK = M.TOPK if not M.TAG and list(K.CENTERS) == ["jra"] and os.environ.get("KEIBA_TOPK", "1") == "1" else ()
 MIN_GRID_RACES = 150          # 調整期間で基準を探すとき、これより少ない買い方は数えない
 
 
@@ -292,22 +290,6 @@ def show_check(chk):
             print("   {:<28} {:>5}R 的中{:>4.0%} 回収率{:>4.0%}".format(r["label"], r["races"], r["hit"], r["roi"]))
 
 
-def wf_month(sub, pm, ks):
-    """1か月分の馬 sub と、3着以内の確率 pm(種の平均)・ほかの k着以内の確率 ks(無ければ [])-> {rid: {馬番: 3着内率(合計3)}}"""
-    byr, wf = {}, {}
-    for i, r in enumerate(sub):
-        byr.setdefault(r["rid"], []).append(i)
-    for rid, ix in byr.items():
-        p = [float(pm[i]) for i in ix]
-        if len(ks):
-            q = M.topk_probs([p] + [[float(x[i]) for i in ix] for x in ks])
-        else:
-            tot, want = sum(p), min(3, len(p))
-            q = [min(0.99, v * want / tot) for v in p]
-        wf[rid] = {str(sub[i]["u"]): round(v, 4) for i, v in zip(ix, q)}
-    return wf
-
-
 def fixed_selects():
     """利用者が決めた中央・地方の基準(keiba_logic.MODEL_SELECT_FIXED)を model_select の形で"""
     return {c: {k: v for k, v in L.model_select(c).items() if k in ("t1", "t2", "t2_max", "gap", "g12", "n_min", "a_p1")}
@@ -345,19 +327,6 @@ def auc(y, s):
     return float((ranks[pos].sum() - npos * (npos + 1) / 2) / (npos * nneg)) if npos and nneg else float("nan")
 
 
-def save_topk(X, pos, nrun, cat, params, rounds):
-    """1・2・4〜8着以内のモデルを、全部の期間で学んで保存する -> meta["topk"]。k頭以下のレースは全部の馬が k着以内なので学ばない"""
-    import lightgbm as lgb
-    names = []
-    for k in TOPK:
-        m = nrun > k
-        f = M.MODEL_FILE[:-4] + "_k{}.txt".format(k)
-        lgb.train(dict(params, seed=SEEDS[0]), lgb.Dataset(X[m], (pos[m] <= k).astype(int), categorical_feature=cat), rounds).save_model(f)
-        names.append(os.path.basename(f))
-        print("  {}着以内 {}頭で学んだ".format(k, int(m.sum())), flush=True)
-    return {"k": list(TOPK), "models": names, "w": list(M.TOPK_W)}
-
-
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--save", action="store_true")
@@ -365,7 +334,6 @@ def main():
     ap.add_argument("--no-speed", action="store_true", help="走破タイムの指数を使わない(比べるため)")
     ap.add_argument("--update-select", action="store_true",
                     help="学び直さずに、今の月ごとの確率で基準の成績だけ出し直して keiba_model_meta.json に書く")
-    ap.add_argument("--topk-only", action="store_true", help="1・2・4〜8着以内のモデルだけを学び、今の keiba_model_meta.json に足す(ほかのモデルはそのまま)")
     ap.add_argument("--walkforward", action="store_true",
                     help="月ごとに、その月より前だけで学んだモデルで確率を出して keiba/model_wf.json.gz に保存する"
                          "(過去の日の成績を、先の結果を知らないモデルで見るため)")
@@ -387,10 +355,6 @@ def main():
                                                          "result": rc["result"], "trio_wide_u": trio_wide_us(rc)})
                    for d, rc in races}
     span = (races[0][0], races[-1][0], len(races))
-    if TOPK:                                    # 着順(着の付かなかった馬は 99)と、着の付いた頭数
-        at = {rc["id"]: {u: i + 1 for i, u in enumerate(rc["result"]["order"])} for _, rc in races}
-        pos = np.array([at[r["rid"]].get(r["u"], 99) for r in rows])
-        nrun = np.array([len(at[r["rid"]]) for r in rows])
     del races
     if a.update_select:
         update_select(rows, races_by_id)
@@ -407,14 +371,6 @@ def main():
     params = {"objective": "binary", "learning_rate": 0.03, "num_leaves": 31, "min_data_in_leaf": 80,
               "feature_fraction": 0.7, "bagging_fraction": 0.8, "bagging_freq": 1, "lambda_l2": 5.0,
               "verbose": -1, "seed": SEEDS[0]}
-    if a.topk_only:
-        meta = json.load(open(M.META_FILE, encoding="utf-8"))
-        if not TOPK or meta["features"] != feats or meta["data_end"] != span[1]:
-            raise SystemExit("今のモデルと材料・期間がそろっていない")
-        meta["topk"] = save_topk(X, pos, nrun, cat, params, meta["iterations_by_seed"][str(SEEDS[0])])
-        json.dump(meta, open(M.META_FILE, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
-        print("保存", " ".join(meta["topk"]["models"]))
-        return
     dtr = lgb.Dataset(X[tr], y[tr], categorical_feature=cat, free_raw_data=False)
     dva = lgb.Dataset(X[va], y[va], categorical_feature=cat, reference=dtr)
     bst = lgb.train(params, dtr, 3000, valid_sets=[dva], callbacks=[lgb.early_stopping(150, verbose=False)])
@@ -506,10 +462,14 @@ def main():
             m_tr, m_pr = dates < mth + "01", np.array([d[:6] == mth for d in dates])
             pm = np.mean([lgb.train(dict(params, seed=s), lgb.Dataset(X[m_tr], y[m_tr], categorical_feature=cat),
                                     iters[s]).predict(X[m_pr]) for s in SEEDS], axis=0)
-            ks = [lgb.train(dict(params, seed=SEEDS[0]), lgb.Dataset(X[m_tr & (nrun > k)], (pos[m_tr & (nrun > k)] <= k).astype(int), categorical_feature=cat),
-                            iters[SEEDS[0]]).predict(X[m_pr]) for k in TOPK]
-            byr = wf_month([r for r, k in zip(rows, m_pr) if k], pm, ks)
-            wf.update(byr)
+            sub = [r for r, k in zip(rows, m_pr) if k]
+            byr = {}
+            for r, v in zip(sub, pm):
+                byr.setdefault(r["rid"], {})[str(r["u"])] = float(v)
+            for rid, d in byr.items():
+                tot = sum(d.values())
+                want = min(3, len(d))
+                wf[rid] = {u: round(min(0.99, v * want / tot), 4) for u, v in d.items()}
             print("  {} 学習{}頭 → {}レース".format(mth, int(m_tr.sum()), len(byr)), flush=True)
         import gzip
         with gzip.open(os.path.join(K.OUT, "model_wf.json.gz"), "wt", encoding="utf-8") as f:
@@ -555,9 +515,8 @@ def main():
             f = M.MODEL_FILE if i == 0 else M.MODEL_FILE[:-4] + "_s{}.txt".format(s)
             final.save_model(f)
             files.append(os.path.basename(f))
-        topk = save_topk(X, pos, nrun, cat, params, int(iters[SEEDS[0]] * 1.15)) if TOPK else None
-        for f in glob.glob(M.MODEL_FILE[:-4] + "_s*.txt") + glob.glob(M.MODEL_FILE[:-4] + "_k[0-9].txt"):      # 前に保存して、今は使わないモデル
-            if os.path.basename(f) not in files + (topk or {}).get("models", []):
+        for f in glob.glob(M.MODEL_FILE[:-4] + "_s*.txt"):      # 前に保存して、今は使わない種のモデル
+            if os.path.basename(f) not in files:
                 os.remove(f)
         if sp:
             SP.save(sp)
@@ -577,10 +536,8 @@ def main():
                 "check": {k: v for k, v in out.items()},
                 "note": "選ぶ基準は調整期間(7〜8月)で決め、試験期間(9月〜)は学習にも基準にも使っていない。"
                         "保存したモデルは全期間で学び直したもの"}
-        if topk:
-            meta["topk"] = topk
         json.dump(meta, open(M.META_FILE, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
-        print("保存", " ".join(files + (topk or {}).get("models", [])), M.META_FILE)
+        print("保存", " ".join(files), M.META_FILE)
 
 
 if __name__ == "__main__":

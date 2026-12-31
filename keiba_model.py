@@ -45,11 +45,6 @@ REL = ["sc_mean", "sc_best2", "sc_last", "margin_min", "margin_mean", "rank_rati
        "pop_mean", "pop_min", "rule_score", "rule_ability", "l3f_dev_best", "top3_rate",
        "jockey_top3", "jockey_course_top3", "trainer_top3", "spd_best", "spd_best_surf", "spd_mean3", "spd_last", "l3fig_best",
        "spd_adj_best", "spd_adj_mean3"]
-# 3着以内のほかに、1・2・4〜8着以内に来る確率も別々のモデルで出して、3着内率を補正する(2027-01-01。中央だけ。topk_probs。
-# tools/experiments/top8.py。前だけで学んだモデルで、2024/1〜2025/6・2025/7〜2026/12 のどちらでも当たり方がはっきり良い)
-TOPK = (1, 2, 4, 5, 6, 7, 8)
-# ロジット(レースの平均を引いたもの)に掛ける重み。3着以内(種を変えた4本の平均)・1・2・4・5・6・7・8着以内の順。5年分で決めた
-TOPK_W = (0.298, 0.166, 0.166, 0.127, 0.101, 0.099, 0.079, 0.013)
 JT_K = 30          # 騎手・厩舎の3着内率は、乗った数が少ないうちは全体の平均へ寄せる
 JT_CTX_K = 20      # 騎手の競馬場・コース・距離帯ごとの3着内率は、乗った数が少ないうちはその騎手のふだんの3着内率へ寄せる
 # 騎手の得意な競馬場・コース・距離帯を材料にするか。2026-10-29 に試したが良くならなかったので、既定では使わない(1 で使う)。
@@ -399,28 +394,9 @@ def add_nerai_only(race, today, out):
 
 
 def model_files(meta):
-    """保存したモデルのファイル。乱数の種を変えた何本か(meta["models"]。予想はその平均)。古い形は MODEL_FILE の1本。
-    1・2・4〜8着以内のモデル(meta["topk"]["models"])があれば、そのあとに続ける"""
-    names = ((meta or {}).get("models") or [os.path.basename(MODEL_FILE)]) + ((meta or {}).get("topk") or {}).get("models", [])
-    return [os.path.join(HERE, n) for n in names]
-
-
-def topk_probs(ps, w=TOPK_W):
-    """k着以内率を8つとも使って補正した3着内率。ps = [3着以内, 1着以内, 2, 4, 5, 6, 7, 8着以内](それぞれ1レース分の馬の並び)。
-    それぞれのロジットからレースの平均を引き、重み w で足す。レースの合計が3(頭数が少なければ頭数)になる切片を探して足す"""
-    n = len(ps[0])
-    if n <= 3:
-        return [0.99] * n
-    z = [0.0] * n
-    for p, c in zip(ps, w):
-        x = [math.log(v / (1 - v)) for v in (min(max(float(v), 1e-4), 1 - 1e-4) for v in p)]
-        m = sum(x) / n
-        z = [a + c * (b - m) for a, b in zip(z, x)]
-    lo, hi = -25.0, 25.0
-    for _ in range(45):
-        m = (lo + hi) / 2
-        lo, hi = (m, hi) if sum(1 / (1 + math.exp(-v - m)) for v in z) < 3 else (lo, m)
-    return [min(0.99, 1 / (1 + math.exp(-v - lo))) for v in z]
+    """保存したモデルのファイル。乱数の種を変えた何本か(meta["models"]。予想はその平均)。古い形は MODEL_FILE の1本"""
+    names = (meta or {}).get("models")
+    return [os.path.join(HERE, n) for n in names] if names else [MODEL_FILE]
 
 
 def load():
@@ -454,11 +430,7 @@ def probs(race, today, pred, keep=None):
     X = [[_num(f.get(k)) for k in meta["features"]] for _, f in rows]
     with _LOCK:                         # 同じモデルを並列に使うので、予測は1つずつ。何本かあれば平均
         ps = [b.predict(X) for b in bst]
-    tk = meta.get("topk")
-    k = len(ps) - len(tk["models"]) if tk else len(ps)
-    p = [sum(v) / k for v in zip(*ps[:k])]
-    if tk:                              # 1・2・4〜8着以内の確率でも補正する(中央)
-        return {u: v for (u, _), v in zip(rows, topk_probs([p] + ps[k:], tk["w"]))}
+    p = [sum(v) / len(ps) for v in zip(*ps)]
     # 1レースの3着以内は3頭なので、合計が3になるように揃える(頭数が少ないときは頭数まで)
     tot = sum(p)
     want = min(3, len(p))

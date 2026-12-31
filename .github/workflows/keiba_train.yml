@@ -78,9 +78,9 @@ jobs:
           T=${KEIBA_MODEL_TAG:+_$KEIBA_MODEL_TAG}      # 高知は _kochi
           for k in 1 2 3; do
             # あるものだけ足す(無いファイルを1つでも渡すと git add が全部やめてしまう)
-            # 種を変えた2本目からのモデル(keiba_model_s2.txt など)と、1・2・4〜8着以内のモデル(keiba_model_k1.txt など)。使わなくなって消したものも
-            git ls-files -d -- "keiba_model${T}_s*.txt" "keiba_model${T}_k[0-9].txt" | xargs -r git rm -q --cached
-            for f in keiba_model$T.txt keiba_model${T}_s*.txt keiba_model${T}_k[0-9].txt keiba_model${T}_meta.json keiba_speed$T.json $KEIBA_OUT/model_wf.json.gz $KEIBA_OUT/final_model.json $KEIBA_OUT/chaos_model.json $KEIBA_OUT/push_model.json $KEIBA_OUT/oshi_past.json $([ "$KEIBA_OUT" = "keiba" ] && echo keiba_nerai.json) $KEIBA_OUT/nerai_model.json $KEIBA_OUT/nerai_past.json $KEIBA_OUT/cand_model.json $KEIBA_OUT/cand_past.json $KEIBA_OUT/days $KEIBA_OUT/history.json; do
+            # 種を変えた2本目からのモデル(keiba_model_s2.txt など)。使わなくなって消したものも
+            git ls-files -d -- "keiba_model${T}_s*.txt" | xargs -r git rm -q --cached
+            for f in keiba_model$T.txt keiba_model${T}_s*.txt keiba_model${T}_meta.json keiba_speed$T.json $KEIBA_OUT/model_wf.json.gz $KEIBA_OUT/final_model.json $KEIBA_OUT/chaos_model.json $KEIBA_OUT/push_model.json $KEIBA_OUT/oshi_past.json $([ "$KEIBA_OUT" = "keiba" ] && echo keiba_nerai.json) $KEIBA_OUT/nerai_model.json $KEIBA_OUT/nerai_past.json $KEIBA_OUT/cand_model.json $KEIBA_OUT/cand_past.json $KEIBA_OUT/days $KEIBA_OUT/history.json; do
               [ -e "$f" ] && git add "$f"
             done
             if git diff --cached --quiet; then echo "変更なし"; exit 0; fi
