@@ -139,6 +139,9 @@ details>summary::-webkit-details-marker{display:none}
 .nrb .x .r{flex:none;margin-left:auto;font-size:12.5px;font-weight:700;color:var(--muted)}
 .nrb .x .r.good{color:var(--good)}
 .nrb.lo{border-color:color-mix(in srgb,var(--neg) 45%,var(--line2))}
+.nrb.ln .x .o{margin-left:auto} .nrb.ln .ks{display:flex;flex-wrap:wrap;gap:4px;padding-top:4px} .nrb.ln .cdm summary{padding:8px 0 0}
+.lk{font-size:12px;line-height:1.5;padding:2px 8px;border-radius:8px;border:1px solid var(--line2);color:var(--ink2)} .lk b{font-weight:700}
+.lk.on{border-color:var(--good);color:var(--good)}
 .nrb .nt{padding-top:6px;font-size:11.5px;color:var(--muted);line-height:1.6}
 .rcs .mi .pmb{width:15px;height:15px;font-size:9.5px;margin-right:0}
 .pmlg{display:flex;flex-wrap:wrap;align-items:center;gap:2px 10px;font-size:11px;color:var(--muted);padding:5px 0 2px}
@@ -1671,6 +1674,48 @@ function nrInner(r) {
     + box(" lo", "人気なのに弱い馬", "狙い目とは逆の馬", lo, nrw,
       `${hi.length ? "" : nd}弱 = 人気(5倍以下)なのに、オッズのわりに来にくい馬。過去5年の単勝の回収率は ${st.weak5.tan.toFixed(0)}%(5倍以下の全部は ${st.all5.tan.toFixed(0)}%)`);
 }
+// 買いになるオッズ(2027-01-01〜 利用者の希望): 発走前のレースで、オッズしだいで 狙い目・後押しの買い目・候補 になる馬と、そのオッズの線を先に出す。
+// 線はどれも上限(「何倍以下なら」)。「何倍以上なら買い」の線は、5年で確かめると役に立たなかった(tools/experiments/buy_line.py)。
+// ✓(on)は、いまのオッズで本当に出ているか(oshiOf・nrLv・favpOf・candOf をそのまま見る)。決め方はここには書かない
+const LN_MAX = 50, LN_ROWS = 4;        // 50倍を超えている馬は出さない(線まで下がることはほとんど無い)・はじめに見せる頭数
+function linesOf(r) {
+  const c = (state.push || {}).cuts || {}, xc = (c.pair_top || {})[OSHI2.x_q], wt = c.win_top || {}, fc = wt[OSHI2.fav_q], wc = wt[FAVP.w_q], nc = ((state.nerai || {}).cuts || {}).hi;
+  if (KOCHI || r.center !== "jra" || !r.horses || !r.pred || (r.result && (r.result.order || []).length >= 3) || [xc, fc, wc, nc].some(v => v == null)) return null;
+  const ph = {}, od = {}, ge = (v, x) => v != null && v >= x;
+  for (const h of r.pred.horses || []) ph[h.umaban] = h;
+  for (const h of r.horses) if (!h.scratched && ph[h.umaban]) od[h.umaban] = +h.odds > 1 ? +h.odds : 0;
+  const us = Object.keys(od).map(Number), known = us.filter(u => od[u]).length >= 5;
+  us.sort((a, b) => known ? (od[a] || 1e9) - (od[b] || 1e9) || a - b : (ph[b].p3 || 0) - (ph[a].p3 || 0) || a - b);
+  const top = us.slice(0, known ? 3 : 5), weak = top.filter(u => ph[u].push != null && ph[u].push <= fc), fav = known ? us[0] : null;      // 1番人気になりそうな馬と、そのうち後押しが弱い馬
+  const favOk = fav != null && weak.includes(fav) && od[fav] > oshiMinF + 1e-9;
+  const so = oshiOf(r), fp = favpOf(r), cd = candOf(r), rows = [];
+  for (const u of us) {
+    if (known && !(od[u] && od[u] <= LN_MAX)) continue;
+    const h = ph[u], x = ge(h.push2, xc), n = ge(h.nr, nc), k = [];
+    if (x && weak.some(v => v !== u)) {
+      const on = !!(so && so.picks.some(p => p.x === u));
+      k.push({t: "後押しの買い目", c: u === fav ? "2番人気以下になれば" : `${oshiMaxX.toFixed(1)}倍以下`, on, push: true, near: !on && favOk && u !== fav && od[u] <= oshiMaxX});
+    }
+    if (n) k.push({t: "狙い目", c: `${NR_MAX.toFixed(1)}倍以下`, on: nrLv(r, u) > 0});
+    if (x && n) k.push({t: "押と狙の馬連", c: u === fav ? "2番人気以下になれば" : `${CAND.u_max}倍以下`, on: !!(cd && cd.uma.some(p => p.x === u))});
+    if ((x || ge(h.push, wc)) && top.includes(u)) k.push({t: "1番人気の単勝", c: "1番人気になれば", on: !!(fp && fp.x && fp.x.u === u)});
+    if (k.length) rows.push({u, od: od[u], k});
+  }
+  return {rows, known, fav, favOd: fav == null ? null : od[fav], favOk, weak};
+}
+function lineInner(r) {
+  const L = linesOf(r), st = nrStat();
+  if (!L || !L.rows.length) return "";
+  const row = x => `<div class="x"><span class="n">${x.u} ${esc(hname(r, x.u))}</span><span class="o num">${x.od ? "いま " + x.od + "倍" : "オッズ待ち"}</span></div>
+    <div class="ks">${x.k.map(k => `<span class="lk${k.on ? " on" : ""}">${k.on ? "✓ " : ""}<b>${k.t}</b> ${k.c}${k.near ? "(人気の差がわずかで見送り中)" : ""}</span>`).join("")}</div>`;
+  const no = xs => xs.map(u => u + "番").join("・"), push = L.rows.some(x => x.k.some(k => k.push));
+  const cond = push ? `<div class="nt">後押しの買い目は、<b>${no(L.weak)}</b>が1番人気で ${oshiMinF.toFixed(1)}倍より上のときだけ。${L.known ? `いまの1番人気は ${L.fav}番(${L.favOd}倍)で、${L.favOk ? "当てはまる" : "当てはまらない"}` : ""}</div>` : "";
+  const a = L.rows.slice(0, L.rows.length > LN_ROWS + 1 ? LN_ROWS : L.rows.length), b = L.rows.slice(a.length);
+  return `<div class="nrb ln"><div class="h">買いになるオッズ<small>${L.known ? "✓ = いま当てはまる" : "オッズが出る前"}</small></div>${a.map(row).join("")}
+    ${b.length ? `<details class="cdm"><summary>ほか ${b.length}頭</summary>${b.map(row).join("")}</details>` : ""}${cond}
+    ${expl(`オッズがこの線に入れば、上の買い目・印に出る馬。締切までのオッズで出たり消えたりする。「後押しの買い目」と「押と狙の馬連」は、その馬が1番人気になると対象から外れる。線が「何倍以上」でなく「以下」なのは、強さのわりにオッズが高いだけの馬を買っても、過去5年の単勝の回収率は 80%ほどで、ふつうの馬と変わらなかったため。
+      「狙い目」は印だけで、単勝の回収率は ${st ? st.strong.tan.toFixed(0) : "-"}%(買い目には入れていない)。「押と狙の馬連」「1番人気の単勝」は記録中の候補。「3連複の期待値」は全部の馬のオッズで決まるので、先に線を出せない。「モデルの買い目」はオッズで変わらない。いま ${LN_MAX}倍を超えている馬は出していない`)}</div>`;
+}
 const expl = t => `<details class="exp"><summary>説明</summary><div>${t}</div></details>`;       // 箱の下の説明(ふだんはたたむ)
 const pushMark = (r, u) => ((r.horses || []).find(h => h.umaban === u) || {}).scratched ? ""
   : pmb(pushMk((((r.pred || {}).horses) || []).find(h => h.umaban === u), +markOdds(r)[u])) + nrMk(r, u);       // 「押」と「狙」「弱」
@@ -1819,7 +1864,7 @@ function card(r) {
   return `<details class="rc k-${k}" id="r-${esc(r.id)}"${RC_OPEN.has(r.id) ? " open" : ""}><summary class="rcs">${rcSumInner(r)}</summary>
     <div class="rcb" data-tab="${RCT.get(r.id) || "bet"}"><div class="rc-m">${meta(r)} <span class="otw">${oddsTag(r)}</span></div>${wakuLine(r)}
     <div class="seg ct" role="tablist" aria-label="このレースの欄">${RC_TABS.map(([k, t]) => `<button role="tab" data-ct="${k}" aria-selected="${(RCT.get(r.id) || "bet") === k}">${t}</button>`).join("")}</div>
-    <div class="cp" data-cp="bet">${marks(r)}<div class="oshiw">${oshiInner(r)}</div><div class="fpw">${favpInner(r)}</div><div class="cdw">${candInner(r)}</div><div class="nrw">${nrInner(r)}</div>${modelPick(r, true)}
+    <div class="cp" data-cp="bet">${marks(r)}<div class="oshiw">${oshiInner(r)}</div><div class="fpw">${favpInner(r)}</div><div class="cdw">${candInner(r)}</div><div class="nrw">${nrInner(r)}</div><div class="lnw">${lineInner(r)}</div>${modelPick(r, true)}
       <div class="mkrow"><button class="btn sm" data-mk="${esc(r.id)}">買い目を作る</button></div></div>
     <div class="cp" data-cp="horse">${(r.pred.horses || []).length ? table(r) : ""}</div>
     <div class="cp" data-cp="num">${numBox(r)}</div>
@@ -3203,6 +3248,8 @@ function updateOddsDom(r) {
   if (cw) { const op = !!cw.querySelector(".cdm[open]"); cw.innerHTML = candInner(r); const m = cw.querySelector(".cdm"); if (m) m.open = op; }     // 開いた「ほか」はそのまま
   const nw = box.querySelector(".nrw");
   if (nw) nw.innerHTML = nrInner(r);
+  const lw = box.querySelector(".lnw");
+  if (lw) { const op = !!lw.querySelector(".cdm[open]"); lw.innerHTML = lineInner(r); const m = lw.querySelector(".cdm"); if (m) m.open = op; }
   const sm = box.querySelector(":scope > .rcs");
   if (sm) sm.innerHTML = rcSumInner(r);
   const bs = box.querySelectorAll(".bet .bo");
